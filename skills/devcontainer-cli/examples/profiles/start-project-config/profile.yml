@@ -1,11 +1,9 @@
 id: start-project-config
-label: "Python + Chromium + browser-harness MCP wired into the project"
+label: "Python + ruff with per-project editor and env config"
 modules:
   - python
-  - nodejs
-  - chrome
 scripts:
-  - file: install-browser-harness.sh
+  - file: install-ruff.sh
     when: build
-  - file: setup-browser-harness-mcp.sh
+  - file: setup-project-config.sh
     when: start
