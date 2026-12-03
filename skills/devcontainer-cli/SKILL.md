@@ -57,8 +57,9 @@ Instead, you must always use the CLI commands provided:
 
 Note: release builds validate CLI version and installed host skill freshness once every 24h on startup (printing notices to `stderr`); run `devcontainer-cli config upgrade-cli --check` to verify both immediately.
 
-If the binary is missing, say so instead of installing it silently — the
-installer is the user's call (`cli/install.sh` in the project repo).
+If the binary is missing, say so instead of installing it silently — let the
+user install a pinned release binary with verified checksums from the project's
+GitHub Releases page.
 
 A directory already has a devcontainer when it contains
 `devcontainer.config.json` (the project's answers) and `.dc_<workspace>/`
@@ -95,35 +96,13 @@ never commit those files.
   when the directory's config no longer matches the container you want, and
   check `devcontainer-cli inspect status --all` before creating anything.
 
-## Pre-flight: Prompt Intent & Skill Assessment
+## Pre-flight: Prompt Intent & Environment Selection
 
 Before composing or executing `agent create`, review the user's task, prompt,
-and instructions. Map their requirements to matching toolchains, services, and
-agent skills. Do not blindly spin up an environment with generic defaults.
+and instructions. Map their requirements to matching profiles, modules, and
+services instead of spinning up an environment with generic defaults.
 
-### 1. Explore categories and match prompt requirements to workspace agent skills
-
-Inspect the full catalogue with `devcontainer-cli agent cli-info --json` or
-`config skill list`. The catalogue contains 14 built-in skills organized
-into 3 distinct categories (`core-agents`, `frontend-ux-design`, `docs-content`, plus
-user-defined skills).
-
-> [!IMPORTANT]
-> **Do NOT always pick the same few skills.** The table below is **only an illustrative sample
-> of recommendations** across common task types. Always query the live catalogue
-> (`agent cli-info --json`) to find the exact skill(s) best suited for the prompt
-> (e.g., `agent-browser` for browser automation, `impeccable` for design tokens, `theme-factory`
-> for color palettes, `canvas-design` for visual art, `pdf`/`docx` for office docs, etc.):
-
-| User Task / Prompt Intent | Sample Suggested Skills (`--skills`) | Primary Category |
-|---|---|---|
-| Frontend UI, styling, design tokens | `frontend-design`, `ui-ux-pro-max`, `impeccable`, `theme-factory`, `web-artifacts-builder`, `algorithmic-art` | `frontend-ux-design` |
-| Discovery & browser automation | `find-skills`, `agent-browser` | `core-agents` |
-| Documentation, canvas, office formats | `canvas-design`, `docx`, `pdf`, `pptx`, `xlsx` | `docs-content` |
-
-*(Note: `--skills` installs skills into the project's `.agents/skills` via the Skills CLI and automatically adds the `skills` module, which requires `nodejs`).*
-
-### 2. Match prompt requirements to profiles, modules, and services
+### 1. Match prompt requirements to profiles, modules, and services
 
 - **Prebuilt profile first**: If the stack matches a prebuilt profile (`nodejs`,
   `bun`, `python`, `go`, `node-python`, `node-go`, etc.), prefer `--mode profiles --profile <id>`
@@ -131,16 +110,41 @@ user-defined skills).
 - **Databases**: Add `--services postgres`, `redis`, or `mongo` as requested in the prompt.
 - **Client tools**: Add `--modules postgres-client` if the user will need CLI tools (`psql`).
 
-### 3. Apply skills atomically or incrementally
+### 2. Optional workspace agent skills (explicit user approval required)
+
+`devcontainer-cli` also maintains a catalogue of optional third-party agent
+skills (`devcontainer-cli agent cli-info --json` or `config skill list`),
+organized into `core-agents`, `frontend-ux-design`, `docs-content`, plus
+user-defined skills.
+
+> [!IMPORTANT]
+> **Never install third-party skills without explicit user confirmation.**
+> Installing skills fetches external instructions into the workspace
+> (`.agents/skills`) from upstream repositories. Only suggest specific skills
+> from the live catalogue (`agent cli-info --json`) when the user's task clearly
+> benefits from them, and wait for the user to approve the exact skill IDs
+> before passing `--skills` or running `config skill install`.
+
+| User Task / Prompt Intent | Sample Catalogue Skills (`--skills`, opt-in) | Primary Category |
+|---|---|---|
+| Frontend UI, styling, design tokens | `frontend-design`, `ui-ux-pro-max`, `impeccable`, `theme-factory`, `web-artifacts-builder`, `algorithmic-art` | `frontend-ux-design` |
+| Discovery & browser automation | `find-skills`, `agent-browser` | `core-agents` |
+| Documentation, canvas, office formats | `canvas-design`, `docx`, `pdf`, `pptx`, `xlsx` | `docs-content` |
+
+*(Note: `--skills` installs user-approved skills into the project's `.agents/skills` via the Skills CLI and automatically adds the `skills` module, which requires `nodejs`.)*
+
+### 3. Apply approved skills atomically or incrementally
+
+Only after the user explicitly asks for or confirms specific skills:
 
 - **When creating a new environment**: Pass `--skills` directly to `agent create`:
   ```bash
-  devcontainer-cli agent create --mode profiles --profile nodejs --services postgres --skills agent-browser,impeccable,find-skills
+  devcontainer-cli agent create --mode profiles --profile nodejs --services postgres --skills <approved-skill-ids>
   ```
 - **When the container is ALREADY running**: Do not rebuild or recreate the container
-  just to add an agent skill. Install it directly into the workspace with the ephemeral runner:
+  just to add an approved skill. Install it directly into the workspace with the ephemeral runner:
   ```bash
-  devcontainer-cli config skill install agent-browser impeccable
+  devcontainer-cli config skill install <approved-skill-ids>
   ```
 
 ## Create an environment
@@ -160,7 +164,7 @@ generated files without asking.
 | `--profile <id>` | With mode=custom (default): start from a profile — a module bundle plus its custom scripts. With mode=profiles: the `[remote]`-tagged id to pull instead of building |
 | `--script <path>[:build\|start\|service\|manual]` | Add a script of your own (repeatable): baked into the image, run once per container start, run as background service on every start, or only copied to `~/post-script/` |
 | `--skills find-skills,agent-browser,impeccable` | Agent skills installed **into the project workspace** via the Skills CLI. Adds the internal `skills` module, which requires `nodejs` |
-| `--skills-mode manual\|auto` | `manual` (default) leaves the `install-skills` command to the user; `auto` installs on every container start, writing into the workspace unprompted |
+| `--skills-mode manual\|auto` | `manual` (default) leaves `install-skills` to the user; never pass `auto` unless the user explicitly requests automatic installation on every container start |
 | `--services mongo,postgres,redis` | Add database services to the compose stack |
 | `--ports 3000:3000,8080:80` | Publish container ports (bound to 127.0.0.1 unless an IP is given). **Avoid this by default** — prefer `agent forward`/`access route add` instead (see below) |
 | `--forward-ports 3000,reverse:5432` | Tunnels `access forward` opens for this project when called with no argument. Nothing is published; a `reverse:` spec brings a host port into the container instead |
@@ -460,11 +464,12 @@ managed label). Use `--dry-run` first and show the user what would go.
   The container's `localhost` is its own; nothing on this machine answers there
   by default. Open the reverse tunnel instead of editing the project to publish
   a port, and never assume a host database is reachable because it runs.
-- **Assess skills and intent before running `agent create`.** Analyze the user's prompt
-  and explore the full catalogue (`agent cli-info --json` or `config skill list`) across its
-  categories (`core-agents`, `frontend-ux-design`, `docs-content`, plus user-defined skills).
-  Do not default to the same subset every time; select the specific skill that best solves
-  the prompt. If the container already exists, use `config skill install <id...>` instead of recreating it.
+- **Require explicit user approval before installing third-party skills.**
+  Only pass `--skills`, run `config skill install <id...>`, or enable
+  `--skills-mode auto` when the user explicitly requests or approves those
+  specific skill IDs from the catalogue (`agent cli-info --json` / `config skill list`).
+  If the container already exists and the user approves a skill, use
+  `config skill install <id...>` instead of recreating the container.
 - **Read `agent cli-info` before composing a create.** It is generated from the
   live catalogue, so it never names a module this binary does not have — and it
   includes the user's own profiles and skills, which no document can.
@@ -501,6 +506,4 @@ managed label). Use `--dry-run` first and show the user what would go.
   or run them in the background.
 - `--help` on any command is authoritative and current; check it before
   inventing a flag.
-
-<!-- devcontainer-cli:managed skill=devcontainer-cli — installed via 'npx skills add Joacohbc/my-devcontainer-installer@devcontainer-cli -g'; local edits are replaced on reinstall. -->
 

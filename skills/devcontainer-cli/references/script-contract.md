@@ -34,8 +34,8 @@ compose `environment:` reaching a start or service script.
 
 - **Installs something project-independent** (a CLI, a language tool, a system
   package) → `build`. It is cached in the image and costs nothing per container.
-- **Touches the project** (writes `.mcp.json`, `.env`, editor config, seeds a
-  database) → `start`. The project does not exist during `build`.
+- **Touches the project** (writes `.editorconfig`, `.env.local`, linter config,
+  seeds a database) → `start`. The project does not exist during `build`.
 - **Must keep running** (dev server, watcher, tunnel) → `service`.
 - **Prompts, logs in, or is destructive** → `manual`. Nothing interactive may run
   unattended.
