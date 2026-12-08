@@ -9,7 +9,7 @@ Goal: Add a curated assistant skill to the catalogue so users and profiles can s
 
 ## 1. Architectural Invariants
 
-1. **Project-Scoped Installation**: Skills are installed inside the workspace mount via `npx skills add`, NEVER globally in the shared volume.
+1. **Project-Scoped Installation**: Skills are installed inside the workspace mount via `npx skills add`, NEVER globally in shared volumes.
 2. **Module Dependency Declaration**: If a skill relies on tools (e.g. Python, Chrome, Node.js), declare them in `requires_modules:`. Missing dependencies are detected by `domain.MissingSkillModules`.
 3. **No Branch Names in Refs**: A multi-skill repository must use `ref: owner/repo` and `skill: <name>`, never `/tree/<branch>` URLs that break on branch renames.
 4. **Compose Environment Driven**: Skills configuration is injected via compose environment (`DEVCONTAINER_SKILLS`), meaning image rebuilds are unnecessary when adding or removing skills.

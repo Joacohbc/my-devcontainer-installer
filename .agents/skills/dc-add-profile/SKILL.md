@@ -16,7 +16,7 @@ Goal: Safely create or update a reusable devcontainer profile bundle.
    - `start`: Placed in `~/post-script/start.d/90-<script>.sh`, runs once per container lifetime (`.done` sentinel).
    - `service`: Placed in `~/post-script/services.d/<script>.sh`, runs in background on every start.
    - `manual`: Placed in `~/post-script/<script>.sh`, run manually by user.
-4. **No Scripted Agent Skills**: Never install agent skills via custom scripts (`npx skills add -g`). Global directories link to the shared volume; use the `skills:` declaration in the profile instead.
+4. **No Scripted Agent Skills**: Never install agent skills via custom scripts (`npx skills add -g`). Global directories link to shared volumes; use the `skills:` declaration in the profile instead.
 5. **Remote Variant Lockstep**: If `Remote: true` is declared, the ID MUST exist in `types.RemoteVariants` and in the `.github/workflows/docker-image.yml` `build-single`/`build-combo` matrices. The one exception is `base`: `build-base-cache` publishes it as `devcontainer-base`, so it is in `types.RemoteVariants` but in neither matrix.
 
 ## 2. Implementation Steps
