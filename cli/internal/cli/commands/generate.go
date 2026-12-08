@@ -26,7 +26,7 @@ const (
 	flagWorkspace     = "workspace"
 	flagPorts         = "ports"
 	flagVolumes       = "volumes"
-	flagSharedConfig  = "shared-config"
+	flagSharedVolumes = "shared-volumes"
 	flagProfile       = "profile"
 	flagScript        = "script"
 	flagSkills        = "skills"
@@ -50,7 +50,7 @@ func addGenerateFlags(cmd *cobra.Command) {
 	f.String(flagPorts, "", "Ports to publish on the devcontainer (e.g. 8080:80,5432:5432); bound to 127.0.0.1 unless an IP is given; 'none' clears them")
 	f.String(flagVolumes, "", "Extra volume mounts on the devcontainer (e.g. myvol:/data,./cache:/cache); 'none' clears them")
 	f.String(flagForwardPorts, "", "Ports 'access forward' tunnels when called with no argument (e.g. 3000,8080:80, reverse:5432 for a host port reachable inside the container); 'none' clears them")
-	f.Bool(flagSharedConfig, true, "Mount the global shared AI/dev tool config volume (devcontainer-shared-config) so logins/sessions persist across containers; --shared-config=false to opt out")
+	f.String(flagSharedVolumes, "", "Comma-separated reusable module shared volumes to mount (e.g. java,claude-code, or all for active modules); none clears them; see 'config volume list'")
 	f.String(flagProfile, "", "Apply profile(s): comma-separated module bundles for mode=custom (e.g. 'nodejs,my-tools'), or a single pull target for mode=profiles (must be [remote]-tagged). See 'profile list'.")
 	f.StringArray(flagScript, nil, "Custom script to add, as <path>[:build|start|service|manual] (default build); repeatable. build bakes it into the image, start runs once per container, service runs as background service on every start, manual only copies it to ~/post-script/")
 	f.String(flagSkills, "", "Comma-separated agent skills installed into the project workspace; implies the nodejs module. See 'config skill list' (built-in + your own)")
@@ -78,6 +78,9 @@ func addGenerateFlags(cmd *cobra.Command) {
 	}
 	_ = cmd.RegisterFlagCompletionFunc(flagServices, completeServiceFunc)
 	_ = cmd.RegisterFlagCompletionFunc(flagImage, completeImageNames)
+	_ = cmd.RegisterFlagCompletionFunc(flagSharedVolumes, func(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
+		return completeCSV(toComplete, append([]string{"all"}, catalog.SharedVolumeIDs()...)), cobra.ShellCompDirectiveNoFileComp
+	})
 }
 
 // profileIDs lists profile ids for completion on the shared --profile flag.
@@ -128,7 +131,7 @@ type genFlags struct {
 	services       []string
 	ports          *[]string // nil = not set (keep existing); non-nil overrides
 	volumes        *[]string // nil = not set (keep existing); non-nil overrides
-	sharedConfig   *bool     // nil = not set (keep existing/default-on)
+	sharedVolumes  *[]string // nil = not set (keep existing); non-nil overrides
 	mode           string
 	registry       string
 	profile        string
@@ -293,9 +296,9 @@ func parseGenFlags(cmd *cobra.Command) (*genFlags, error) {
 		}
 		g.forwardPorts = &forward
 	}
-	if f.Changed(flagSharedConfig) {
-		v, _ := f.GetBool(flagSharedConfig)
-		g.sharedConfig = &v
+	if f.Changed(flagSharedVolumes) {
+		sv := parseClearableCSV(f.GetString, flagSharedVolumes)
+		g.sharedVolumes = &sv
 	}
 
 	if g.mode != "" {
@@ -610,11 +613,11 @@ func saveAndPostProcess(cwd string, config *types.DevcontainerConfig, plan *serv
 	}
 	console.Success("Saved devcontainer.config.json")
 
-	// The shared tool-config volume is declared external in the compose file, so
-	// create it now (best-effort) before any `docker compose up`.
-	if types.SharedConfigEnabled(config) {
-		if err := svc.EnsureSharedConfigVolume(); err != nil {
-			console.Warn("Could not ensure shared-config volume: %v", err)
+	// Opted-in reusable module shared volumes are declared external in the compose
+	// file, so create any missing ones now (best-effort) before `docker compose up`.
+	if len(config.Compose.SharedVolumes) > 0 {
+		if err := svc.EnsureSharedVolumes(config.Compose.SharedVolumes); err != nil {
+			console.Warn("Could not ensure shared volumes: %v", err)
 		}
 	}
 
@@ -827,9 +830,6 @@ func applyGenFlags(config *types.DevcontainerConfig, flags *genFlags) error {
 	if flags.volumes != nil {
 		config.Compose.Volumes = *flags.volumes
 	}
-	if flags.sharedConfig != nil {
-		config.Compose.SharedConfig = flags.sharedConfig
-	}
 	if flags.mode == string(types.BuildModeProfiles) || config.Mode == types.BuildModeProfiles {
 		variant := flags.profile
 		if variant == "" && config.Remote != nil {
@@ -856,6 +856,14 @@ func applyGenFlags(config *types.DevcontainerConfig, flags *genFlags) error {
 	// Last, because --with rewrites the module list above and the skills module
 	// has to survive that: it is derived from the selected skills, not chosen.
 	domain.ApplySelectedSkills(config)
+
+	if flags.sharedVolumes != nil {
+		resolved, err := domain.ResolveSharedVolumeSelection(config, *flags.sharedVolumes)
+		if err != nil {
+			return err
+		}
+		config.Compose.SharedVolumes = resolved
+	}
 	return nil
 }
 

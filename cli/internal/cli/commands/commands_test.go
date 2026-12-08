@@ -549,16 +549,16 @@ func TestParseGenFlags_Volumes(t *testing.T) {
 	}
 }
 
-func TestParseGenFlags_SharedConfig(t *testing.T) {
+func TestParseGenFlags_SharedVolumes(t *testing.T) {
 	cases := []struct {
 		name    string
 		args    []string
 		wantNil bool
-		want    bool
+		want    []string
 	}{
 		{name: "unset", args: nil, wantNil: true},
-		{name: "explicit-true", args: []string{"--shared-config=true"}, want: true},
-		{name: "explicit-false", args: []string{"--shared-config=false"}, want: false},
+		{name: "explicit-list", args: []string{"--shared-volumes=java,claude-code"}, want: []string{"java", "claude-code"}},
+		{name: "none-clears", args: []string{"--shared-volumes=none"}, want: []string{}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -572,25 +572,25 @@ func TestParseGenFlags_SharedConfig(t *testing.T) {
 				t.Fatalf("parseGenFlags: %v", err)
 			}
 			if tc.wantNil {
-				if flags.sharedConfig != nil {
-					t.Errorf("expected nil sharedConfig, got %v", *flags.sharedConfig)
+				if flags.sharedVolumes != nil {
+					t.Errorf("expected nil sharedVolumes, got %v", *flags.sharedVolumes)
 				}
 				return
 			}
-			if flags.sharedConfig == nil {
-				t.Fatalf("expected non-nil sharedConfig for args %v", tc.args)
+			if flags.sharedVolumes == nil {
+				t.Fatalf("expected non-nil sharedVolumes for args %v", tc.args)
 			}
-			if *flags.sharedConfig != tc.want {
-				t.Errorf("sharedConfig = %v, want %v", *flags.sharedConfig, tc.want)
+			if !slices.Equal(*flags.sharedVolumes, tc.want) {
+				t.Errorf("sharedVolumes = %v, want %v", *flags.sharedVolumes, tc.want)
 			}
 		})
 	}
 }
 
-func TestRunCommand_HasSharedConfigFlag(t *testing.T) {
+func TestRunCommand_HasSharedVolumesFlag(t *testing.T) {
 	cmd := newRunCommand()
-	if cmd.Flags().Lookup("shared-config") == nil {
-		t.Error("expected run --shared-config flag")
+	if cmd.Flags().Lookup(flagSharedVolumes) == nil {
+		t.Errorf("expected run --%s flag", flagSharedVolumes)
 	}
 }
 
@@ -737,82 +737,137 @@ func TestCleanVolumesCommand_HasSharedFlag(t *testing.T) {
 	}
 }
 
-// sharedConfigSubcommand resolves `config shared <name>`, failing the test if any
+// configVolumeSubcommand resolves `config volume <name>`, failing the test if any
 // level of the group is missing.
-func sharedConfigSubcommand(t *testing.T, name string) *cobra.Command {
+func configVolumeSubcommand(t *testing.T, name string) *cobra.Command {
 	t.Helper()
 	root := NewRootCommand("test")
 	configCmd := findSubcommand(root, "config")
 	if configCmd == nil {
 		t.Fatal("config command not found")
 	}
-	sharedCmd := findSubcommand(configCmd, "shared")
-	if sharedCmd == nil {
-		t.Fatal("'config shared' command not found")
+	volCmd := findSubcommand(configCmd, "volume")
+	if volCmd == nil {
+		t.Fatal("'config volume' command not found")
 	}
-	sub := findSubcommand(sharedCmd, name)
+	sub := findSubcommand(volCmd, name)
 	if sub == nil {
-		t.Fatalf("'config shared %s' command not found", name)
+		t.Fatalf("'config volume %s' command not found", name)
 	}
 	return sub
 }
 
 func TestSyncConfigCommand_FlagsAndArgs(t *testing.T) {
-	sync := sharedConfigSubcommand(t, "sync")
-	for _, name := range []string{"force", "yes", "no-interactive"} {
+	sync := configVolumeSubcommand(t, "sync")
+	for _, name := range []string{"all", "force", "yes", "no-interactive"} {
 		if sync.Flags().Lookup(name) == nil {
-			t.Errorf("expected config shared sync flag --%s", name)
+			t.Errorf("expected config volume sync flag --%s", name)
 		}
 	}
 
-	if _, err := resolveSharedConfigArgs(nil); err != nil {
-		t.Errorf("no args should resolve to all entries: %v", err)
+	defSpecs, err := resolveSharedVolumeSpecsArgs(nil, false)
+	if err != nil || len(defSpecs) == 0 {
+		t.Errorf("no args should resolve to config-category volumes: %v / %v", defSpecs, err)
 	}
-	entries, err := resolveSharedConfigArgs([]string{"claude", "gh"})
-	if err != nil || len(entries) != 2 {
-		t.Errorf("expected claude+gh to resolve, got %v / %v", entries, err)
+	allSpecs, err := resolveSharedVolumeSpecsArgs(nil, true)
+	if err != nil || len(allSpecs) <= len(defSpecs) {
+		t.Errorf("--all should include cache volumes too: %d <= %d (%v)", len(allSpecs), len(defSpecs), err)
 	}
-	if _, err := resolveSharedConfigArgs([]string{"bogus"}); err == nil {
-		t.Error("expected error for unknown tool id")
+	specs, err := resolveSharedVolumeSpecsArgs([]string{"claude-code", "github-cli"}, false)
+	if err != nil || len(specs) != 2 {
+		t.Errorf("expected claude-code+github-cli to resolve, got %v / %v", specs, err)
+	}
+	if _, err := resolveSharedVolumeSpecsArgs([]string{"bogus"}, false); err == nil {
+		t.Error("expected error for unknown volume id")
 	}
 }
 
 func TestBackupConfigCommand_FlagsAndArgs(t *testing.T) {
-	backup := sharedConfigSubcommand(t, "backup")
-	if backup.Flags().Lookup("output") == nil {
-		t.Error("expected config shared backup flag --output")
+	backup := configVolumeSubcommand(t, "backup")
+	for _, name := range []string{"output", "all"} {
+		if backup.Flags().Lookup(name) == nil {
+			t.Errorf("expected config volume backup flag --%s", name)
+		}
 	}
 }
 
 func TestRestoreConfigCommand_FlagsAndArgs(t *testing.T) {
-	restore := sharedConfigSubcommand(t, "restore")
+	restore := configVolumeSubcommand(t, "restore")
 	for _, name := range []string{"force", "yes", "no-interactive"} {
 		if restore.Flags().Lookup(name) == nil {
-			t.Errorf("expected config shared restore flag --%s", name)
+			t.Errorf("expected config volume restore flag --%s", name)
 		}
 	}
 	if restore.Args == nil {
-		t.Fatal("expected config shared restore to require at least the zip-file argument")
+		t.Fatal("expected config volume restore to require at least the zip-file argument")
 	}
 	if err := restore.Args(restore, nil); err == nil {
-		t.Error("expected config shared restore to reject invocation with no arguments")
+		t.Error("expected config volume restore to reject invocation with no arguments")
 	}
 }
 
-func TestConfigSharedCommand_Exists(t *testing.T) {
+func TestConfigVolumeCommand_Exists(t *testing.T) {
 	root := NewRootCommand("test")
 	configCmd := findSubcommand(root, "config")
 	if configCmd == nil {
 		t.Fatal("expected 'config' command to be registered")
 	}
-	sharedCmd := findSubcommand(configCmd, "shared")
-	if sharedCmd == nil {
-		t.Fatal("expected 'config shared' command to be registered")
+	if findSubcommand(configCmd, "shared") != nil {
+		t.Fatal("expected legacy 'config shared' command to be removed")
 	}
-	for _, name := range []string{"sync", "backup", "restore"} {
-		if findSubcommand(sharedCmd, name) == nil {
-			t.Errorf("expected 'config shared %s' subcommand", name)
+	volCmd := findSubcommand(configCmd, "volume")
+	if volCmd == nil {
+		t.Fatal("expected 'config volume' command to be registered")
+	}
+	for _, name := range []string{"list", "create", "clean", "sync", "backup", "restore"} {
+		if findSubcommand(volCmd, name) == nil {
+			t.Errorf("expected 'config volume %s' subcommand", name)
 		}
+	}
+
+	createCmd := configVolumeSubcommand(t, "create")
+	for _, name := range []string{"all", "no-interactive"} {
+		if createCmd.Flags().Lookup(name) == nil {
+			t.Errorf("expected config volume create flag --%s", name)
+		}
+	}
+	cleanCmd := configVolumeSubcommand(t, "clean")
+	for _, name := range []string{"all", "dry-run", "yes", "no-interactive"} {
+		if cleanCmd.Flags().Lookup(name) == nil {
+			t.Errorf("expected config volume clean flag --%s", name)
+		}
+	}
+
+	standaloneCreate := newVolumeCreateCommand()
+	if err := standaloneCreate.Flags().Set(flagNoInteractive, "true"); err != nil {
+		t.Fatal(err)
+	}
+	if err := runVolumeCreate(standaloneCreate, nil); err == nil {
+		t.Error("expected config volume create without args/--all in non-interactive mode to fail")
+	}
+
+	standaloneClean := newVolumeCleanCommand()
+	if err := standaloneClean.Flags().Set(flagNoInteractive, "true"); err != nil {
+		t.Fatal(err)
+	}
+	if err := runVolumeClean(standaloneClean, nil); err == nil {
+		t.Error("expected config volume clean without args/--all in non-interactive mode to fail")
+	}
+}
+
+func TestSyncConfigCommand_ForceNonInteractiveFailsBeforeMutatingAliases(t *testing.T) {
+	sync := newSyncConfigCommand()
+	if err := sync.Flags().Set("force", "true"); err != nil {
+		t.Fatal(err)
+	}
+	if err := sync.Flags().Set(flagNoInteractive, "true"); err != nil {
+		t.Fatal(err)
+	}
+	// If it reached SyncAliases first, EnsureDocker/DockerCapture would run;
+	// failing at the --force --yes gate returns the exact confirmation error.
+	err := runSyncConfig(sync, []string{"aliases"})
+	if err == nil || !strings.Contains(err.Error(), "--yes") {
+		t.Errorf("expected --yes confirmation error before mutating aliases, got %v", err)
 	}
 }
 
@@ -842,7 +897,7 @@ func TestConfigAliasCommand_Structure(t *testing.T) {
 		}
 	}
 	if findSubcommand(aliasCmd, "sync") != nil {
-		t.Error("expected 'config alias sync' to be folded into 'config shared sync' and removed")
+		t.Error("expected 'config alias sync' to be folded into 'config volume sync' and removed")
 	}
 	// set takes a name plus a command; unset takes exactly the name.
 	if err := findSubcommand(aliasCmd, "set").Args(nil, []string{"only-name"}); err == nil {
@@ -905,11 +960,11 @@ func TestContextCommand_Flags(t *testing.T) {
 	}
 }
 
-func TestSharedConfigCommands_NotTopLevel(t *testing.T) {
+func TestSharedVolumeCommands_NotTopLevel(t *testing.T) {
 	root := NewRootCommand("test")
-	for _, name := range []string{"sync-config", "backup-config", "restore-config"} {
+	for _, name := range []string{"sync-config", "backup-config", "restore-config", "volume"} {
 		if findSubcommand(root, name) != nil {
-			t.Errorf("expected no top-level %q command; it now lives under 'config shared'", name)
+			t.Errorf("expected no top-level %q command; it lives under 'config volume'", name)
 		}
 	}
 }

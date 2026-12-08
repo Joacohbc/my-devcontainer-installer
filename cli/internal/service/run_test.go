@@ -159,7 +159,7 @@ func TestRunMountsVolumes(t *testing.T) {
 	}
 }
 
-func TestRunMountsSharedConfig(t *testing.T) {
+func TestRunMountsSharedVolumes(t *testing.T) {
 	runner := &fakeRunner{status: 0, stdout: ""}
 	defer useFakeDocker(runner)()
 
@@ -167,7 +167,7 @@ func TestRunMountsSharedConfig(t *testing.T) {
 	err := svc.Run(QuickRunSpec{
 		ContainerName: "dc-ssh",
 		Image:         "img",
-		SharedConfig:  true,
+		SharedVolumes: []string{"java", "claude-code"},
 	})
 	if err != nil {
 		t.Fatalf("Run: %v", err)
@@ -176,12 +176,17 @@ func TestRunMountsSharedConfig(t *testing.T) {
 	if call == nil {
 		t.Fatal("expected docker run call")
 	}
-	if !slices.Contains(call, "devcontainer-shared-config:/mnt/shared-config") {
-		t.Errorf("run call missing shared-config mount: %v", call)
+	for _, want := range []string{
+		"devcontainer-vol-java:/mnt/shared/java",
+		"devcontainer-vol-claude-code:/mnt/shared/claude-code",
+	} {
+		if !slices.Contains(call, want) {
+			t.Errorf("run call missing shared volume mount %q: %v", want, call)
+		}
 	}
 }
 
-func TestRunNoSharedConfigByDefault(t *testing.T) {
+func TestRunNoSharedVolumesByDefault(t *testing.T) {
 	runner := &fakeRunner{status: 0, stdout: ""}
 	defer useFakeDocker(runner)()
 
@@ -194,8 +199,10 @@ func TestRunNoSharedConfigByDefault(t *testing.T) {
 	if call == nil {
 		t.Fatal("expected docker run call")
 	}
-	if slices.Contains(call, "devcontainer-shared-config:/mnt/shared-config") {
-		t.Errorf("shared-config mount must be absent when SharedConfig=false: %v", call)
+	for _, arg := range call {
+		if strings.Contains(arg, types.SharedVolumesMountRoot) {
+			t.Errorf("shared volume mount must be absent by default: %v", call)
+		}
 	}
 }
 

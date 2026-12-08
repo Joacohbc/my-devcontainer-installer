@@ -5,31 +5,28 @@ import (
 	"os"
 	"strings"
 
-	"github.com/joacohbc/my-devcontainer-installer/cli/internal/domain/types"
+	"github.com/joacohbc/my-devcontainer-installer/cli/internal/domain/catalog"
 	"github.com/joacohbc/my-devcontainer-installer/cli/internal/service"
 	"github.com/spf13/cobra"
 )
 
 func newRestoreConfigCommand() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "restore <zip-file> [tool...]",
-		Short: "Restore the shared config volume from a zip backup",
-		Long: `devcontainer-cli config shared restore — load a zip file produced by
-'config shared backup' back into the shared config volume
-(` + types.SharedConfigVolumeName + `).
+		Use:   "restore <zip-file> [volume...]",
+		Short: "Restore shared volumes from a zip backup",
+		Long: `devcontainer-cli config volume restore — load a zip file produced by
+'config volume backup' back into the corresponding per-module shared volumes.
 
-Pass one or more tool ids to restore only those; with no arguments every entry
-present in the zip is restored. By default only entries with no data in the
-volume are filled, so existing logins are never clobbered — use --force to
-overwrite them. Restart (or start) containers afterwards to pick up the restored
-config.
+Pass one or more volume IDs to restore only those; with no arguments every
+catalog volume present in the zip is restored. By default only empty entries are
+filled — use --force to overwrite existing data.
 
-Known tools: ` + strings.Join(types.SharedConfigIDs(), ", ") + `.`,
+Known volumes: ` + strings.Join(catalog.SharedVolumeIDs(), ", ") + `.`,
 		Example: `  # Restore everything from a backup, without touching existing data
-  devcontainer-cli config shared restore shared-config-backup.zip
+  devcontainer-cli config volume restore shared-volumes-backup.zip
 
-  # Restore only specific tools, overwriting existing volume data
-  devcontainer-cli config shared restore shared-config-backup.zip claude gh --force --yes`,
+  # Restore only specific volumes, overwriting existing volume data
+  devcontainer-cli config volume restore shared-volumes-backup.zip claude-code github-cli --force --yes`,
 		Args:         cobra.MinimumNArgs(1),
 		SilenceUsage: true,
 		RunE:         runRestoreConfig,
@@ -37,7 +34,7 @@ Known tools: ` + strings.Join(types.SharedConfigIDs(), ", ") + `.`,
 			if len(args) == 0 {
 				return nil, cobra.ShellCompDirectiveDefault
 			}
-			return types.SharedConfigIDs(), cobra.ShellCompDirectiveNoFileComp
+			return catalog.SharedVolumeIDs(), cobra.ShellCompDirectiveNoFileComp
 		},
 	}
 	cmd.Flags().Bool("force", false, "Replace entries that already have data in the volume with the zip's copy")
@@ -51,17 +48,15 @@ func runRestoreConfig(cmd *cobra.Command, args []string) error {
 	if _, statErr := os.Stat(zipPath); statErr != nil {
 		return fmt.Errorf("zip file not found: %s", zipPath)
 	}
-	entries, err := resolveSharedConfigArgs(args[1:])
+	specs, err := resolveSharedVolumeSpecsArgs(args[1:], true)
 	if err != nil {
 		return err
 	}
 	force, _ := cmd.Flags().GetBool("force")
 
-	console.Header("\nRestore %s → %s", zipPath, types.SharedConfigVolumeName)
+	console.Header("\nRestore %s → shared volumes", zipPath)
 	console.NewLine()
 
-	// Replacing volume data with the zip's copy is destructive; plain runs
-	// only fill empty entries and need no confirmation.
 	if force && !yesFlag(cmd) {
 		if !interactiveFlag(cmd) {
 			return fmt.Errorf("--force replaces volume data; pass --yes to confirm in non-interactive mode")
@@ -76,17 +71,17 @@ func runRestoreConfig(cmd *cobra.Command, args []string) error {
 		}
 	}
 
-	svc := service.SharedConfigService{Report: console}
-	res, err := svc.RestoreFromZip(zipPath, entries, force)
+	svc := service.SharedVolumeService{Report: console}
+	res, err := svc.RestoreFromZip(zipPath, specs, force)
 	if err != nil {
 		return err
 	}
 
 	console.NewLine()
-	console.Success("Restored %d entr%s from the backup (%d skipped, %d not in the zip).",
+	console.Success("Restored %d entr%s from the backup (%d skipped, %d volume(s) not in the zip).",
 		len(res.Restored), pluralY(len(res.Restored)), len(res.Skipped), len(res.Missing))
 	if len(res.Restored) > 0 {
-		console.Info("Restart containers (or start new ones) to pick up the restored config symlinks.")
+		console.Info("Restart containers (or start new ones) to pick up the restored symlinks.")
 	}
 	return nil
 }

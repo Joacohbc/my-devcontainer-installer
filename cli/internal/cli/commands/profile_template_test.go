@@ -162,6 +162,24 @@ func TestProfileTemplateKeepsModeProfiles(t *testing.T) {
 	}
 }
 
+func TestProfileTemplateSharedVolumesValidationAndAll(t *testing.T) {
+	bad := catalogProfile("bad", []string{"java-temurin"})
+	bad.SharedVolumes = []string{"nonexistent"}
+	if err := domain.ApplyProfileTemplate(&types.DevcontainerConfig{}, bad); err == nil {
+		t.Fatal("expected error for unknown shared volume in profile")
+	}
+
+	allProf := catalogProfile("all-sv", []string{"java-temurin"})
+	allProf.SharedVolumes = []string{"all"}
+	cfg := &types.DevcontainerConfig{}
+	if err := domain.ApplyProfileTemplate(cfg, allProf); err != nil {
+		t.Fatalf("ApplyProfileTemplate: %v", err)
+	}
+	if !slices.Contains(cfg.Compose.SharedVolumes, "java") {
+		t.Errorf("expected 'java' expanded from shared_volumes: [all], got %v", cfg.Compose.SharedVolumes)
+	}
+}
+
 func catalogProfile(id string, modules []string) catalog.Profile {
 	return catalog.Profile{ID: id, Modules: modules}
 }

@@ -39,13 +39,12 @@ func runSaveAndPostProcess(t *testing.T, status int) error {
 		docker.ResetDockerCache()
 	})
 
-	sharedConfigOff := false
 	config := &types.DevcontainerConfig{
 		Mode:       types.BuildModeCustom,
 		Image:      "devcontainer-cli/test:latest",
 		Workspace:  "buildws",
 		Dockerfile: types.DockerfileConfig{Modules: []types.SelectedModule{}},
-		Compose:    types.ComposeConfig{SharedConfig: &sharedConfigOff},
+		Compose:    types.ComposeConfig{},
 	}
 	build := true
 	flags := &genFlags{build: &build, interactive: false}
@@ -104,13 +103,12 @@ func TestBuildFalseDoesNotTriggerComposeBuild(t *testing.T) {
 		t.Fatalf("parseGenFlags: %v", err)
 	}
 
-	sharedConfigOff := false
 	config := &types.DevcontainerConfig{
 		Mode:       types.BuildModeCustom,
 		Image:      "devcontainer-cli/test:latest",
 		Workspace:  "buildws",
 		Dockerfile: types.DockerfileConfig{Modules: []types.SelectedModule{}},
-		Compose:    types.ComposeConfig{SharedConfig: &sharedConfigOff},
+		Compose:    types.ComposeConfig{},
 	}
 
 	if err := saveAndPostProcess(cwd, config, &service.GeneratePlan{}, project.ProjectPaths(cwd, config.Workspace), flags, generateService(), nil); err != nil {

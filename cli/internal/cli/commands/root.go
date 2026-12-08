@@ -35,7 +35,7 @@ Commands are structured across 7 canonical resource domains:
   inspect      Inspect container status, logs, files, and context (status, info, logs, context, ls)
   profile      Manage reusable devcontainer profiles (list, info, create, copy, remove)
   image        Manage reusable, named devcontainer images (list, info, create, build, pull, export, remove, update)
-  config       Manage global CLI settings, skills, shared volume, and maintenance (registry, git-init, db-user, db-password, ssh-key, ssh-config-file, alias, shared, skill, clean, upgrade-cli)
+  config       Manage global CLI settings, skills, shared volumes, and maintenance (registry, git-init, db-user, db-password, ssh-key, ssh-config-file, alias, volume, skill, clean, upgrade-cli)
 
 For AI assistants: the 'agent' facade provides an unattended, never-interactive command set
 covering the whole loop (agent cli-info, create, run, ssh, exec, forward, list, destroy).

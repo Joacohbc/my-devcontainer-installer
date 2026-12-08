@@ -26,14 +26,14 @@ every container. Each container sources two files, in this order:
   ~/.alias.sh                  YOURS — rendered from these aliases
 
 Because yours is sourced last it always wins. Set them with 'config alias set',
-then push them into the shared volume with 'config shared sync' so every
-container picks them up — no image rebuild, no restart (a new shell is enough).`,
+then push them into the aliases shared volume with 'config volume sync aliases'
+so containers mounting it pick them up — no image rebuild, no restart (a new shell is enough).`,
 		Example: `  # List configured aliases
   devcontainer-cli config alias list
 
-  # Add or update one, then apply it everywhere
+  # Add or update one, then push it to the aliases volume
   devcontainer-cli config alias set ll "ls -la"
-  devcontainer-cli config shared sync
+  devcontainer-cli config volume sync aliases
 
   # Remove one
   devcontainer-cli config alias unset ll`,
@@ -64,8 +64,8 @@ func newConfigAliasSetCommand() *cobra.Command {
 		Long: `devcontainer-cli config alias set — store an alias in the CLI config.
 
 The name must be a shell identifier (letters, digits, '_', '-', '.'); the command
-is everything after it. This only writes the config — run 'config shared sync' to
-push it into running containers.`,
+is everything after it. This only writes the config — run 'config volume sync aliases' to
+push it into the aliases shared volume.`,
 		Example: `  devcontainer-cli config alias set gs "git status"
   devcontainer-cli config alias set k kubectl`,
 		Args:         cobra.MinimumNArgs(2),
@@ -78,7 +78,7 @@ func newConfigAliasUnsetCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:               "unset <name>",
 		Short:             "Remove an alias from the CLI config",
-		Long:              `devcontainer-cli config alias unset — remove an alias. Run 'config shared sync' afterwards to drop it from running containers.`,
+		Long:              `devcontainer-cli config alias unset — remove an alias. Run 'config volume sync aliases' afterwards to update the shared volume.`,
 		Example:           `  devcontainer-cli config alias unset gs`,
 		Args:              cobra.ExactArgs(1),
 		SilenceUsage:      true,
@@ -100,7 +100,7 @@ func runConfigAliasList(_ *cobra.Command, _ []string) error {
 		console.Print(fmt.Sprintf("  %s = %s\n", name, aliases[name]))
 	}
 	console.NewLine()
-	console.Info("Apply them to every container with: devcontainer-cli config shared sync")
+	console.Info("Apply them to containers mounting the aliases volume with: devcontainer-cli config volume sync aliases")
 	return nil
 }
 
@@ -110,7 +110,7 @@ func runConfigAliasSet(_ *cobra.Command, args []string) error {
 	if err := svc.SetAlias(name, command); err != nil {
 		return err
 	}
-	console.Info("Apply it to every container with: devcontainer-cli config shared sync")
+	console.Info("Apply it to containers mounting the aliases volume with: devcontainer-cli config volume sync aliases")
 	return nil
 }
 
@@ -124,7 +124,7 @@ func runConfigAliasUnset(_ *cobra.Command, args []string) error {
 		console.Warn("No alias named %q.", args[0])
 		return nil
 	}
-	console.Info("Apply the removal to every container with: devcontainer-cli config shared sync")
+	console.Info("Apply the removal to containers mounting the aliases volume with: devcontainer-cli config volume sync aliases")
 	return nil
 }
 

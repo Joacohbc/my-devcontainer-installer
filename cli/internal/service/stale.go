@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/joacohbc/my-devcontainer-installer/cli/internal/domain"
+	"github.com/joacohbc/my-devcontainer-installer/cli/internal/domain/catalog"
 	"github.com/joacohbc/my-devcontainer-installer/cli/internal/domain/types"
 	"github.com/joacohbc/my-devcontainer-installer/cli/internal/infra/assets"
 	"github.com/joacohbc/my-devcontainer-installer/cli/internal/infra/project"
@@ -50,8 +51,8 @@ func StaleBuildReasons(config *types.DevcontainerConfig, paths project.Paths) []
 			reasons = append(reasons, f)
 		}
 	}
-	if table, err := os.ReadFile(filepath.Join(paths.BuildDir, types.SharedConfigTableFileName)); err == nil && string(table) != types.RenderSharedConfigTable() {
-		reasons = append(reasons, types.SharedConfigTableFileName)
+	if table, err := os.ReadFile(filepath.Join(paths.BuildDir, types.SharedVolumesTableFileName)); err == nil && string(table) != catalog.RenderSharedVolumesTable() {
+		reasons = append(reasons, types.SharedVolumesTableFileName)
 	}
 	return reasons
 }

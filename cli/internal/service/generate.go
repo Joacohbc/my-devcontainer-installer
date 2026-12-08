@@ -55,14 +55,14 @@ func (s GenerateService) NameConflicts(config *types.DevcontainerConfig) []domai
 	return domain.FindConflicts(config, docker.IsDockerAvailable(), captureFunc())
 }
 
-// EnsureSharedConfigVolume creates the shared tool-config volume if missing.
+// EnsureSharedVolumes creates the opted-in shared volumes if missing.
 // It is best-effort: with docker unavailable it does nothing so generation of
 // the project files never fails on a stopped daemon.
-func (s GenerateService) EnsureSharedConfigVolume() error {
-	if !docker.IsDockerAvailable() {
+func (s GenerateService) EnsureSharedVolumes(ids []string) error {
+	if len(ids) == 0 || !docker.IsDockerAvailable() {
 		return nil
 	}
-	return EnsureSharedConfigVolume(s.Report)
+	return EnsureSharedVolumes(ids, s.Report)
 }
 
 // GenerateService turns a resolved DevcontainerConfig into the rendered build
@@ -244,14 +244,14 @@ func (s GenerateService) PrepareBuildDir(config *types.DevcontainerConfig, paths
 	}
 
 	if !skipBuildArtifacts {
-		// The shared-config catalogue is rendered from types.SharedConfigEntries
+		// The shared-volumes catalogue is rendered from catalog.AllSharedVolumes
 		// rather than kept as a second copy in shell. Adding an entry changes
 		// what the image's entrypoint links, so it feeds the fingerprint.
-		table := types.RenderSharedConfigTable()
-		if werr := os.WriteFile(filepath.Join(buildDir, types.SharedConfigTableFileName), []byte(table), 0o644); werr != nil {
+		table := catalog.RenderSharedVolumesTable()
+		if werr := os.WriteFile(filepath.Join(buildDir, types.SharedVolumesTableFileName), []byte(table), 0o644); werr != nil {
 			return nil, nil, werr
 		}
-		copyContents[types.SharedConfigTableFileName] = table
+		copyContents[types.SharedVolumesTableFileName] = table
 	}
 
 	if err := WriteContextFile(config, buildDir); err != nil {

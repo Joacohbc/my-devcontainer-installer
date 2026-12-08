@@ -115,10 +115,9 @@ func TestConfigureReducesVolumes(t *testing.T) {
 	}
 }
 
-// The wizard's yes/no steps all start at no, so a project that never chose gets
-// no shared-config volume; a project that did chose keeps its answer in either
-// direction when the step is left at its seeded default.
-func TestConfigureKeepsBaseSharedConfig(t *testing.T) {
+// Opt-in by default: a fresh project starts with no shared volumes, and an
+// existing project's opted-in volumes survive when the step is left untouched.
+func TestConfigureKeepsBaseSharedVolumes(t *testing.T) {
 	defer useFakeDocker(&fakeRunner{status: 0})()
 
 	answers := map[string]any{
@@ -133,69 +132,68 @@ func TestConfigureKeepsBaseSharedConfig(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Configure: %v", err)
 	}
-	if types.SharedConfigEnabled(cfg) {
-		t.Errorf("an unset base must default to no, got %v", cfg.Compose.SharedConfig)
+	if len(cfg.Compose.SharedVolumes) != 0 {
+		t.Errorf("an unset base must default to no shared volumes, got %v", cfg.Compose.SharedVolumes)
 	}
 
-	on := true
-	optedIn := &types.DevcontainerConfig{Env: map[string]string{}, Compose: types.ComposeConfig{SharedConfig: &on}}
+	optedIn := &types.DevcontainerConfig{
+		Env:     map[string]string{},
+		Compose: types.ComposeConfig{SharedVolumes: []string{"aliases", "agents"}},
+	}
 	cfg, err = svc.Configure(optedIn, "/home/user/proj", scriptedPrompter{answers: answers})
 	if err != nil {
 		t.Fatalf("Configure: %v", err)
 	}
-	if !types.SharedConfigEnabled(cfg) {
-		t.Errorf("explicit opt-in must survive the wizard, got %v", cfg.Compose.SharedConfig)
-	}
-
-	off := false
-	optedOut := &types.DevcontainerConfig{Env: map[string]string{}, Compose: types.ComposeConfig{SharedConfig: &off}}
-	cfg, err = svc.Configure(optedOut, "/home/user/proj", scriptedPrompter{answers: answers})
-	if err != nil {
-		t.Fatalf("Configure: %v", err)
-	}
-	if cfg.Compose.SharedConfig == nil || *cfg.Compose.SharedConfig {
-		t.Errorf("explicit opt-out must survive the wizard, got %v", cfg.Compose.SharedConfig)
+	if len(cfg.Compose.SharedVolumes) != 2 {
+		t.Errorf("explicit opt-in must survive the wizard, got %v", cfg.Compose.SharedVolumes)
 	}
 }
 
-// An explicit answer must win in either direction: opting out from an enabled
-// base, and opting in from an opted-out base.
-func TestConfigureHonorsSharedConfigAnswer(t *testing.T) {
+func TestConfigureHonorsSharedVolumesAnswer(t *testing.T) {
 	defer useFakeDocker(&fakeRunner{status: 0})()
 
-	base := map[string]any{
-		stepKeyWorkspace: "testws",
-		stepKeyMode:      string(types.BuildModeCustom),
-		stepKeySubnet:    "172.45.0.0/16",
+	answers := map[string]any{
+		stepKeyWorkspace:     "testws",
+		stepKeyMode:          string(types.BuildModeCustom),
+		stepKeySubnet:        "172.45.0.0/16",
+		stepKeySharedVolumes: []string{"aliases"},
 	}
 	svc := GenerateService{Report: nopReporter{}}
-
-	// Answering false on an unset base opts out explicitly.
-	answers := map[string]any{stepKeySharedConfig: false}
-	for k, v := range base {
-		answers[k] = v
-	}
 	cfg, err := svc.Configure(&types.DevcontainerConfig{Env: map[string]string{}}, "/home/user/proj", scriptedPrompter{answers: answers})
 	if err != nil {
 		t.Fatalf("Configure: %v", err)
 	}
-	if types.SharedConfigEnabled(cfg) {
-		t.Errorf("answering false must opt out, got %v", cfg.Compose.SharedConfig)
+	if len(cfg.Compose.SharedVolumes) != 1 || cfg.Compose.SharedVolumes[0] != "aliases" {
+		t.Errorf("expected SharedVolumes=[aliases], got %v", cfg.Compose.SharedVolumes)
+	}
+}
+
+func TestConfigureSeedsSharedVolumesFromProfile(t *testing.T) {
+	defer useFakeDocker(&fakeRunner{status: 0})()
+
+	configHome := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", configHome)
+	profDir := filepath.Join(configHome, "devcontainer-cli", "profiles", "java-prof")
+	if err := os.MkdirAll(profDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(profDir, "profile.yml"), []byte("id: java-prof\nmodules:\n  - java-temurin\nshared_volumes:\n  - java\n"), 0o644); err != nil {
+		t.Fatal(err)
 	}
 
-	// Answering true on an opted-out base re-enables it.
-	off := false
-	answers = map[string]any{stepKeySharedConfig: true}
-	for k, v := range base {
-		answers[k] = v
+	answers := map[string]any{
+		stepKeyWorkspace: "testws",
+		stepKeyMode:      modeChoiceCustomFromProfile,
+		stepKeyProfile:   "java-prof",
+		stepKeySubnet:    "172.45.0.0/16",
 	}
-	optedOut := &types.DevcontainerConfig{Env: map[string]string{}, Compose: types.ComposeConfig{SharedConfig: &off}}
-	cfg, err = svc.Configure(optedOut, "/home/user/proj", scriptedPrompter{answers: answers})
+	svc := GenerateService{Report: nopReporter{}}
+	cfg, err := svc.Configure(&types.DevcontainerConfig{Env: map[string]string{}}, "/home/user/proj", scriptedPrompter{answers: answers})
 	if err != nil {
 		t.Fatalf("Configure: %v", err)
 	}
-	if !types.SharedConfigEnabled(cfg) {
-		t.Errorf("answering true must opt in, got %v", cfg.Compose.SharedConfig)
+	if !slices.Equal(cfg.Compose.SharedVolumes, []string{"java"}) {
+		t.Errorf("expected profile-seeded SharedVolumes=[java], got %v", cfg.Compose.SharedVolumes)
 	}
 }
 

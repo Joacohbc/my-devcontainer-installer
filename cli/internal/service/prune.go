@@ -17,9 +17,9 @@ import (
 type PruneService struct {
 	Report Reporter
 	Prompt Prompter
-	// IncludeSharedConfig allows the single shared tool-config volume
-	// (devcontainer-shared-config) to be selected for removal.
-	IncludeSharedConfig bool
+	// IncludeSharedVolumes allows reusable per-module shared volumes
+	// (devcontainer-vol-*) to be selected for removal.
+	IncludeSharedVolumes bool
 }
 
 type CleanOptions struct {
@@ -1128,23 +1128,23 @@ func listCliVolumes(unusedOnly bool) []LocalVolume {
 }
 
 func (s PruneService) SelectVolumes(all bool) (toRemove []LocalVolume, anyExist bool) {
-	volumes := s.filterSharedConfig(listCliVolumes(false))
+	volumes := s.filterSharedVolumes(listCliVolumes(false))
 	if len(volumes) == 0 {
 		return nil, false
 	}
 	if all {
 		return volumes, true
 	}
-	return s.filterSharedConfig(listCliVolumes(true)), true
+	return s.filterSharedVolumes(listCliVolumes(true)), true
 }
 
-func (s PruneService) filterSharedConfig(volumes []LocalVolume) []LocalVolume {
-	if s.IncludeSharedConfig {
+func (s PruneService) filterSharedVolumes(volumes []LocalVolume) []LocalVolume {
+	if s.IncludeSharedVolumes {
 		return volumes
 	}
 	var out []LocalVolume
 	for _, v := range volumes {
-		if v.Name == types.SharedConfigVolumeName || v.Name == domain.RouterDataVolumeName || v.Name == domain.RouterConfigVolumeName {
+		if types.IsSharedVolumeName(v.Name) || v.Name == domain.RouterDataVolumeName || v.Name == domain.RouterConfigVolumeName {
 			continue
 		}
 		out = append(out, v)

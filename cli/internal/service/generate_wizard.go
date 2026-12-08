@@ -35,7 +35,7 @@ const (
 	stepKeySubnet        = "subnet"
 	stepKeyPorts         = "ports"
 	stepKeyVolumes       = "volumes"
-	stepKeySharedConfig  = "sharedConfig"
+	stepKeySharedVolumes = "sharedVolumes"
 	stepKeySkillsEnabled = "skillsEnabled"
 	stepKeySkillsMode    = "skillsMode"
 )
@@ -301,7 +301,9 @@ func (w wizardContext) steps(s *State) []Step {
 	steps = append(steps, w.subnetStep())
 	steps = append(steps, w.portsStep())
 	steps = append(steps, w.volumesStep())
-	steps = append(steps, w.sharedConfigStep())
+	if step, ok := w.sharedVolumesStep(s); ok {
+		steps = append(steps, step)
+	}
 	steps = append(steps, w.skillSteps(s)...)
 	steps = append(steps, w.envSteps(s)...)
 	return steps
@@ -365,20 +367,31 @@ func (w wizardContext) volumesStep() Step {
 	}}
 }
 
-func (w wizardContext) sharedConfigStep() Step {
-	return Step{Key: stepKeySharedConfig, Build: func(s *State) Field {
-		// Every wizard yes/no starts at no, so an unset project (a fresh one)
-		// defaults to not mounting it; one that already chose keeps its choice.
-		initial := w.base.Compose.SharedConfig != nil && *w.base.Compose.SharedConfig
-		if s.Has(stepKeySharedConfig) {
-			initial = s.Bool(stepKeySharedConfig)
+func (w wizardContext) sharedVolumesStep(s *State) (Step, bool) {
+	draft := w.reduce(s)
+	available := domain.AvailableSharedVolumes(draft)
+	if len(available) == 0 {
+		return Step{}, false
+	}
+	return Step{Key: stepKeySharedVolumes, Build: func(st *State) Field {
+		opts := make([]Option, len(available))
+		for i, sv := range available {
+			opts[i] = Option{Value: sv.ID, Label: fmt.Sprintf("%s (%s)", sv.Label, sv.Category)}
+		}
+		initial := append([]string(nil), w.base.Compose.SharedVolumes...)
+		if p, ok := w.pickedProfile(st); ok && st.String(stepKeyMode) == modeChoiceCustomFromProfile && len(p.SharedVolumes) > 0 {
+			initial = catalog.ResolveSharedVolumeIDs(p.SharedVolumes, available)
+		}
+		if st.Has(stepKeySharedVolumes) {
+			initial = st.Strings(stepKeySharedVolumes)
 		}
 		return Field{
-			Kind:    FieldConfirm,
-			Title:   "Mount the global shared config volume (logins/sessions for Claude, gh, codex… persist across containers)?",
+			Kind:    FieldMultiselect,
+			Title:   "Mount reusable module shared volumes (caches & tool configs persisted across containers)?",
+			Choices: opts,
 			Initial: initial,
 		}
-	}}
+	}}, true
 }
 
 func (w wizardContext) workspaceStep() Step {
@@ -804,19 +817,18 @@ func (w wizardContext) reduce(s *State) *types.DevcontainerConfig {
 		draft.Compose.Volumes = w.base.Compose.Volumes
 	}
 
-	if s.Has(stepKeySharedConfig) {
-		v := s.Bool(stepKeySharedConfig)
-		draft.Compose.SharedConfig = &v
+	if s.Has(stepKeySharedVolumes) {
+		draft.Compose.SharedVolumes = s.Strings(stepKeySharedVolumes)
 	} else {
-		draft.Compose.SharedConfig = w.base.Compose.SharedConfig
+		draft.Compose.SharedVolumes = append([]string(nil), w.base.Compose.SharedVolumes...)
 	}
 
 	if s.String(stepKeyMode) == modeChoiceCustomFromProfile {
 		if p, ok := w.pickedProfile(s); ok {
-			// Services and volumes were seeded into their steps and may have been
-			// changed there; the rest of the template applies as-is.
+			// Services, volumes and shared volumes were seeded into their steps and may
+			// have been changed there; the rest of the template applies as-is.
 			// An invalid template was already reported by Configure.
-			p.Services, p.Volumes = nil, nil
+			p.Services, p.Volumes, p.SharedVolumes = nil, nil, nil
 			_ = domain.ApplyProfileTemplate(draft, p)
 		}
 	} else if mode == types.BuildModeCustom {

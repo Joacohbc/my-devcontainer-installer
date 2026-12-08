@@ -62,7 +62,7 @@ func addAgentCreateFlags(cmd *cobra.Command) {
 	f.String(flagPorts, "", "Ports to publish on the devcontainer (e.g. 8080:80,5432:5432); bound to 127.0.0.1 unless an IP is given; 'none' clears them")
 	f.String(flagVolumes, "", "Extra volume mounts on the devcontainer (e.g. myvol:/data,./cache:/cache); 'none' clears them")
 	f.String(flagForwardPorts, "", "Ports 'access forward' tunnels when called with no argument (e.g. 3000,8080:80, reverse:5432 for a host port reachable inside the container); 'none' clears them")
-	f.Bool(flagSharedConfig, true, "Mount the global shared AI/dev tool config volume (devcontainer-shared-config) so logins/sessions persist across containers; --shared-config=false to opt out")
+	f.String(flagSharedVolumes, "", "Comma-separated reusable module shared volumes to mount (e.g. java,claude-code, or all for active modules); none clears them; see 'config volume list'")
 	f.String(flagProfile, "", "Apply profile(s): comma-separated module bundles for mode=custom (e.g. 'nodejs,my-tools'), or a single pull target for mode=profiles (must be [remote]-tagged). See 'profile list'.")
 	f.StringArray(flagScript, nil, "Custom script to add, as <path>[:build|start|service|manual] (default build); repeatable. build bakes it into the image, start runs once per container, service runs as background service on every start, manual only copies it to ~/post-script/")
 	f.String(flagSkills, "", "Comma-separated agent skills installed into the project workspace; implies the nodejs module. See 'config skill list' (built-in + your own)")
@@ -85,6 +85,9 @@ func addAgentCreateFlags(cmd *cobra.Command) {
 	}
 	_ = cmd.RegisterFlagCompletionFunc(flagServices, completeServiceFunc)
 	_ = cmd.RegisterFlagCompletionFunc(flagImage, completeImageNames)
+	_ = cmd.RegisterFlagCompletionFunc(flagSharedVolumes, func(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
+		return completeCSV(toComplete, append([]string{"all"}, catalog.SharedVolumeIDs()...)), cobra.ShellCompDirectiveNoFileComp
+	})
 }
 
 // agentCreateDefaults applies what makes this "create" rather than "generate":

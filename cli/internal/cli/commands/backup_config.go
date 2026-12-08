@@ -5,63 +5,64 @@ import (
 	"strings"
 	"time"
 
-	"github.com/joacohbc/my-devcontainer-installer/cli/internal/domain/types"
+	"github.com/joacohbc/my-devcontainer-installer/cli/internal/domain/catalog"
 	"github.com/joacohbc/my-devcontainer-installer/cli/internal/service"
 	"github.com/spf13/cobra"
 )
 
 func newBackupConfigCommand() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "backup [tool...]",
-		Short: "Back up the shared config volume to a zip file",
-		Long: `devcontainer-cli config shared backup — save the current content of the shared
-config volume (` + types.SharedConfigVolumeName + `) to a zip file on this machine, so
-it can be restored later with 'config shared restore' (e.g. before wiping the volume,
-or to move logins to another machine).
+		Use:   "backup [volume...]",
+		Short: "Back up shared volumes to a zip file",
+		Long: `devcontainer-cli config volume backup — save the current content of one or more
+reusable module shared volumes to a zip file on this machine, so they can be
+restored later with 'config volume restore'.
 
-Pass one or more tool ids to back up only those; with no arguments every entry
-currently present in the volume is included. Entries with no data in the volume
-are silently skipped.
+With no arguments, all config-category volumes are included; pass --all to
+include cache volumes as well, or pass explicit volume IDs. Volumes absent from
+Docker are skipped.
 
-Known tools: ` + strings.Join(types.SharedConfigIDs(), ", ") + `.`,
-		Example: `  # Back up everything to a timestamped zip
-  devcontainer-cli config shared backup
+Known volumes: ` + strings.Join(catalog.SharedVolumeIDs(), ", ") + `.`,
+		Example: `  # Back up all config shared volumes to a timestamped zip
+  devcontainer-cli config volume backup
 
-  # Back up to a specific file
-  devcontainer-cli config shared backup -o shared-config-backup.zip
+  # Back up all shared volumes (including caches) to a specific file
+  devcontainer-cli config volume backup --all -o shared-volumes-backup.zip
 
-  # Back up only specific tools
-  devcontainer-cli config shared backup claude gh -o claude-gh-backup.zip`,
+  # Back up only specific volumes
+  devcontainer-cli config volume backup claude-code github-cli -o claude-gh-backup.zip`,
 		SilenceUsage:      true,
 		RunE:              runBackupConfig,
-		ValidArgsFunction: staticCompletion(types.SharedConfigIDs()...),
+		ValidArgsFunction: staticCompletion(catalog.SharedVolumeIDs()...),
 	}
-	cmd.Flags().StringP("output", "o", "", "Destination zip file (default: shared-config-backup-<timestamp>.zip in the current directory)")
+	cmd.Flags().BoolP("all", "a", false, "Include cache-category volumes in addition to config volumes")
+	cmd.Flags().StringP("output", "o", "", "Destination zip file (default: shared-volumes-backup-<timestamp>.zip in the current directory)")
 	return cmd
 }
 
 func runBackupConfig(cmd *cobra.Command, args []string) error {
-	entries, err := resolveSharedConfigArgs(args)
+	all, _ := cmd.Flags().GetBool("all")
+	specs, err := resolveSharedVolumeSpecsArgs(args, all)
 	if err != nil {
 		return err
 	}
 
 	out, _ := cmd.Flags().GetString("output")
 	if out == "" {
-		out = fmt.Sprintf("shared-config-backup-%s.zip", time.Now().Format("20060102-150405"))
+		out = fmt.Sprintf("shared-volumes-backup-%s.zip", time.Now().Format("20060102-150405"))
 	}
 
-	console.Header("\nBack up %s → %s", types.SharedConfigVolumeName, out)
+	console.Header("\nBack up shared volumes → %s", out)
 	console.NewLine()
 
-	svc := service.SharedConfigService{Report: console}
-	res, err := svc.BackupToZip(entries, out)
+	svc := service.SharedVolumeService{Report: console}
+	res, err := svc.BackupToZip(specs, out)
 	if err != nil {
 		return err
 	}
 
 	console.NewLine()
-	console.Success("Backed up %d entr%s to %s (%d not present in the volume).",
-		len(res.Included), pluralY(len(res.Included)), out, len(res.Missing))
+	console.Success("Backed up %d volume(s) to %s (%d absent/empty).",
+		len(res.Included), out, len(res.Missing))
 	return nil
 }

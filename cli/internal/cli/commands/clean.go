@@ -20,7 +20,7 @@ Subcommands:
   clean images       Remove CLI-managed images (by reference, unused, or --include-active).
   clean ssh          Prune stale SSH config blocks and the host keys they pinned.
   clean networks     Remove CLI-managed Docker networks.
-  clean volumes      Remove CLI-managed Docker volumes (--shared includes shared tool config).
+  clean volumes      Remove CLI-managed Docker volumes (--shared includes reusable module shared volumes).
   clean all          Sweep every category (catalog, containers, images, ssh, networks, volumes).`,
 		Example: `  # Interactive clean picker
   devcontainer-cli config clean
@@ -39,7 +39,7 @@ Subcommands:
 	addYesFlag(cmd)
 	addInteractiveFlag(cmd)
 	cmd.Flags().Bool("dry-run", false, "Preview items that would be removed without executing")
-	cmd.Flags().Bool("shared", false, "Also remove the global shared tool-config volume (devcontainer-shared-config)")
+	cmd.Flags().Bool("shared", false, "Also remove reusable per-module shared volumes (devcontainer-vol-*)")
 
 	cmd.AddCommand(newCleanCatalogCommand())
 	cmd.AddCommand(newCleanContainersCommand())
@@ -249,22 +249,22 @@ func runCleanNetworks(cmd *cobra.Command, _ []string) error {
 func newCleanVolumesCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "volumes",
-		Short: "Remove CLI-managed Docker volumes (--shared includes shared tool config)",
+		Short: "Remove CLI-managed Docker volumes (--shared includes reusable module shared volumes)",
 		Long: `devcontainer-cli config clean volumes — remove CLI-managed volumes that no container is using.
---include-active removes every managed volume, and --shared also drops the global shared tool-config volume.`,
+--include-active removes every managed volume, and --shared also drops reusable per-module shared volumes.`,
 		SilenceUsage: true,
 		RunE:         runCleanVolumes,
 	}
 	addCleanAllFlag(cmd)
 	addYesFlag(cmd)
 	addInteractiveFlag(cmd)
-	cmd.Flags().Bool("shared", false, "Also remove global shared tool-config volume (devcontainer-shared-config)")
+	cmd.Flags().Bool("shared", false, "Also remove reusable per-module shared volumes (devcontainer-vol-*)")
 	return cmd
 }
 
 func runCleanVolumes(cmd *cobra.Command, _ []string) error {
 	shared, _ := cmd.Flags().GetBool("shared")
-	svc := service.PruneService{Report: console, Prompt: console, IncludeSharedConfig: shared}
+	svc := service.PruneService{Report: console, Prompt: console, IncludeSharedVolumes: shared}
 	_, err := svc.CleanVolumes(service.CleanOptions{
 		All:         cleanIncludeActiveFlag(cmd),
 		Yes:         yesFlag(cmd),
@@ -290,14 +290,14 @@ func newCleanAllCommand() *cobra.Command {
 	addYesFlag(cmd)
 	addInteractiveFlag(cmd)
 	cmd.Flags().Bool("dry-run", false, "List items that would be removed without executing")
-	cmd.Flags().Bool("shared", false, "Also remove global shared tool-config volume (devcontainer-shared-config)")
+	cmd.Flags().Bool("shared", false, "Also remove reusable per-module shared volumes (devcontainer-vol-*)")
 	return cmd
 }
 
 func runCleanAll(cmd *cobra.Command, _ []string) error {
 	dryRun, _ := cmd.Flags().GetBool("dry-run")
 	shared, _ := cmd.Flags().GetBool("shared")
-	svc := service.PruneService{Report: console, Prompt: console, IncludeSharedConfig: shared}
+	svc := service.PruneService{Report: console, Prompt: console, IncludeSharedVolumes: shared}
 	return svc.CleanAll(service.CleanOptions{
 		DryRun:      dryRun,
 		All:         cleanIncludeActiveFlag(cmd),
@@ -309,7 +309,7 @@ func runCleanAll(cmd *cobra.Command, _ []string) error {
 func runCleanRoot(cmd *cobra.Command, _ []string) error {
 	dryRun, _ := cmd.Flags().GetBool("dry-run")
 	shared, _ := cmd.Flags().GetBool("shared")
-	svc := service.PruneService{Report: console, Prompt: console, IncludeSharedConfig: shared}
+	svc := service.PruneService{Report: console, Prompt: console, IncludeSharedVolumes: shared}
 	return svc.RunClean(service.CleanOptions{
 		DryRun:      dryRun,
 		All:         cleanIncludeActiveFlag(cmd),

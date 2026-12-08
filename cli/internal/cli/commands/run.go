@@ -5,6 +5,8 @@ import (
 	"strings"
 
 	"github.com/joacohbc/my-devcontainer-installer/cli/internal/domain"
+	"github.com/joacohbc/my-devcontainer-installer/cli/internal/domain/catalog"
+	"github.com/joacohbc/my-devcontainer-installer/cli/internal/domain/types"
 	"github.com/joacohbc/my-devcontainer-installer/cli/internal/infra/assets"
 	"github.com/joacohbc/my-devcontainer-installer/cli/internal/service"
 	"github.com/spf13/cobra"
@@ -67,13 +69,16 @@ only applies to --profile (a definition carries its own reference).`,
 	cmd.Flags().StringSlice("volumes", nil, "Volume mounts (e.g. myvol:/workspace); repeatable or comma-separated")
 	cmd.Flags().StringSlice("ports", nil, "Port mappings (e.g. 2222:22); bound to 127.0.0.1 unless --expose-all; repeatable or comma-separated")
 	cmd.Flags().Bool("expose-all", false, "Publish ports on all interfaces (0.0.0.0) instead of binding to 127.0.0.1")
-	cmd.Flags().Bool("shared-config", true, "Mount the global shared AI/dev tool config volume (devcontainer-shared-config) so logins/sessions persist across containers; --shared-config=false to opt out")
+	cmd.Flags().String(flagSharedVolumes, "", "Comma-separated reusable module shared volumes to mount (e.g. java,claude-code, or all); see 'config volume list'")
 	cmd.Flags().String("registry", "", "Registry prefix override for --profile")
 	addInteractiveFlag(cmd)
 	addRunImageFlag(cmd)
 
 	_ = cmd.RegisterFlagCompletionFunc("profile", func(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
 		return profileIDs(true), cobra.ShellCompDirectiveNoFileComp
+	})
+	_ = cmd.RegisterFlagCompletionFunc(flagSharedVolumes, func(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
+		return completeCSV(toComplete, append([]string{"all"}, catalog.SharedVolumeIDs()...)), cobra.ShellCompDirectiveNoFileComp
 	})
 
 	return cmd
@@ -99,7 +104,7 @@ type runOptions struct {
 	volumes       []string
 	ports         []string
 	exposeAll     bool
-	sharedConfig  bool
+	sharedVolumes []string
 	aiScripts     []string
 }
 
@@ -131,7 +136,7 @@ func runQuickRun(cmd *cobra.Command, _ []string) error {
 		Volumes:       opts.volumes,
 		Ports:         opts.ports,
 		ExposeAll:     opts.exposeAll,
-		SharedConfig:  opts.sharedConfig,
+		SharedVolumes: opts.sharedVolumes,
 	}); err != nil {
 		return err
 	}
@@ -152,7 +157,6 @@ func resolveRunOptions(cmd *cobra.Command, svc service.RunService) (runOptions, 
 
 	opts := runOptions{}
 	opts.exposeAll, _ = cmd.Flags().GetBool("expose-all")
-	opts.sharedConfig, _ = cmd.Flags().GetBool("shared-config")
 	rawVolumes, _ := cmd.Flags().GetStringSlice("volumes")
 	rawPorts, _ := cmd.Flags().GetStringSlice("ports")
 	opts.volumes = filterEmpty(rawVolumes)
@@ -189,12 +193,26 @@ func resolveRunOptions(cmd *cobra.Command, svc service.RunService) (runOptions, 
 		}
 	}
 
-	// The shared-config flag defaults to true, so the prompt defaults to Yes; an
-	// explicit --shared-config[=false] skips the prompt entirely.
-	if interactive && !cmd.Flags().Changed("shared-config") {
-		opts.sharedConfig, err = console.ConfirmDefault("Mount the shared config volume (persist logins/sessions across containers)?", true)
+	if cmd.Flags().Changed(flagSharedVolumes) {
+		rawSV, _ := cmd.Flags().GetString(flagSharedVolumes)
+		opts.sharedVolumes, err = resolveRunSharedVolumes(opts.kind, opts.variant, splitCSV(rawSV))
 		if err != nil {
 			return runOptions{}, err
+		}
+	} else if interactive {
+		available := runSourceAvailableSharedVolumes(opts.kind, opts.variant)
+		if len(available) > 0 {
+			svOpts := make([]service.Option, len(available))
+			for i, sv := range available {
+				svOpts[i] = service.Option{Label: fmt.Sprintf("%s (%s) — %s", sv.ID, sv.Category, sv.Label), Value: sv.ID}
+			}
+			picked, perr := console.Multiselect("Mount reusable module shared volumes (optional):", svOpts, nil)
+			if perr != nil {
+				return runOptions{}, perr
+			}
+			for _, p := range picked {
+				opts.sharedVolumes = append(opts.sharedVolumes, p.Value)
+			}
 		}
 	}
 
@@ -384,6 +402,33 @@ func filterEmpty(ss []string) []string {
 		}
 	}
 	return out
+}
+
+func runSourceAvailableSharedVolumes(kind, variant string) []types.SharedVolumeSpec {
+	if kind == service.QuickRunProfile {
+		return domain.AvailableSharedVolumes(&types.DevcontainerConfig{
+			Mode:   types.BuildModeProfiles,
+			Remote: &types.RemoteConfig{Variant: variant},
+		})
+	}
+	return catalog.AllSharedVolumes()
+}
+
+func resolveRunSharedVolumes(kind, variant string, requested []string) ([]string, error) {
+	if len(requested) == 0 {
+		return nil, nil
+	}
+	if len(requested) == 1 && requested[0] == "none" {
+		return nil, nil
+	}
+	available := runSourceAvailableSharedVolumes(kind, variant)
+	resolved := catalog.ResolveSharedVolumeIDs(requested, available)
+	for _, id := range resolved {
+		if _, ok := catalog.SharedVolumeByID(id); !ok {
+			return nil, fmt.Errorf("unknown shared volume %q (see 'devcontainer-cli config volume list')", id)
+		}
+	}
+	return resolved, nil
 }
 
 func printRunNextSteps(containerName string) {
