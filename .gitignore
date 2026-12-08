@@ -3,6 +3,7 @@ cli/dist/
 
 .antigravitycli/
 .wayfinder/
+.docs/wayfinder/
 
 # devcontainer-cli
 .dc_*/

@@ -1,5 +1,5 @@
 ---
-name: add-cli-command
+name: dc-add-cli-command
 description: Add or modify a CLI command or subcommand in internal/cli/commands/, wire flags, delegate business logic to internal/service/, enforce non-interactive execution and non-prompting recovery hints, and update documentation.
 ---
 

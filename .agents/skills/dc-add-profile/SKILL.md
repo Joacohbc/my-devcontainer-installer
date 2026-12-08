@@ -1,5 +1,5 @@
 ---
-name: add-profile
+name: dc-add-profile
 description: Add or update a built-in plain profile in internal/domain/catalog/profiles.go, keep remote variants in lockstep, and add test coverage. Script-carrying profiles are user profiles, never built-ins.
 ---
 

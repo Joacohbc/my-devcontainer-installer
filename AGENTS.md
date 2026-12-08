@@ -22,7 +22,6 @@ This file holds the constitutional rules an agent must follow. Detailed document
 | User connectivity overview (loopback default, SSH modes, forward/route/network) | `NETWORKING.md` |
 | Container utilities (Zellij, detached processes, remote access overview) | `UTILITIES.md` |
 | Automated CLI commands and flags reference | `.docs/cli-reference.md` |
-| Pending work, open decisions, and technical debt | `.docs/roadmap.md` (the single task list) |
 
 ## Commands
 
@@ -61,7 +60,7 @@ When operating on devcontainer workspaces, agents must strictly use the provided
 - **Python container contract**: `UV_SYSTEM_PYTHON=1`, `UV_BREAK_SYSTEM_PACKAGES=1`, non-recursive `chown` on `sysconfig` paths. Never image-wide `VIRTUAL_ENV`.
 - **Layer caching**: leading Dockerfile layers remain byte-identical across variants for `devcontainer-base` cache reuse; every `apt-get` passes `--no-install-recommends`.
 - **Tests first for bugs**: every bug fix ships with a reproducing test.
-- **Documentation hygiene**: update the affected `.docs/` file and `.docs/context.md` in the same change; when a roadmap item is completed, delete it from `.docs/roadmap.md`.
+- **Documentation hygiene**: update the affected `.docs/` file and `.docs/context.md` in the same change.
 
 ## NEVER
 
@@ -82,25 +81,36 @@ When operating on devcontainer workspaces, agents must strictly use the provided
 
 | Skill | Use when |
 |---|---|
-| `load-context` | Reading the exact `.docs/` sections, glossary terms, and action skills governing a change before touching code |
-| `task` | Executing a task end-to-end (`start \| plan \| finish`) with task card, TDD first, verification, and systemic retrospective |
-| `dev-ops-verify` | Running local Go toolchain verification (`gofmt`, `go vet`, `go build`, `go test`, `goreleaser check`) |
-| `add-dockerfile-module` | Adding or updating a Dockerfile module in `internal/domain/modules/dockerfile/` |
-| `add-compose-service` | Adding or updating a companion Compose service in `internal/domain/modules/compose/` |
-| `add-cli-command` | Adding or modifying Cobra commands and subcommands in `internal/cli/commands/` |
-| `add-profile` | Creating or updating built-in plain profiles in `internal/domain/catalog/profiles.go` (script-carrying profiles are user profiles) |
-| `add-agent-skill` | Adding curated agent skills to `internal/domain/modules/skills/skills.yml` |
+| `dc-load-context` | Reading the exact `.docs/` sections, glossary terms, and action skills governing a change before touching code |
+| `dc-task` | Executing a task end-to-end (`plan \| approve \| review \| finish`) with SPEC, isolated review, and systemic retrospective |
+| `dc-fix` | Applying a small, localized surgical fix with minimal blast radius and automatic escalation guardrail |
+| `dc-explain` | Producing a read-only high-level explanation with 1–2 syntax-safe Mermaid diagrams |
+| `dc-validate-idea` | Critically auditing a raw product or technical idea against `.docs/` before writing code |
+| `dc-big-plan` | Planning and orchestrating multi-step initiatives as a DAG of Stacked PRs and parallel `git worktree`s |
+| `dc-compress` | Auditing or compressing `.docs/`, `AGENTS.md`, and `.agents/skills/` to remove duplication and prose bloat |
+| `dc-best-practices` | Enforcing Go 1.26 / Cobra / GoReleaser standards and executing scoped dependency updates |
+| `dc-dev-ops-verify` | Running local Go toolchain verification (`gofmt`, `go vet`, `go build`, `go test`, `goreleaser check`) |
+| `dc-add-dockerfile-module` | Adding or updating a Dockerfile module in `internal/domain/modules/dockerfile/` |
+| `dc-add-compose-service` | Adding or updating a companion Compose service in `internal/domain/modules/compose/` |
+| `dc-add-cli-command` | Adding or modifying Cobra commands and subcommands in `internal/cli/commands/` |
+| `dc-add-profile` | Creating or updating built-in plain profiles in `internal/domain/catalog/profiles.go` (script-carrying profiles are user profiles) |
+| `dc-add-agent-skill` | Adding curated agent skills to `internal/domain/modules/skills/skills.yml` |
 
 ## Subagents (`.agents/agents/`)
 
 | Agent | Use when |
 |---|---|
 | `test-runner` | Running verification checks and tests in `cli/` and reporting a compact pass/fail summary |
-| `code-reviewer` | Auditing diffs against `AGENTS.md`, layering boundaries, `hbc-code-design`, error contracts, and doc impact |
+| `code-reviewer` | Auditing diffs in an isolated context against the approved SPEC, `AGENTS.md`, layering, `hbc-code-design`, and doc impact |
 | `doc-editor` | Keeping `.docs/*.md`, `README.md`, `AGENTS.md`, skills, and subagents 100% synchronized with code |
 | `docker-optimizer` | Auditing Dockerfile generators, layer caching, `apt-get --no-install-recommends`, and compose topology |
-| `contract-auditor` | Auditing multi-file synchronization contracts (remote variants, release triplets, shared config, labels) |
+| `contract-auditor` | Auditing multi-file synchronization contracts (remote variants, release triplets, shared config, labels, CLI reference) |
 
 ## Workflow
 
-`/task start` → `/task plan` → implement → `/task finish`.
+- Standard task: `/dc-task plan` → `/dc-task approve` → `/dc-task review` → `/dc-task finish`
+- Small surgical fix: `/dc-fix`
+- Multi-step / parallel initiative: `/dc-big-plan`
+- Discovery & comprehension: `/dc-validate-idea`, `/dc-explain`
+- Doc deduplication & token optimization: `/dc-compress`
+- Language best practices & dependency updates: `/dc-best-practices`

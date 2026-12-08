@@ -1,9 +1,9 @@
 ---
-name: dev-ops-verify
+name: dc-dev-ops-verify
 description: Run the deterministic Go toolchain verification checks (gofmt, go vet, go build, go test, and goreleaser check) from cli/ to ensure zero broken builds before committing or opening a PR.
 ---
 
-# Deterministic Local Verification (`dev-ops-verify`)
+# Deterministic Local Verification (`dc-dev-ops-verify`)
 
 Goal: Run all mandatory CI gate checks locally to guarantee clean integration.
 

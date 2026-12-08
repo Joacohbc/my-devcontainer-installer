@@ -1,5 +1,5 @@
 ---
-name: add-compose-service
+name: dc-add-compose-service
 description: Add or update a Compose service in internal/domain/modules/compose/, register it in the catalog, configure ports, volumes, healthchecks, Context section, and add test coverage.
 ---
 

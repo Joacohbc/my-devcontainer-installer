@@ -1,5 +1,5 @@
 ---
-name: add-dockerfile-module
+name: dc-add-dockerfile-module
 description: Add or update a Dockerfile module in internal/domain/modules/dockerfile/, register it in the catalog, configure ProvidesEnv/RequiresEnv, enforce apt --no-install-recommends, and add comprehensive unit test coverage.
 ---
 

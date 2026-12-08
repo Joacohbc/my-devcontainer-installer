@@ -1,5 +1,5 @@
 ---
-name: add-agent-skill
+name: dc-add-agent-skill
 description: Add or update a curated agent skill in internal/domain/modules/skills/skills.yml, define required modules, configure dynamic CONTEXT.md entries, and add test coverage.
 ---
 
