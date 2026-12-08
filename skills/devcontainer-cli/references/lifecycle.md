@@ -14,13 +14,13 @@ you whether a change needs `start`, `up`, a rebuild, or nothing.
    `devuser`. No project, no volumes, no services exist yet.
 3. **Create + start** (`workspace up`): compose creates the containers. The dev
    container mounts the project at `/workspaces/<workspace>` (alias
-   `/workspace/<workspace>`) and the shared-config volume, then runs the
-   entrypoint:
+   `/workspace/<workspace>`) and any opted-in module shared volumes
+   (`/mnt/shared/<id>`), then runs the entrypoint:
    1. users and passwords;
    2. resolve the project mount and its alias;
    3. remap `devuser`'s UID/GID to the project's owner (no host permission changes);
-   4. link tool config (`~/.claude`, `~/.codex`, `~/.config/gh`, `~/.agents`, …)
-      into the shared-config volume;
+   4. link mounted module shared volumes (`~/.claude`, `~/.codex`,
+      `~/.config/gh`, `~/.m2`, etc.) into `/mnt/shared/<id>`;
    5. aliases and the context skill;
    6. `start` scripts (`~/post-script/start.d/`, in name order, once each), in background;
    7. `service` scripts (`~/post-script/services.d/`), in background;
@@ -42,7 +42,7 @@ you whether a change needs `start`, `up`, a rebuild, or nothing.
 | | stop/start | `up` (recreate) / rebuild | `down` | `down -v` / `destroy` |
 |---|---|---|---|---|
 | Project files (host bind mount) | ✔ | ✔ | ✔ | ✔ (destroy keeps your code) |
-| Shared tool config (logins, global skills) | ✔ | ✔ | ✔ | ✔ (shared by every project) |
+| Opted-in module shared volumes (configs, caches) | ✔ | ✔ | ✔ | ✔ (reusable across projects) |
 | Service data (postgres, redis, mongo volumes) | ✔ | ✔ | ✔ | ✘ |
 | Extra named volumes (`--volumes`) | ✔ | ✔ | ✔ | ✘ |
 | Anything else in `$HOME` or the system | ✔ | ✘ | ✘ | ✘ |

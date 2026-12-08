@@ -30,6 +30,7 @@ classDiagram
         +RequiresEnvFunc RequiresEnv
         +ContextFunc Context
         +RenderFunc Render
+        +SharedVolumeFunc SharedVolume
     }
 
     class ServiceSpec {
@@ -48,6 +49,7 @@ classDiagram
         +string Image
         +[]SelectedService Services
         +[]string Volumes
+        +[]string SharedVolumes
         +map Env
         +[]string Skills
         +bool Remote
@@ -79,6 +81,7 @@ Entidad raíz que representa la configuración completa persistida en `devcontai
 - `Workspace`: identificador limpio del espacio de trabajo derivado del nombre del directorio del proyecto.
 - `Dockerfile.Modules`: lista ordenada de identificadores de módulos Dockerfile activados.
 - `Compose.Services`: lista de identificadores de servicios Compose complementarios (bases de datos, motores).
+- `Compose.SharedVolumes`: lista *opt-in* de identificadores de volúmenes compartidos por módulo (`devcontainer-vol-<id>`) montados en `/mnt/shared/<id>`.
 - `Compose.Subnet`: subred IPv4 asignada para la red privada del stack (por defecto `172.25.0.0/28`).
 - `Env`: mapa clave-valor de variables requeridas por los módulos y servicios.
 - `Skills`: configuración de habilidades de agente seleccionadas y modo de instalación (`manual` o `auto`).
@@ -135,7 +138,7 @@ Servicios complementarios definidos en `docker-compose.yml`:
 
 | Servicio ID | Imagen Base | Puertos Típicos | Volúmenes y Características |
 |---|---|---|---|
-| `devcontainer` | Construida localmente o GHCR | Ninguno por defecto (`22` interno para SSH) | Montaje del workspace en `/workspaces/<ws>`, volumen compartido `devcontainer-shared-config` y red interna (`/28`). |
+| `devcontainer` | Construida localmente o GHCR | Ninguno por defecto (`22` interno para SSH) | Montaje del workspace en `/workspaces/<ws>`, volúmenes compartidos por módulo opt-in (`devcontainer-vol-<id>` en `/mnt/shared/<id>`) y red interna (`/28`). |
 | `postgres` | `postgres:alpine` | `5432:5432` | Volumen de datos persistente `<workspace>-postgres-data`, variables `POSTGRES_USER` y `POSTGRES_PASSWORD`. |
 | `redis` | `redis:alpine` | `6379:6379` | Cache en memoria con persistencia en `<workspace>-redis-data`. |
 | `mongo` | `mongo:latest` | `27017:27017` | Base de datos NoSQL con volumen persistente `<workspace>-mongo-data`. |

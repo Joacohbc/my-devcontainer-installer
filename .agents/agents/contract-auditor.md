@@ -1,6 +1,6 @@
 ---
 name: contract-auditor
-description: Audits multi-file synchronization contracts (remote variants, release triplets, shared config catalogues, Docker labels, and CLI reference synchronization) against the approved SPEC and .docs/. Read-only; runs in isolated context without conversation history.
+description: Audits multi-file synchronization contracts (remote variants, release triplets, shared volume catalogues, Docker labels, and CLI reference synchronization) against the approved SPEC and .docs/. Read-only; runs in isolated context without conversation history.
 tools: Read, Grep, Glob, Bash
 ---
 
@@ -18,8 +18,8 @@ You audit contracts and synchronized constants that span multiple files across G
    - `internal/service/upgrade.go` (`getTargetTriplet()`)
    - `cli/install.sh`
    - Triplets: `linux-x64`, `linux-arm64`, `darwin-x64`, `darwin-arm64`.
-3. **Shared Config Catalogue**:
-   - `types.SharedConfigEntries` is the sole source of truth. Ensure no shell scripts contain duplicate catalogue tables.
+3. **Shared Volumes Catalogue**:
+   - `ModuleSpec.SharedVolume` / `catalog.AllSharedVolumes()` is the sole source of truth. Ensure no shell scripts contain duplicate catalogue tables.
 4. **Docker Labels**:
    - `internal/domain/types/labels.go` constants must be used consistently across Dockerfile and Compose generators.
 5. **CLI Command Tree and Reference Synchronization**:

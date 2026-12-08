@@ -17,7 +17,7 @@ You do not edit files. **Never assume unrecorded conversational exceptions**: if
    - Workspace isolation: mounts at `/workspaces/<ws>`, alias `/workspace/<ws>`, never bare `/workspace`.
    - Environment as data: `ProvidesEnv`, never shell `export PATH=...`.
    - Python contract: `UV_SYSTEM_PYTHON=1`, `UV_BREAK_SYSTEM_PACKAGES=1`, non-recursive `chown`, never image-wide `VIRTUAL_ENV`.
-   - Shared config: catalogue only in Go (`types.SharedConfigEntries`).
+   - Shared volumes: catalogue only in Go (`ModuleSpec.SharedVolume` / `catalog.AllSharedVolumes()`).
 2. **Layering & Boundary Rules**:
    - `cli/commands` must NEVER import `infra/docker` or `os/exec`.
    - `domain` must NEVER import `infra` or `cli`.

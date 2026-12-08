@@ -45,8 +45,8 @@
 
 ### Flujo 3: Aprovisionamiento y Colaboración de Agentes de IA
 
-1. **Sembrado de Credenciales (`config shared sync`)**:
-   - Las sesiones de GitHub CLI, Claude Code, Antigravity y OpenAI autenticadas en el host se sincronizan en el volumen persistente `devcontainer-shared-config`.
+1. **Sembrado de Credenciales y Cachés (`config volume sync`)**:
+   - Las sesiones de GitHub CLI, Claude Code, Antigravity y OpenAI autenticadas en el host se sincronizan en sus volúmenes persistentes por módulo (`devcontainer-vol-<id>`), montados bajo demanda mediante `--shared-volumes`.
 2. **Aislamiento de Sesiones por Proyecto**:
    - Cada proyecto monta su propio workspace en `/workspaces/<workspace>`. Los agentes inician sus sesiones en este directorio, impidiendo que el historial de chat o contexto de un repositorio se filtre a otro.
 3. **Orientación Autocontenida**:

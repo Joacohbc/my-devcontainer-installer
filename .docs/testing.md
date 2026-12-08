@@ -61,7 +61,7 @@ El repositorio contiene una serie de pruebas automatizadas diseñadas específic
 | Nombre de la Prueba | Archivo de Prueba | Invariante que Protege |
 |---|---|---|
 | `TestEntrypointStageOrder` | `assets_test.go` | Verifica el orden exacto de las funciones de etapa en `entrypoint.sh` y asegura que ninguna llamada invoque funciones inexistentes. |
-| `TestSharedConfigCatalogueIsDeclaredOnlyInGo` | `sharedconfig_test.go` | Valida que la lista de configuraciones compartidas se declare únicamente en Go (`types.SharedConfigEntries`) y no exista duplicación en scripts de shell. |
+| `TestSharedVolumesCatalogueIsDeclaredOnlyInGo` | `sharedvolume_test.go` | Valida que el catálogo de volúmenes compartidos se declare únicamente en Go (`ModuleSpec.SharedVolume` / `catalog.AllSharedVolumes()`) y no exista duplicación en scripts de shell. |
 | `TestErrorMessagesDoNotPointAtTheWizard` | `recovery_hints_test.go` | Analiza el código fuente de comandos y servicios para garantizar que ninguna sugerencia de error recomiende ejecutar el comando raíz interactivo. |
 | `TestEntrypointDoesNotTouchAgentMemoryFiles` | `assets_test.go` | Comprueba que el script de entrypoint jamás escriba directamente en archivos de memoria de agentes (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`). |
 | `TestAptInstallsSkipRecommends` | `render_test.go` | Inspecciona todos los comandos `apt-get install` generados por los módulos para asegurar la inclusión de `--no-install-recommends`. |

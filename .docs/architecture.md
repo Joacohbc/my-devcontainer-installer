@@ -67,10 +67,10 @@ El generador compila este modelo de datos a múltiples destinos:
 ### Aislamiento de Workspace por Repositorio
 Cada repositorio se monta en `/workspaces/<workspace>`. El entrypoint crea un enlace simbólico de conveniencia en `/workspace/<workspace>`. Nunca existe un `/workspace` compartido plano entre múltiples proyectos, lo cual impediría que herramientas de IA mezclen sus historiales de conversación indexados por ruta.
 
-### Arquitectura de Configuración Compartida (`devcontainer-shared-config`)
-El volumen `devcontainer-shared-config` almacena credenciales de usuario de forma plana (`claude`, `agents`, `gh`). Dos mecanismos evitan enlaces rotos entre la estructura plana del volumen y el directorio personal del contenedor:
-1. **Alias con forma de home en la raíz del volumen**: enlaces como `.claude -> claude` creados tanto por el entrypoint como por el asistente de sincronización.
-2. **`link_or_keep`**: primitiva en shell que respeta archivos reales preexistentes y crea enlaces simbólicos sin sobrescribir datos del usuario.
+### Arquitectura de Volúmenes Compartidos por Módulo (`devcontainer-vol-<id>`)
+Cada módulo Dockerfile puede declarar un volumen reutilizable (`ModuleSpec.SharedVolume`) con categoría `config` o `cache` y sus rutas destino en el directorio personal del contenedor. Los volúmenes se habilitan por *opt-in* explícito (`compose.sharedVolumes` / `--shared-volumes`) y se montan en `/mnt/shared/<id>` como volúmenes `external: true`. Dos mecanismos evitan enlaces rotos al proyectarlos en el home:
+1. **Alias con forma de home en la raíz de cada volumen**: enlaces relativos como `.config/gh -> ../gh` creados tanto por `shared-volumes.sh` en el entrypoint como por el asistente de sincronización.
+2. **`link_or_keep`**: primitiva en shell que crea directorios padres con propiedad de `devuser`, respeta archivos reales preexistentes y crea enlaces simbólicos sin sobrescribir datos del usuario.
 
 ### Contrato de Python y uv
 Para garantizar que `uv pip install` funcione limpiamente en el contenedor:
@@ -82,11 +82,11 @@ Para garantizar que `uv pip install` funcione limpiamente en el contenedor:
 ### Ciclo de Vida del Entrypoint (`entrypoint.sh`)
 El entrypoint ejecuta una secuencia determinista de funciones de etapa en una única instancia de shell:
 ```
-stage_users → stage_workspace → stage_identity → stage_shared_config
+stage_users → stage_workspace → stage_identity → stage_shared_volumes
   → stage_user_aliases → stage_context_skill → stage_post_scripts
   → stage_services → exec sshd
 ```
-El orden es estricto: `stage_workspace` determina el UID/GID de devuser; `stage_identity` configura el propietario del volumen compartido; `stage_shared_config` monta las credenciales antes de enlazar alias y habilidades.
+El orden es estricto: `stage_workspace` determina el UID/GID de devuser; `stage_identity` configura `SC_OWNER` (`DEV_UID:DEV_GID`); `stage_shared_volumes` enlaza los volúmenes compartidos montados bajo `/mnt/shared/<id>` antes de crear alias locales y enlazar habilidades.
 
 ---
 
@@ -122,7 +122,7 @@ El orden es estricto: `stage_workspace` determina el UID/GID de devuser; `stage_
 - **Decisión**: Montar cada proyecto en `/workspaces/<nombre>` y proveer un enlace simbólico complementario en `/workspace/<nombre>`.
 - **Consecuencias**: Separación estricta de historiales de sesión y preservación de memoria contextual limpia en herramientas de IA.
 
-### D7: Volumen Compartido Plano con Proyección de Home
+### D7: Volumen Compartido Plano con Proyección de Home (reemplazada por D32)
 - **Contexto**: Diferentes herramientas esperan sus configuraciones en distintas ubicaciones del home (`~/.claude`, `~/.config/gh`), pero sincronizarlas en un volumen plano generaba enlaces relativos rotos.
 - **Decisión**: Estructurar el volumen con identificadores planos (`claude`, `gh`) y generar alias con forma de home dentro del volumen, utilizando `link_or_keep` para enlazar hacia el home del usuario.
 - **Consecuencias**: Persistencia fiable de sesiones de herramientas entre reinicios y recreaciones de contenedores.
@@ -213,7 +213,7 @@ El orden es estricto: `stage_workspace` determina el UID/GID de devuser; `stage_
   4. Toda imagen lleva etiquetas Docker `kind` (`project` o `named`), `origin`, `modules`, `fingerprint` y `cli-version`. Los bloques `LABEL` se excluyen de la huella, por lo que un cambio solo de versión de la CLI no cambia la identidad de la imagen.
   5. Recolección por referencias (`PruneService.CollectProjectImages`): tras cada compilación, `workspace up --build`, `update` y `destroy` se eliminan las imágenes construidas por la CLI (`devcontainer-cli/*` o sin etiqueta) que ningún proyecto registrado en `images.json` ni ningún contenedor utiliza. Solo se recolectan imágenes con la etiqueta `owner` de este registro (`domain.RegistryOwnerID`, derivada del directorio de configuración): el daemon puede compartirse con otros usuarios, ejecuciones con `sudo` u otros `XDG_CONFIG_HOME`, cuyo `images.json` no conoce estos proyectos. Las imágenes anteriores a esta etiqueta (incluidas las antiguas `<workspace>:local`) nunca se recolectan solas; se eliminan una vez con `config clean images`. El proyecto se registra antes de compilar. Las imágenes descargadas (`ghcr.io/...`) y las nombradas nunca se recolectan automáticamente. Las imágenes sin etiqueta se eliminan por ID.
   6. `config clean images` y `config clean all` conservan las imágenes nombradas salvo confirmación explícita en una pregunta aparte; `--yes` por sí solo nunca las elimina. Nombrar una referencia explícita sí la elimina. `image remove` se niega mientras un proyecto o contenedor use la imagen y reporta un fallo de `docker rmi`.
-  7. `workspace up` e `inspect status` comparan los archivos generados (Dockerfile sin `LABEL`, scripts embebidos y tabla de configuración compartida) con lo que generaría la versión actual de la CLI y, si difieren, sugieren `devcontainer-cli workspace init --no-interactive --build`.
+  7. `workspace up` e `inspect status` comparan los archivos generados (Dockerfile sin `LABEL`, scripts embebidos y tabla de volúmenes compartidos `shared-volumes-entries`) con lo que generaría la versión actual de la CLI y, si difieren, sugieren `devcontainer-cli workspace init --no-interactive --build`.
   8. `Preflight` reescribe los scripts embebidos cuyo contenido cambió, de modo que regenerar elimina la advertencia de compilación desactualizada (el directorio de construcción es generado y nunca se edita a mano).
 - **Consecuencias**: Proyectos con el mismo contenido comparten una sola imagen y el último en irse la elimina. Limitación conocida: `workspace up --build` y `update` reconstruyen con la etiqueta ya calculada; si el padre de un proyecto derivado cambió, la etiqueta solo se renueva al regenerar (`workspace init --no-interactive --build`). Ninguna recompilación deja imágenes huérfanas. Cambio incompatible: las imágenes se renombran en la siguiente generación y `CONTEXT.md` pasa a montarse; los proyectos existentes deben regenerarse. Los contenedores de modo `profiles` e `image` reciben ahora un `CONTEXT.md` exacto para el proyecto.
 
@@ -233,7 +233,7 @@ El orden es estricto: `stage_workspace` determina el UID/GID de devuser; `stage_
 - **Decisión**:
   1. `ImageDef.From` y `DockerfileConfig.From` aceptan el nombre de otra definición o una referencia de registro de una imagen construida por la CLI. El linaje se resuelve en cada generación (`domain.ResolveImageParent`): desde las definiciones (siguiendo `from`, rechazando ciclos) o desde la etiqueta `modules` de la imagen.
   2. El Dockerfile derivado comienza con `FROM <padre>`, reasigna UID/GID de `devuser` si difieren del anfitrión (y re-asigna cada ruta del sistema que el padre le había dado, como los directorios de `sysconfig` de Python o `/opt/android-sdk`), renderiza solo los módulos ausentes en el padre más `cleanup`, y emite el entorno de todo el linaje (`PATH` se escribe completo sobre el `PATH` del sistema, sin extender el del padre, para no duplicar entradas; la línea que carga `~/.dc-env.sh` solo se agrega a cada rc si falta). La etiqueta `modules` lista el linaje completo y `module-options` sus opciones no predeterminadas en JSON, por lo que las cadenas son ilimitadas y heredan las opciones. Pedir un módulo que el padre ya tiene con otras opciones es un error.
-  - En `mode=image` (sin construcción) el entrypoint reasigna `devuser` al dueño del workspace al arrancar (`stage_identity`) y `reown_image_paths` re-asigna las rutas de la imagen fuera del home; omite montajes, el workspace y el volumen de configuración compartida.
+  - En `mode=image` (sin construcción) el entrypoint reasigna `devuser` al dueño del workspace al arrancar (`stage_identity`) y `reown_image_paths` re-asigna las rutas de la imagen fuera del home; omite montajes, el workspace y `/mnt/shared`.
   3. El padre debe existir localmente: una definición se construye antes (`image build <padre>`, sugerido en el error); una referencia de registro se descarga. Ambos deben cumplir el contrato de imagen (D17). Si la imagen local de una definición ya no coincide con su `image.yml` (editado sin reconstruir), la construcción derivada se detiene pidiendo `image build <padre>`. `image remove` se niega mientras otra definición, un perfil o un proyecto deriven de la imagen.
   4. En proyectos derivados, el ID de contenido del padre alimenta la huella, de modo que reconstruir el padre bajo la misma etiqueta produce una nueva imagen de proyecto en lugar de una obsoleta.
   5. Un perfil con `image` y `modules` produce un proyecto derivado; `image create --from` y `--modules` crean definiciones derivadas; `--from-profile` lee perfiles de usuario y copia sus scripts junto a `image.yml`. Se eliminan `ImageDef.Dockerfile` y `ImageDef.Files`.
@@ -315,3 +315,14 @@ El orden es estricto: `stage_workspace` determina el UID/GID de devuser; `stage_
   3. En `container start`, `container stop`, `container restart` y `container destroy`, aceptar el objetivo tanto como argumento posicional opcional `[container]` como mediante `-c`/`--container`, con autocompletado filtrado por estado (detenidos en `start`, en ejecución en `stop`, cualquiera en `restart` y `destroy`). Cuando `container start|stop|restart` se invoca sin contenedor, opera sobre el stack Compose del proyecto en el directorio actual; `container destroy` exige siempre un contenedor explícito para evitar eliminaciones accidentales.
   4. Purificar `workspace` para operaciones exclusivas del proyecto (`init`, `auto-init`, `up`, `down`, `destroy`, `compose`, `export`, `import`), retirando `start`, `stop`, `restart` y la bandera `-c`/`--container` de `workspace destroy` (mientras `agent destroy` conserva `-c` para la fachada desatendida).
 - **Consecuencias**: El modelo mental separa con claridad los comandos de proyecto (`workspace`) de los comandos de contenedor individual (`container`), desaparecen los comandos operativos planos en la raíz y las sugerencias de error de contenedores detenidos apuntan a `devcontainer-cli container start`.
+
+### D32: Volúmenes Compartidos Declarativos por Módulo con Opt-in Explícito y `config volume`
+- **Contexto**: El volumen maestro único (`devcontainer-shared-config`, D7) se montaba por defecto en todo contenedor y acoplaba credenciales de herramientas distintas en un mismo volumen, sin cubrir cachés de compilación y dependencias de lenguajes (`~/.m2`, `~/.gradle`, `~/go/pkg/mod`, `~/.cache/uv`, `~/.cargo`, etc.).
+- **Decisión**:
+  1. Eliminar por completo `devcontainer-shared-config`, `LabelSharedConfig`, `SharedConfigEntries`, `--shared-config` y `config shared`.
+  2. Permitir que cada módulo Dockerfile declare opcionalmente un volumen reutilizable mediante `ModuleSpec.SharedVolume func(opts map[string]any) *types.SharedVolumeSpec` (`ID`, `Label`, categoría `config` o `cache`, y `Entries`). El catálogo (`catalog.AllSharedVolumes()`, `catalog.ResolveModuleSharedVolumes()`) expande dependencias transitivas `Requires` y genera `shared-volumes-entries` como única fuente de verdad en Go.
+  3. Usar la nomenclatura `devcontainer-vol-<id>` (etiquetado con `LabelManaged=true` y `LabelSharedVolume=<id>`), montado en `/mnt/shared/<id>` y declarado `external: true` en Compose.
+  4. Hacer el montaje estrictamente *opt-in* por proyecto o contenedor (`ComposeConfig.SharedVolumes`, `Profile.SharedVolumes` / `shared_volumes`, bandera CSV `--shared-volumes` con soporte de IDs, `all` y `none`, y paso multiselección en el asistente). `workspace init`/`auto-init`/`agent create`, `workspace up` y `container run`/`agent run` crean automáticamente los volúmenes elegidos si faltan en Docker.
+  5. Reemplazar `config shared` por `devcontainer-cli config volume` (`list`, `create`, `clean`, `sync`, `backup`, `restore`). `sync` y `backup` actúan por defecto sobre categoría `config` (incluyendo `aliases`) y admiten `--all` para incluir `cache`. `config clean volumes` y `config clean all` protegen todo `devcontainer-vol-*` salvo `--shared`.
+  6. En `entrypoint.sh`, `stage_shared_volumes` procesa solo volúmenes montados en `/mnt/shared/<id>`, verifica deriva UID:GID (`%u:%g`), crea directorios padres con propiedad de `devuser` y usa `link_or_keep`; `reown_image_paths` excluye `/mnt/shared`; `~/CONTEXT.md` y `get-devcontainer-context` reflejan únicamente los volúmenes montados.
+- **Consecuencias**: Cada proyecto o contenedor desechable aísla y elige exactamente qué configuraciones y cachés desea persistir o compartir, sin acoplamiento entre herramientas ni montajes implícitos. Cambio incompatible para configuraciones o scripts previos basados en `--shared-config`, `config shared` o `devcontainer-shared-config`.

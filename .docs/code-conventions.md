@@ -73,7 +73,7 @@ Las siguientes banderas y reglas de nomenclatura son obligatorias en todos los c
 | `--all` | `-a` | Incluye todos los elementos; el atajo `-a` está reservado exclusivamente para `--all`. |
 | `--include-active` | *(sin atajo)* | Incluye recursos activos o en ejecución en operaciones de `clean`. |
 | `--dry-run` | *(sin atajo)* | Previsualiza operaciones destructivas sin mutar el estado. |
-| `--services`, `--skills`, `--modules`, `--ports`, `--volumes`, `--forward-ports` | *(sin atajo)* | Banderas de lista CSV en plural (las formas singulares `--service`, `--skill` y `--with` quedan terminantemente prohibidas). |
+| `--services`, `--skills`, `--modules`, `--ports`, `--volumes`, `--forward-ports`, `--shared-volumes` | *(sin atajo)* | Banderas de lista CSV en plural (las formas singulares `--service`, `--skill` y `--with` quedan terminantemente prohibidas). |
 | `--x` / `--x=false` | *(según aplique)* | Banderas booleanas canónicas; se prohíben parejas tri-state (`--x` / `--no-x`), excepto `--no-interactive`, `--no-tty` y `--no-up`. |
 | `--follow` | `-f` | Atajo `-f` reservado exclusivamente para seguimiento de flujos (ej. logs). |
 | `--workdir` | `-w` | Bandera booleana para indicar el directorio de montaje del workspace. |
@@ -89,7 +89,7 @@ La CLI estructura todas sus operaciones en 7 dominios canónicos orientados a re
 4. **`inspect`**: Observabilidad, inspección y telemetría de recursos (`status`, `info`, `logs`, `context`, `ls`).
 5. **`profile`**: Gestión, catálogo y autoría de perfiles y plantillas modulares (`list`, `info`, `create`, `copy`, `remove`).
 6. **`image`**: Ciclo de vida y registro de imágenes independientes de proyecto (`list`, `info`, `create`, `build`, `pull`, `export`, `remove`, `update`).
-7. **`config`**: Parámetros globales y mantenimiento (`registry`, `git-init`, `db-user`, `db-password`, `ssh-key`, `ssh-config-file`, `alias`, `shared`, `skill`, `clean`, `upgrade-cli`).
+7. **`config`**: Parámetros globales y mantenimiento (`registry`, `git-init`, `db-user`, `db-password`, `ssh-key`, `ssh-config-file`, `alias`, `volume`, `skill`, `clean`, `upgrade-cli`).
 
 **Fachada `agent`**:
 - Contiene exclusivamente comandos que presentan valores predeterminados y semántica inherentemente desatendida para agentes de IA: `exec`, `ssh`, `forward`, `create`, `run`, `destroy`, `list`, `cli-info`.

@@ -170,6 +170,7 @@ generated files without asking.
 | `--ports 3000:3000,8080:80` | Publish container ports (bound to 127.0.0.1 unless an IP is given). **Avoid this by default** — prefer `agent forward`/`access route add` instead (see below) |
 | `--forward-ports 3000,reverse:5432` | Tunnels `access forward` opens for this project when called with no argument. Nothing is published; a `reverse:` spec brings a host port into the container instead |
 | `--volumes myvol:/data,./cache:/cache` | Extra mounts on the dev container |
+| `--shared-volumes java,claude-code` | Opt-in reusable per-module shared volumes (comma-separated IDs, `all`, or `none`); see `config volume list` |
 | `--workspace <name>` | Override the workspace name (default: directory name) |
 | `--mode profiles --profile nodejs` | Skip the local build, pull a prebuilt ghcr.io image for a `[remote]`-tagged profile |
 
@@ -433,13 +434,18 @@ Global config, profiles and shared logins:
     devcontainer-cli config skill list            # agent skills for --skills; built-in + user-defined
     devcontainer-cli config skill install [ids...] # install skills at project level in an ephemeral container
     devcontainer-cli config skill add <id> --ref owner/repo   # define your own
-    devcontainer-cli config alias set ll "ls -la" # aliases for every container (persisted in shared volume)
-    devcontainer-cli config shared sync           # sync host tool logins (.claude, .config/gh, ...) into shared volume
+    devcontainer-cli config alias set ll "ls -la" # aliases for containers mounting aliases volume
+    devcontainer-cli config volume list           # list reusable module shared volumes and status
+    devcontainer-cli config volume create <ids>   # create shared volumes (or --all)
+    devcontainer-cli config volume clean <ids>    # remove shared volumes (--dry-run, --yes, --all)
+    devcontainer-cli config volume sync           # sync host tool logins (.claude, .config/gh, ...) into shared volumes
+    devcontainer-cli config volume backup         # back up shared volumes to a zip file
+    devcontainer-cli config volume restore <zip>  # restore shared volumes from a backup zip
 
-`config shared sync` seeds a shared Docker volume from this machine's tool
-configs (`~/.claude`, `~/.config/gh`, …) so logins persist across every
-container. It copies credentials into a volume — only run it when the user asks
-for it, and never as a side effect of another task.
+`config volume sync` seeds reusable per-module shared Docker volumes from this
+machine's tool configs (`~/.claude`, `~/.config/gh`, …) so logins persist across
+opted-in containers. It copies credentials into volumes — only run it when the
+user asks for it, and never as a side effect of another task.
 
 Targeted cleanup across the machine, one category at a time:
 

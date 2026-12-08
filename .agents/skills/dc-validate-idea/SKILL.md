@@ -18,7 +18,7 @@ Read-only by default. Be constructively critical (anti-sycophancy): surface real
 2. **Evaluate across 5 axes**:
    - **Product & Persona Fit**: Does it solve a real problem for human developers or autonomous agents, or duplicate/contradict an existing domain command or profile mechanism?
    - **CLI Ergonomics & Paradigm (D18, D31)**: Does it fit cleanly into the 7 canonical domains (`workspace`, `container`, `access`, `inspect`, `profile`, `image`, `config`) or `agent` facade without adding aliases, flat commands, or redundant clones?
-   - **Architectural & Invariant Cost**: Does it violate any `Dn` decision, 4-layer boundary (`cli` → `service` → `domain`/`infra`), workspace isolation (`/workspaces/<ws>`), loopback-only binding (`127.0.0.1`), layer caching, or Python/shared-config contract?
+   - **Architectural & Invariant Cost**: Does it violate any `Dn` decision, 4-layer boundary (`cli` → `service` → `domain`/`infra`), workspace isolation (`/workspaces/<ws>`), loopback-only binding (`127.0.0.1`), layer caching, or Python/shared-volume contract?
    - **Maintenance & Cross-File Lockstep**: Does it expand synchronized contracts (remote variants, release triplets, `cli-reference.md`, `skills/devcontainer-cli/`)?
    - **Refinement & MVP**: How can the idea be simplified, reframed, or sliced for maximum value with minimum complexity?
 
