@@ -1,6 +1,10 @@
 package compose
 
-import "github.com/joacohbc/my-devcontainer-installer/cli/internal/domain/types"
+import (
+	"strings"
+
+	"github.com/joacohbc/my-devcontainer-installer/cli/internal/domain/types"
+)
 
 const SSHServiceName = "devcontainer-ssh"
 
@@ -31,13 +35,17 @@ var DevcontainerService = &ServiceSpec{
 				"from sibling containers but not from the host browser, until the project is",
 				"regenerated with a port mapping.")
 		}
-		if ctx.SharedConfigMount != "" {
+		if len(ctx.SharedVolumes) > 0 {
 			lines = append(lines,
 				"",
-				"The shared tool-config volume is mounted at `"+types.SharedConfigMountPath+"`. The",
-				"entrypoint symlinks parts of the home into it (`~/.claude`, `~/.codex`,",
-				"`~/.config/gh`, `~/.agents`, `~/"+types.SharedConfigAliasTarget+"`), so tool logins and",
-				"agent skills are shared with every other container and survive rebuilds.")
+				"Reusable per-module shared volumes mounted in this container:")
+			for _, sv := range ctx.SharedVolumes {
+				targets := make([]string, len(sv.Entries))
+				for i, e := range sv.Entries {
+					targets[i] = "`~/" + e.Target + "`"
+				}
+				lines = append(lines, "- `"+sv.ID+"` (`"+types.SharedVolumeMountPath(sv.ID)+"` → "+strings.Join(targets, ", ")+")")
+			}
 		}
 		return &types.ContextSection{Title: "This container", Body: ctxBody(lines...)}
 	},
@@ -47,9 +55,7 @@ var DevcontainerService = &ServiceSpec{
 			workspaceDir = "/workspace"
 		}
 		volumes := []string{"../..:" + workspaceDir}
-		if ctx.SharedConfigMount != "" {
-			volumes = append(volumes, ctx.SharedConfigMount)
-		}
+		volumes = append(volumes, ctx.SharedVolumeMounts...)
 
 		var environment any
 		if len(ctx.ModuleEnv) > 0 {

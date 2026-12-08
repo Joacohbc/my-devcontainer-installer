@@ -10,6 +10,17 @@ var YarnModule = &ModuleSpec{
 	Category:   types.CategoryRuntime,
 	UICategory: types.UICategoryLanguages,
 	Requires:   []types.ModuleID{types.ModuleNodejs},
+	SharedVolume: func(opts map[string]any) *types.SharedVolumeSpec {
+		return &types.SharedVolumeSpec{
+			ID:       "yarn",
+			Label:    "Yarn caches (~/.yarn/berry/cache, ~/.cache/yarn)",
+			Category: types.SharedVolumeCache,
+			Entries: []types.SharedVolumeEntry{
+				{ID: "berry", Target: ".yarn/berry/cache", Kind: types.SharedVolumeDir},
+				{ID: "yarn", Target: ".cache/yarn", Kind: types.SharedVolumeDir},
+			},
+		}
+	},
 	Context: func(opts map[string]any) *types.ContextSection {
 		return &types.ContextSection{
 			Title: "Yarn",

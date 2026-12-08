@@ -197,12 +197,12 @@ func TestDevcontainerRender_WorkspaceDirDefaults(t *testing.T) {
 	}
 }
 
-func TestDevcontainerRender_SharedConfigMount(t *testing.T) {
+func TestDevcontainerRender_SharedVolumeMounts(t *testing.T) {
 	def := compose.DevcontainerService.Render(compose.RenderContext{
-		ImageName:         "img",
-		SharedConfigMount: "devcontainer-shared-config:/mnt/shared-config",
+		ImageName:          "img",
+		SharedVolumeMounts: []string{"devcontainer-vol-java:/mnt/shared/java"},
 	})
-	want := []string{"../..:/workspace", "devcontainer-shared-config:/mnt/shared-config"}
+	want := []string{"../..:/workspace", "devcontainer-vol-java:/mnt/shared/java"}
 	if len(def.Volumes) != len(want) {
 		t.Fatalf("Volumes = %v, want %v", def.Volumes, want)
 	}
@@ -213,13 +213,13 @@ func TestDevcontainerRender_SharedConfigMount(t *testing.T) {
 	}
 }
 
-func TestDevcontainerRender_NoSharedConfigByDefault(t *testing.T) {
+func TestDevcontainerRender_NoSharedVolumesByDefault(t *testing.T) {
 	def := compose.DevcontainerService.Render(compose.RenderContext{
 		ImageName: "img",
 	})
 	for _, v := range def.Volumes {
-		if v == "devcontainer-shared-config:/mnt/shared-config" {
-			t.Errorf("shared-config mount must be absent without RenderContext.SharedConfigMount, got %v", def.Volumes)
+		if strings.Contains(v, "/mnt/shared") {
+			t.Errorf("shared volume mounts must be absent without RenderContext.SharedVolumeMounts, got %v", def.Volumes)
 		}
 	}
 }

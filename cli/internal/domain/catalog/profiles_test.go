@@ -361,19 +361,25 @@ func TestMergeProfiles_Table(t *testing.T) {
 			name: "skills ports and forward ports union in first-seen order",
 			profiles: []catalog.Profile{
 				{
-					ID:           "p1",
-					Skills:       []types.SkillID{"firecrawl", "agent-browser"},
-					Ports:        []string{"3000", "8080:80"},
-					ForwardPorts: []string{"3000"},
+					ID:            "p1",
+					Skills:        []types.SkillID{"firecrawl", "agent-browser"},
+					Ports:         []string{"3000", "8080:80"},
+					ForwardPorts:  []string{"3000"},
+					SharedVolumes: []string{"nodejs", "java"},
 				},
 				{
-					ID:           "p2",
-					Skills:       []types.SkillID{"agent-browser", "webapp-testing"},
-					Ports:        []string{"5432", "3000"},
-					ForwardPorts: []string{"reverse:5432", "3000"},
+					ID:            "p2",
+					Skills:        []types.SkillID{"agent-browser", "webapp-testing"},
+					Ports:         []string{"5432", "3000"},
+					ForwardPorts:  []string{"reverse:5432", "3000"},
+					SharedVolumes: []string{"python", "java"},
 				},
 			},
 			assert: func(t *testing.T, m catalog.Profile) {
+				wantShared := []string{"nodejs", "java", "python"}
+				if !slices.Equal(m.SharedVolumes, wantShared) {
+					t.Errorf("shared volumes = %v, want %v", m.SharedVolumes, wantShared)
+				}
 				wantSkills := []types.SkillID{"firecrawl", "agent-browser", "webapp-testing"}
 				if !slices.Equal(m.Skills, wantSkills) {
 					t.Errorf("skills = %v, want %v", m.Skills, wantSkills)

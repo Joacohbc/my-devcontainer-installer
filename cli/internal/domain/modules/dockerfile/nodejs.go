@@ -29,6 +29,16 @@ var NodejsModule = &ModuleSpec{
 	Category:   types.CategoryRuntime,
 	UICategory: types.UICategoryLanguages,
 	Requires:   []types.ModuleID{types.ModuleGithubCli},
+	SharedVolume: func(opts map[string]any) *types.SharedVolumeSpec {
+		return &types.SharedVolumeSpec{
+			ID:       "nodejs",
+			Label:    "npm cache (~/.npm)",
+			Category: types.SharedVolumeCache,
+			Entries: []types.SharedVolumeEntry{
+				{ID: "npm", Target: ".npm", Kind: types.SharedVolumeDir},
+			},
+		}
+	},
 	Options: []types.ModuleOption{
 		{
 			ID:    "manager",

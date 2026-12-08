@@ -460,6 +460,11 @@ type composeContext struct {
 }
 
 func GenerateCompose(config *types.DevcontainerConfig) (string, error) {
+	for _, id := range config.Compose.SharedVolumes {
+		if _, ok := catalog.SharedVolumeByID(id); !ok {
+			return "", fmt.Errorf("unknown shared volume %q (see 'devcontainer-cli config volume list')", id)
+		}
+	}
 	resolved := resolveEnabledServices(config)
 
 	subnet := config.Compose.Subnet
@@ -592,9 +597,7 @@ func (c composeContext) renderContext(svc *compose.ServiceSpec, isDevcontainer b
 		rc.Ports = devcontainerPorts(c.config)
 		rc.ModuleEnv = append(devcontainerModuleEnv(c.config), SkillsEnv(c.config.Skills)...)
 		rc.WorkspaceDir = types.WorkspaceDir(c.workspace)
-		if types.SharedConfigEnabled(c.config) {
-			rc.SharedConfigMount = types.SharedConfigMount()
-		}
+		rc.SharedVolumes, rc.SharedVolumeMounts = resolveConfiguredSharedVolumes(c.config)
 	}
 	return rc
 }
@@ -660,12 +663,82 @@ func (c composeContext) volumes() map[string]*compose.VolumeDef {
 			volumes[name] = &compose.VolumeDef{Labels: copyLabels(c.labels)}
 		}
 	}
-	// The shared tool-config volume is daemon-level (shared by every workspace),
-	// so it is declared external (never prefixed, never removed by compose down -v).
-	if types.SharedConfigEnabled(c.config) {
-		volumes[types.SharedConfigVolumeName] = &compose.VolumeDef{External: true}
+	// Module shared volumes are daemon-level (reused across projects), so they
+	// are declared external (never prefixed, never removed by compose down -v).
+	for _, id := range c.config.Compose.SharedVolumes {
+		volumes[types.SharedVolumeName(id)] = &compose.VolumeDef{External: true}
 	}
 	return volumes
+}
+
+func resolveConfiguredSharedVolumes(config *types.DevcontainerConfig) ([]types.SharedVolumeSpec, []string) {
+	if len(config.Compose.SharedVolumes) == 0 {
+		return nil, nil
+	}
+	availableByID := make(map[string]types.SharedVolumeSpec)
+	for _, spec := range AvailableSharedVolumes(config) {
+		availableByID[spec.ID] = spec
+	}
+	seen := make(map[string]bool, len(config.Compose.SharedVolumes))
+	specs := make([]types.SharedVolumeSpec, 0, len(config.Compose.SharedVolumes))
+	mounts := make([]string, 0, len(config.Compose.SharedVolumes))
+	for _, id := range config.Compose.SharedVolumes {
+		if seen[id] {
+			continue
+		}
+		seen[id] = true
+		spec, ok := availableByID[id]
+		if !ok {
+			spec, ok = catalog.SharedVolumeByID(id)
+			if !ok {
+				continue
+			}
+		}
+		specs = append(specs, spec)
+		mounts = append(mounts, types.SharedVolumeMount(id))
+	}
+	return specs, mounts
+}
+
+// AvailableSharedVolumes returns the reusable shared volumes relevant to
+// config's active modules (or all catalog shared volumes when modules cannot be
+// determined statically, e.g. an external registry image).
+func AvailableSharedVolumes(config *types.DevcontainerConfig) []types.SharedVolumeSpec {
+	if config == nil {
+		return catalog.AllSharedVolumes()
+	}
+	switch config.Mode {
+	case types.BuildModeCustom:
+		mods := append(append([]types.SelectedModule{}, config.Dockerfile.BaseModules...), config.Dockerfile.Modules...)
+		return catalog.ResolveModuleSharedVolumes(mods)
+	case types.BuildModeProfiles:
+		if config.Remote != nil {
+			if p, ok := catalog.Resolve(config.Remote.Variant, ProfileDirs()...); ok {
+				mods := make([]types.SelectedModule, len(p.Modules))
+				for i, id := range p.Modules {
+					mods[i] = types.SelectedModule{ID: types.ModuleID(id)}
+				}
+				return catalog.ResolveModuleSharedVolumes(mods)
+			}
+		}
+	}
+	return catalog.AllSharedVolumes()
+}
+
+// ResolveSharedVolumeSelection validates requested shared volume IDs (expanding
+// "all" to the volumes available for config) and returns the deduplicated list.
+func ResolveSharedVolumeSelection(config *types.DevcontainerConfig, requested []string) ([]string, error) {
+	if len(requested) == 0 {
+		return nil, nil
+	}
+	available := AvailableSharedVolumes(config)
+	expanded := catalog.ResolveSharedVolumeIDs(requested, available)
+	for _, id := range expanded {
+		if _, ok := catalog.SharedVolumeByID(id); !ok {
+			return nil, fmt.Errorf("unknown shared volume %q (see 'devcontainer-cli config volume list')", id)
+		}
+	}
+	return expanded, nil
 }
 
 func (c composeContext) networks() map[string]*compose.NetworkDef {

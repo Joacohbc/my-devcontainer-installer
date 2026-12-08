@@ -11,6 +11,17 @@ var PythonModule = &ModuleSpec{
 	Label:      "Python (python3 + pip, optional uv)",
 	Category:   types.CategoryLang,
 	UICategory: types.UICategoryLanguages,
+	SharedVolume: func(opts map[string]any) *types.SharedVolumeSpec {
+		return &types.SharedVolumeSpec{
+			ID:       "python",
+			Label:    "Python uv & pip caches (~/.cache/uv, ~/.cache/pip)",
+			Category: types.SharedVolumeCache,
+			Entries: []types.SharedVolumeEntry{
+				{ID: "uv", Target: ".cache/uv", Kind: types.SharedVolumeDir},
+				{ID: "pip", Target: ".cache/pip", Kind: types.SharedVolumeDir},
+			},
+		}
+	},
 	Options: []types.ModuleOption{
 		{
 			ID:      "uv",

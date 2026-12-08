@@ -36,6 +36,16 @@ var BaseModule = &ModuleSpec{
 	Category:  types.CategoryBase,
 	Always:    true,
 	CopyFiles: []string{"zsh-installer.sh", "setup-help.sh"},
+	SharedVolume: func(opts map[string]any) *types.SharedVolumeSpec {
+		return &types.SharedVolumeSpec{
+			ID:       "agents",
+			Label:    "Shared agent rules and workflows (~/.agents)",
+			Category: types.SharedVolumeConfig,
+			Entries: []types.SharedVolumeEntry{
+				{ID: "agents", Target: ".agents", Kind: types.SharedVolumeDir},
+			},
+		}
+	},
 	// ~/.local/bin holds whatever the post-script installers (Claude Code,
 	// Antigravity, …) and pip/uv --user drop, so it is declared by the base
 	// rather than by any single language module.

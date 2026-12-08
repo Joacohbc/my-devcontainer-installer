@@ -11,13 +11,23 @@ var GithubCliModule = &ModuleSpec{
 	Label:      "GitHub CLI (gh)",
 	Category:   types.CategoryInfra,
 	UICategory: types.UICategoryDevTools,
+	SharedVolume: func(opts map[string]any) *types.SharedVolumeSpec {
+		return &types.SharedVolumeSpec{
+			ID:       "github-cli",
+			Label:    "GitHub CLI auth & config (~/.config/gh)",
+			Category: types.SharedVolumeConfig,
+			Entries: []types.SharedVolumeEntry{
+				{ID: "gh", Target: ".config/gh", Kind: types.SharedVolumeDir},
+			},
+		}
+	},
 	Context: func(opts map[string]any) *types.ContextSection {
 		return &types.ContextSection{
 			Title: "GitHub CLI",
 			Body: ctxBody(
-				"`gh` is installed. Its credentials live in `~/.config/gh`, a symlink into the",
-				"shared-config volume, so a login done in any container is already valid here —",
-				"check with `gh auth status` before assuming you need to log in again.",
+				"`gh` is installed. Its credentials live in `~/.config/gh` (persisted when the",
+				"`github-cli` shared volume is mounted) — check with `gh auth status` before",
+				"assuming you need to log in again.",
 				"",
 				"Run `~/post-script/login-github-cli.sh` for the interactive web login; it also",
 				"runs `gh auth setup-git` and sets the global git identity.",

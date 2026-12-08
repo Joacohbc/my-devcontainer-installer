@@ -59,8 +59,7 @@ func emitShellInitTo(files []string, initFileName string, lines []string) string
 // shellSource names a file to be sourced from every rc file. Guarded wraps the
 // source in a readability test so an absent file never breaks the shell —
 // required for files that only exist at runtime (e.g. ~/.alias.sh, which the
-// entrypoint symlinks into the shared-config volume and which is simply missing
-// when that volume is opted out of).
+// entrypoint symlinks into the aliases shared volume when mounted).
 type shellSource struct {
 	File    string
 	Guarded bool

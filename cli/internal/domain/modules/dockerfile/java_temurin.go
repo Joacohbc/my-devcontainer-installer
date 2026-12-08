@@ -8,11 +8,12 @@ import (
 )
 
 var JavaTemurinModule = &ModuleSpec{
-	ID:         types.ModuleJavaTemurin,
-	Label:      "Java — Eclipse Temurin JDK + Maven",
-	Category:   types.CategoryLang,
-	UICategory: types.UICategoryLanguages,
-	Conflicts:  []types.ModuleID{types.ModuleJavaOpenjdk},
+	ID:           types.ModuleJavaTemurin,
+	Label:        "Java — Eclipse Temurin JDK + Maven",
+	Category:     types.CategoryLang,
+	UICategory:   types.UICategoryLanguages,
+	Conflicts:    []types.ModuleID{types.ModuleJavaOpenjdk},
+	SharedVolume: javaSharedVolume,
 	Options: []types.ModuleOption{
 		{
 			ID:    "versions",
@@ -83,4 +84,18 @@ RUN install -m 0755 -d /etc/apt/keyrings && \
     %s
 `, strings.Join(pkgs, " "), aptCleanup())
 	},
+}
+
+func javaSharedVolume(opts map[string]any) *types.SharedVolumeSpec {
+	entries := make([]types.SharedVolumeEntry, 0, 2)
+	if types.BoolOpt(opts, "maven", true) {
+		entries = append(entries, types.SharedVolumeEntry{ID: "m2", Target: ".m2", Kind: types.SharedVolumeDir})
+	}
+	entries = append(entries, types.SharedVolumeEntry{ID: "gradle", Target: ".gradle", Kind: types.SharedVolumeDir})
+	return &types.SharedVolumeSpec{
+		ID:       "java",
+		Label:    "Java Maven & Gradle caches (~/.m2, ~/.gradle)",
+		Category: types.SharedVolumeCache,
+		Entries:  entries,
+	}
 }

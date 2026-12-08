@@ -31,10 +31,13 @@ type RenderContext struct {
 	// Ports are the resolved docker port mappings (e.g. "127.0.0.1:8080:80") to
 	// publish on the devcontainer service. Only the devcontainer service reads it.
 	Ports []string
-	// SharedConfigMount is the global shared tool-config volume spec (e.g.
-	// "devcontainer-shared-config:/mnt/shared-config"). Empty means disabled.
-	// Only the devcontainer service reads it.
-	SharedConfigMount string
+	// SharedVolumeMounts are the opted-in reusable module shared volume specs
+	// (e.g. "devcontainer-vol-java:/mnt/shared/java"). Only the devcontainer
+	// service reads it.
+	SharedVolumeMounts []string
+	// SharedVolumes are the specs of the mounted shared volumes, used to render
+	// accurate paths in ~/CONTEXT.md. Only the devcontainer service reads it.
+	SharedVolumes []types.SharedVolumeSpec
 	// ModuleEnv are the "NAME=${NAME:-}" entries the selected Dockerfile modules
 	// need passed into the container (see domain.devcontainerModuleEnv). Only the
 	// devcontainer service reads it — that is where the modules' binaries live.
@@ -42,7 +45,7 @@ type RenderContext struct {
 	// WorkspaceDir is the in-container path the project is mounted at (e.g.
 	// "/workspaces/myproj"). Empty defaults to "/workspace". Making it unique
 	// per project keeps the path-keyed history of Claude Code/Antigravity from
-	// colliding in the shared config volume. Only the devcontainer service reads it.
+	// colliding in shared volumes. Only the devcontainer service reads it.
 	WorkspaceDir string
 }
 

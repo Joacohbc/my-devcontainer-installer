@@ -58,4 +58,8 @@ type ModuleSpec struct {
 	// It is rendered at build time from the resolved options, so anything it
 	// mentions must be the value actually baked into this image.
 	Context func(opts map[string]any) *types.ContextSection
+	// SharedVolume optionally declares a reusable, daemon-level Docker volume
+	// that this module can persist config or caches in when opted in by a
+	// project or quick-run container. Nil means the module has no shared volume.
+	SharedVolume func(opts map[string]any) *types.SharedVolumeSpec
 }
