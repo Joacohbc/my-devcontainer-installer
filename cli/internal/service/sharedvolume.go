@@ -6,7 +6,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"slices"
 	"sort"
 	"strings"
 
@@ -294,7 +293,7 @@ else
     cp -aL "$src" "$dst"
   fi
 fi
-[ -n "$SC_OWNER" ] && chown -R "$SC_OWNER" "$dst"
+[ -n "$SC_OWNER" ] && chown -hR "$SC_OWNER" "$dst"
 echo COPIED`
 
 func syncEntryScript() string {
@@ -451,10 +450,10 @@ for id in $ENTRY_IDS; do
   fi
   rm -rf "$dst"
   cp -a "$src" "$dst"
-  [ -n "$SC_OWNER" ] && chown -R "$SC_OWNER" "$dst"
+  [ -n "$SC_OWNER" ] && chown -hR "$SC_OWNER" "$dst"
   echo "RESTORED $id"
 done
-[ -n "$SC_OWNER" ] && chown "$SC_OWNER" /vol`
+if [ -n "$SC_OWNER" ]; then chown "$SC_OWNER" /vol; fi`
 
 // BackupResult summarizes a BackupToZip run.
 type BackupResult struct {
@@ -764,6 +763,29 @@ func safeZipTarget(cleanDest, rawName string) (string, error) {
 
 func ensureSafeParent(cleanDest, target string) error {
 	parent := filepath.Dir(target)
+	rel, err := filepath.Rel(cleanDest, parent)
+	if err != nil {
+		return err
+	}
+	if rel != "." {
+		cur := cleanDest
+		for _, part := range strings.Split(rel, string(os.PathSeparator)) {
+			if part == "" || part == "." {
+				continue
+			}
+			cur = filepath.Join(cur, part)
+			info, lerr := os.Lstat(cur)
+			if lerr != nil {
+				if os.IsNotExist(lerr) {
+					break
+				}
+				return lerr
+			}
+			if info.Mode()&os.ModeSymlink != 0 {
+				return fmt.Errorf("zip entry parent traverses symlink: %s", cur)
+			}
+		}
+	}
 	if err := os.MkdirAll(parent, 0o755); err != nil {
 		return err
 	}
@@ -797,7 +819,7 @@ func extractZipFile(f *zip.File, target string) error {
 	}
 	defer rc.Close()
 
-	mode := f.Mode()
+	mode := f.Mode().Perm()
 	if mode == 0 {
 		mode = 0o644
 	}
@@ -809,5 +831,3 @@ func extractZipFile(f *zip.File, target string) error {
 	_, err = io.Copy(out, rc)
 	return err
 }
-
-var _ = slices.Equal[[]string]

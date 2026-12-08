@@ -67,7 +67,7 @@ link_or_keep() {
     done
     mkdir -p "$_link_parent"
     if [ -n "$_top_missing" ] && [ -n "${SC_OWNER:-}" ]; then
-      chown -R "${SC_OWNER}" "$_top_missing" 2>/dev/null || true
+      chown -hR "${SC_OWNER}" "$_top_missing" 2>/dev/null || true
     fi
   fi
   own "$_link_parent"
@@ -125,7 +125,7 @@ shared_volumes_apply() {
         _seen_vols="${_seen_vols}$_vol_id "
         if [ -n "${SC_OWNER:-}" ]; then
           if [ "$(stat -c '%u:%g' "$_vol_root" 2>/dev/null || echo "${SC_OWNER}")" != "${SC_OWNER}" ]; then
-            chown -R "${SC_OWNER}" "$_vol_root" 2>/dev/null || true
+            chown -hR "${SC_OWNER}" "$_vol_root" 2>/dev/null || true
           fi
         fi
         ;;

@@ -285,11 +285,20 @@ func ApplyProfileTemplate(config *types.DevcontainerConfig, p catalog.Profile) e
 		}
 	}
 	if len(p.SharedVolumes) > 0 {
-		mods := append([]types.SelectedModule{}, config.Dockerfile.Modules...)
-		for _, id := range p.Modules {
-			mods = append(mods, types.SelectedModule{ID: types.ModuleID(id)})
+		var available []types.SharedVolumeSpec
+		switch {
+		case p.Image != "" && len(p.Modules) == 0:
+			available = catalog.AllSharedVolumes()
+		case len(p.Modules) > 0:
+			mods := make([]types.SelectedModule, len(p.Modules))
+			for i, id := range p.Modules {
+				mods[i] = types.SelectedModule{ID: types.ModuleID(id)}
+			}
+			available = catalog.ResolveModuleSharedVolumes(mods)
+		default:
+			available = catalog.ResolveModuleSharedVolumes(config.Dockerfile.Modules)
 		}
-		resolved := catalog.ResolveSharedVolumeIDs(p.SharedVolumes, catalog.ResolveModuleSharedVolumes(mods))
+		resolved := catalog.ResolveSharedVolumeIDs(p.SharedVolumes, available)
 		for _, sv := range resolved {
 			if !slices.Contains(config.Compose.SharedVolumes, sv) {
 				config.Compose.SharedVolumes = append(config.Compose.SharedVolumes, sv)

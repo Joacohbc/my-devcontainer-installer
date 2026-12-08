@@ -178,6 +178,34 @@ func TestProfileTemplateSharedVolumesValidationAndAll(t *testing.T) {
 	if !slices.Contains(cfg.Compose.SharedVolumes, "java") {
 		t.Errorf("expected 'java' expanded from shared_volumes: [all], got %v", cfg.Compose.SharedVolumes)
 	}
+
+	// Image-only profile (no modules) expands "all" to all catalog volumes.
+	imgProf := catalogProfile("img-all", nil)
+	imgProf.Image = "ubuntu:24.04"
+	imgProf.SharedVolumes = []string{"all"}
+	imgCfg := &types.DevcontainerConfig{}
+	if err := domain.ApplyProfileTemplate(imgCfg, imgProf); err != nil {
+		t.Fatalf("ApplyProfileTemplate(image-only): %v", err)
+	}
+	for _, want := range []string{"java", "golang", "claude-code"} {
+		if !slices.Contains(imgCfg.Compose.SharedVolumes, want) {
+			t.Errorf("image-only profile with shared_volumes: [all] missing %q in %v", want, imgCfg.Compose.SharedVolumes)
+		}
+	}
+
+	// Re-applying a profile with shared_volumes: [all] must not leak stale modules
+	// from the existing config before flags.withModules overwrites them.
+	staleCfg := &types.DevcontainerConfig{
+		Dockerfile: types.DockerfileConfig{Modules: []types.SelectedModule{{ID: types.ModuleJavaTemurin}}},
+	}
+	nodeProf := catalogProfile("node-all", []string{"nodejs"})
+	nodeProf.SharedVolumes = []string{"all"}
+	if err := domain.ApplyProfileTemplate(staleCfg, nodeProf); err != nil {
+		t.Fatalf("ApplyProfileTemplate(stale): %v", err)
+	}
+	if slices.Contains(staleCfg.Compose.SharedVolumes, "java") {
+		t.Errorf("profile shared_volumes: [all] leaked stale java module: %v", staleCfg.Compose.SharedVolumes)
+	}
 }
 
 func catalogProfile(id string, modules []string) catalog.Profile {

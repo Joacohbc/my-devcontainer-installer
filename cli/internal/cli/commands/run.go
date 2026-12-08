@@ -28,8 +28,8 @@ with 'docker run'. The image comes from exactly one of:
                    'devcontainer-cli image build <name>'
 
 Interactively it prompts for the source (profile or image, when you have image
-definitions), the container name, volumes, ports, whether to mount the shared
-config volume and which AI installer scripts to copy; with --no-interactive
+definitions), the container name, volumes, ports, which reusable module shared
+volumes to mount and which AI installer scripts to copy; with --no-interactive
 every value must come from a flag (--profile or --image becomes required,
 --name falls back to dc-<profile> or dc-<image>).
 

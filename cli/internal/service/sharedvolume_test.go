@@ -384,14 +384,54 @@ func TestExtractZipToDir_RejectsSymlinkZipSlip(t *testing.T) {
 	if _, err := fw.Write([]byte("pwned")); err != nil {
 		t.Fatal(err)
 	}
+	// 2-symlink attack: symlink #1 escapes outside, symlink #2 creates nested
+	// parent through symlink #1. ensureSafeParent must reject before MkdirAll.
+	symHdr2 := &zip.FileHeader{Name: "escape/nested/pwned", Method: zip.Deflate}
+	symHdr2.SetMode(os.ModeSymlink | 0o777)
+	sw2, err := zw.CreateHeader(symHdr2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := sw2.Write([]byte("foo")); err != nil {
+		t.Fatal(err)
+	}
 	if err := zw.Close(); err != nil {
 		t.Fatal(err)
 	}
 	f.Close()
 
-	_ = extractZipToDir(zipPath, dest)
+	if err := extractZipToDir(zipPath, dest); err == nil {
+		t.Fatal("expected extractZipToDir to reject symlink zip-slip")
+	}
 	if _, err := os.Stat(filepath.Join(outside, "pwned.txt")); !os.IsNotExist(err) {
 		t.Fatalf("symlink zip-slip must never write outside dest (err=%v)", err)
+	}
+	if _, err := os.Stat(filepath.Join(outside, "nested")); !os.IsNotExist(err) {
+		t.Fatalf("symlink zip-slip must never create directories outside dest (err=%v)", err)
+	}
+}
+
+func TestStageInScriptSucceedsWithEmptyOwner(t *testing.T) {
+	if _, err := exec.LookPath("sh"); err != nil {
+		t.Skip("sh not available")
+	}
+	root := t.TempDir()
+	vol := filepath.Join(root, "vol")
+	stage := filepath.Join(root, "stage")
+	for _, d := range []string{vol, filepath.Join(stage, "claude")} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(stage, "claude", "cfg"), []byte("ok"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	script := strings.ReplaceAll(stageInScript, "/vol", vol)
+	script = strings.ReplaceAll(script, "/stage", stage)
+	cmd := exec.Command("sh", "-c", script)
+	cmd.Env = append(os.Environ(), "ENTRY_IDS=claude", "ENTRY_FORCE=1", "SC_OWNER=")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("stageInScript with empty SC_OWNER failed: %v\n%s", err, out)
 	}
 }
 
