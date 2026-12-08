@@ -48,8 +48,13 @@ done
 DOCKER_SOCK=no
 [ -S /var/run/docker.sock ] && DOCKER_SOCK=yes
 
-SHARED_CONFIG=no
-[ -d /mnt/shared-config ] && SHARED_CONFIG=yes
+SHARED_VOLUMES=""
+if [ -d /mnt/shared ]; then
+    for _sv in /mnt/shared/*; do
+        [ -d "$_sv" ] || continue
+        SHARED_VOLUMES="${SHARED_VOLUMES:+$SHARED_VOLUMES,}$(basename "$_sv")"
+    done
+fi
 
 # ── Tool inventory ───────────────────────────────────────────────────────────
 # "<command>|<version flag>|<label>". Only tools actually present are reported:
@@ -147,7 +152,18 @@ emit_json() {
     printf '  "uid": %s,\n' "$(id -u)"
     printf '  "gid": %s,\n' "$(id -g)"
     printf '  "dockerSocket": %s,\n' "$([ "$DOCKER_SOCK" = yes ] && echo true || echo false)"
-    printf '  "sharedConfig": %s,\n' "$([ "$SHARED_CONFIG" = yes ] && echo true || echo false)"
+    printf '  "sharedVolumes": ['
+    if [ -n "$SHARED_VOLUMES" ]; then
+        sv_sep=''
+        OLD_IFS="$IFS"
+        IFS=','
+        for _sv in $SHARED_VOLUMES; do
+            printf '%s"%s"' "$sv_sep" "$_sv"
+            sv_sep=', '
+        done
+        IFS="$OLD_IFS"
+    fi
+    printf '],\n'
     printf '  "contextFile": "%s",\n' "$HOME/CONTEXT.md"
 
     printf '  "tools": {'
@@ -190,7 +206,7 @@ emit_static_context() {
     echo "- Workspace: $WORKSPACE_DIR${WORKSPACE_ALIAS:+ (alias: $WORKSPACE_ALIAS)}"
     echo "- User: $(id -un) (uid $(id -u), gid $(id -g))"
     echo "- Docker socket mounted: $DOCKER_SOCK"
-    echo "- Shared config volume mounted: $SHARED_CONFIG"
+    echo "- Shared volumes mounted: ${SHARED_VOLUMES:-none}"
     echo
 }
 

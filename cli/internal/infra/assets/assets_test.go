@@ -14,9 +14,9 @@ import (
 // entrypoint.sh is one of the scripts embedded via //go:embed *.sh.
 const embeddedScript = "entrypoint.sh"
 
-// sharedConfigLib holds the shared-config module: the volume layout the
-// entrypoint sources and the `config shared sync` helper concatenates.
-const sharedConfigLib = "shared-config.sh"
+// sharedVolumesLib holds the shared-volumes module: the volume layout the
+// entrypoint sources and the `config volume sync` helper concatenates.
+const sharedVolumesLib = "shared-volumes.sh"
 
 func TestAssetExists(t *testing.T) {
 	if !assets.AssetExists(embeddedScript) {
@@ -258,9 +258,9 @@ func TestVolumeAliasTargetResolves(t *testing.T) {
 	if _, err := exec.LookPath("bash"); err != nil {
 		t.Skip("bash not available")
 	}
-	body, err := os.ReadFile(sharedConfigLib)
+	body, err := os.ReadFile(sharedVolumesLib)
 	if err != nil {
-		t.Fatalf("reading %s: %v", sharedConfigLib, err)
+		t.Fatalf("reading %s: %v", sharedVolumesLib, err)
 	}
 	fn := extractShellFunc(t, string(body), "volume_alias_target")
 
@@ -399,7 +399,7 @@ func TestAliasScriptShipsDefaults(t *testing.T) {
 }
 
 // The user's alias file must always exist and be devuser-owned, so "edit your
-// aliases" has an answer even when the shared-config volume is opted out of.
+// aliases" has an answer even when the aliases shared volume is not mounted.
 // With the volume mounted the entry is already a symlink, and the -e test must
 // leave it alone rather than replacing it with a local file.
 func TestEntrypointEnsuresUserAliasFile(t *testing.T) {
@@ -511,7 +511,7 @@ func TestEntrypointInstallsContextSkill(t *testing.T) {
 	if strings.Contains(script, `cp -a "$BAKED_SKILLS_DIR`) {
 		t.Error("the skill must be symlinked, not copied")
 	}
-	// Running after the shared-config stage is what keeps `mkdir -p ~/.claude/skills`
+	// Running after stage_shared_volumes is what keeps `mkdir -p ~/.claude/skills`
 	// from creating the home dir as a real directory; pinned by TestEntrypointStageOrder.
 }
 
@@ -835,7 +835,7 @@ func TestProjectSkillsInstallerSplitsTheSkillSelector(t *testing.T) {
 // ── link_or_keep ────────────────────────────────────────────────────────────
 
 // Four blocks of the entrypoint link something into a place devuser reads: a
-// shared-config entry into the home, that entry's alias at the volume root, the
+// shared-volume entry into the home, that entry's alias at the volume root, the
 // Antigravity skills bridge and the image's baked global skill. They must all go
 // through link_or_keep — open-coding the guard is how it ended up written in two
 // contrary phrasings of the same condition.
@@ -845,7 +845,7 @@ func TestEntrypointLinksThroughOneHelper(t *testing.T) {
 		t.Fatalf("reading %s: %v", embeddedScript, err)
 	}
 	script := string(body)
-	// Two of the four are inside shared_config_apply, in the library; the other
+	// Two of the four are inside shared_volumes_apply, in the library; the other
 	// two (the Antigravity bridge, the baked skill) are call sites here.
 	if got := strings.Count(script, "link_or_keep "); got < 2 {
 		t.Errorf("expected the entrypoint to call link_or_keep for the bridge and the skill, found %d mentions", got)
@@ -871,9 +871,9 @@ func TestLinkOrKeep(t *testing.T) {
 	if _, err := exec.LookPath("bash"); err != nil {
 		t.Skip("bash not available")
 	}
-	body, err := os.ReadFile(sharedConfigLib)
+	body, err := os.ReadFile(sharedVolumesLib)
 	if err != nil {
-		t.Fatalf("reading %s: %v", sharedConfigLib, err)
+		t.Fatalf("reading %s: %v", sharedVolumesLib, err)
 	}
 	fn := extractShellFunc(t, string(body), "own") +
 		extractShellFunc(t, string(body), "link_or_keep")
@@ -1025,11 +1025,11 @@ func TestEntrypointStageOrder(t *testing.T) {
 	for _, edge := range []struct{ before, after, why string }{
 		{"stage_workspace", "stage_identity",
 			"WORKSPACE_DIR decides which UID devuser is remapped to"},
-		{"stage_identity", "stage_shared_config",
-			"the shared-config library is configured with SC_OWNER, set from DEV_UID/DEV_GID"},
-		{"stage_shared_config", "stage_user_aliases",
+		{"stage_identity", "stage_shared_volumes",
+			"the shared-volumes library is configured with SC_OWNER, set from DEV_UID/DEV_GID"},
+		{"stage_shared_volumes", "stage_user_aliases",
 			"a local ~/.alias.sh created first would win the race against the volume symlink"},
-		{"stage_shared_config", "stage_context_skill",
+		{"stage_shared_volumes", "stage_context_skill",
 			"~/.claude must already be the volume symlink, or mkdir -p makes it a real directory"},
 		{"stage_post_scripts", "stage_services",
 			"installer scripts run before background services so dependencies are installed first"},
@@ -1056,142 +1056,150 @@ func TestEntrypointStageOrder(t *testing.T) {
 	}
 }
 
-// ── shared_config_apply ─────────────────────────────────────────────────────
+// ── shared_volumes_apply ────────────────────────────────────────────────────
 
-// TestSharedConfigApply runs the library's real shared_config_apply against a
-// temp volume and home, with the catalogue passed in as data. It is the whole
-// layout in one call, so this covers what used to be spread over the entrypoint
-// and the sync helper: the entry is materialized in the flat volume, gets a
-// home-shaped alias at the volume root, and is linked into the home.
-func TestSharedConfigApply(t *testing.T) {
+// TestSharedVolumesApply runs shared_volumes_apply against a temp mount root
+// and home: mounted volumes are materialized and linked, unmounted volumes are
+// skipped, and pre-existing real files/dirs in home are never overwritten.
+func TestSharedVolumesApply(t *testing.T) {
 	if _, err := exec.LookPath("sh"); err != nil {
 		t.Skip("sh not available")
 	}
-	lib, err := os.ReadFile(sharedConfigLib)
+	lib, err := os.ReadFile(sharedVolumesLib)
 	if err != nil {
-		t.Fatalf("reading %s: %v", sharedConfigLib, err)
+		t.Fatalf("reading %s: %v", sharedVolumesLib, err)
 	}
 
 	root := t.TempDir()
-	vol := filepath.Join(root, "vol")
+	mountRoot := filepath.Join(root, "mnt-shared")
 	home := filepath.Join(root, "home")
-	for _, d := range []string{vol, home} {
+	for _, d := range []string{
+		filepath.Join(mountRoot, "claude-code"),
+		filepath.Join(mountRoot, "github-cli"),
+		filepath.Join(mountRoot, "codex-cli"),
+		home,
+	} {
 		if err := os.MkdirAll(d, 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
-	// A real directory already in the home must survive: the volume is seeded
-	// with `config shared sync`, never by overwriting what is in the container.
+	// A real directory already in the home must survive.
 	if err := os.MkdirAll(filepath.Join(home, ".codex", "sessions"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 
-	// A dir entry, a file entry, and a nested target — the three shapes the
-	// catalogue actually contains.
-	entries := "claude dir .claude\nclaude.json file .claude.json\ngh dir .config/gh\ncodex dir .codex\n"
-	cmd := exec.Command("sh", "-c", "set -e\n"+string(lib)+"\nshared_config_apply \"$1\" \"$2\"", "sh", vol, home)
+	// Include an unmounted volume ("java") to verify it is skipped cleanly.
+	entries := "claude-code claude dir .claude\nclaude-code claude.json file .claude.json\ngithub-cli gh dir .config/gh\ncodex-cli codex dir .codex\njava m2 dir .m2\n"
+	cmd := exec.Command("sh", "-c", "set -e\n"+string(lib)+"\nshared_volumes_apply \"$1\" \"$2\"", "sh", mountRoot, home)
 	cmd.Env = append(os.Environ(), "SC_ENTRIES="+entries, "SC_OWNER=")
 	out, err := cmd.CombinedOutput()
 	if err != nil {
-		t.Fatalf("shared_config_apply: %v\n%s", err, out)
+		t.Fatalf("shared_volumes_apply: %v\n%s", err, out)
 	}
 
-	// Materialized in the flat volume, with the declared kind.
-	if info, err := os.Stat(filepath.Join(vol, "claude")); err != nil || !info.IsDir() {
+	claudeVol := filepath.Join(mountRoot, "claude-code")
+	ghVol := filepath.Join(mountRoot, "github-cli")
+
+	if info, err := os.Stat(filepath.Join(claudeVol, "claude")); err != nil || !info.IsDir() {
 		t.Errorf("dir entry must be created in the volume (err=%v)", err)
 	}
-	if info, err := os.Stat(filepath.Join(vol, "claude.json")); err != nil || info.IsDir() {
+	if info, err := os.Stat(filepath.Join(claudeVol, "claude.json")); err != nil || info.IsDir() {
 		t.Errorf("file entry must be created as a file in the volume (err=%v)", err)
 	}
+	if _, err := os.Lstat(filepath.Join(home, ".m2")); !os.IsNotExist(err) {
+		t.Errorf("unmounted volume 'java' must not create ~/.m2 link, got err=%v", err)
+	}
 
-	// Linked into the home, and the home-shaped alias resolves back at the flat
-	// entry so a relative cross-entry link written against the home layout lands
-	// on a real name.
-	for _, tc := range []struct{ id, target string }{
-		{"claude", ".claude"},
-		{"claude.json", ".claude.json"},
-		{"gh", ".config/gh"},
+	for _, tc := range []struct{ vol, id, target string }{
+		{claudeVol, "claude", ".claude"},
+		{claudeVol, "claude.json", ".claude.json"},
+		{ghVol, "gh", ".config/gh"},
 	} {
 		if got, err := os.Readlink(filepath.Join(home, filepath.FromSlash(tc.target))); err != nil {
 			t.Errorf("%s must be a symlink into the volume: %v", tc.target, err)
-		} else if got != filepath.Join(vol, tc.id) {
-			t.Errorf("%s -> %q, want %q", tc.target, got, filepath.Join(vol, tc.id))
+		} else if got != filepath.Join(tc.vol, tc.id) {
+			t.Errorf("%s -> %q, want %q", tc.target, got, filepath.Join(tc.vol, tc.id))
 		}
-		resolved, err := filepath.EvalSymlinks(filepath.Join(vol, filepath.FromSlash(tc.target)))
+		resolved, err := filepath.EvalSymlinks(filepath.Join(tc.vol, filepath.FromSlash(tc.target)))
 		if err != nil {
 			t.Errorf("volume alias %s does not resolve: %v", tc.target, err)
 			continue
 		}
-		want, _ := filepath.EvalSymlinks(filepath.Join(vol, tc.id))
+		want, _ := filepath.EvalSymlinks(filepath.Join(tc.vol, tc.id))
 		if resolved != want {
 			t.Errorf("volume alias %s resolves to %s, want %s", tc.target, resolved, want)
 		}
 	}
 
-	// The pre-existing real directory is kept, not replaced by a link, and the
-	// caller is told why.
 	if info, err := os.Lstat(filepath.Join(home, ".codex")); err != nil || info.Mode()&os.ModeSymlink != 0 {
 		t.Error("a real config directory in the home must never be replaced with a symlink")
 	}
 	if _, err := os.Stat(filepath.Join(home, ".codex", "sessions")); err != nil {
 		t.Errorf("contents of the kept directory must survive: %v", err)
 	}
-	if !strings.Contains(string(out), "config shared sync") {
-		t.Errorf("keeping real config must point at the command that seeds the volume, got %q", out)
+	if !strings.Contains(string(out), "config volume sync codex-cli") {
+		t.Errorf("keeping real config must point at 'config volume sync codex-cli', got %q", out)
 	}
 
-	// Idempotent: a second start must change nothing and must not fail.
-	if out2, err := cmd2(t, string(lib), vol, home, entries); err != nil {
+	// Verify set -u works when SC_OWNER is completely unset (not just empty).
+	unsetCmd := exec.Command("sh", "-c", "set -eu\n"+string(lib)+"\nshared_volumes_apply \"$1\" \"$2\"", "sh", mountRoot, home)
+	unsetCmd.Env = append(os.Environ(), "SC_ENTRIES="+entries)
+	if outUnset, err := unsetCmd.CombinedOutput(); err != nil {
+		t.Fatalf("shared_volumes_apply with set -u and unset SC_OWNER: %v\n%s", err, outUnset)
+	}
+
+	if out2, err := cmd2(t, string(lib), mountRoot, home, entries); err != nil {
 		t.Fatalf("second run: %v\n%s", err, out2)
 	}
 }
 
-func cmd2(t *testing.T, lib, vol, home, entries string) (string, error) {
+func cmd2(t *testing.T, lib, mountRoot, home, entries string) (string, error) {
 	t.Helper()
-	c := exec.Command("sh", "-c", "set -e\n"+lib+"\nshared_config_apply \"$1\" \"$2\"", "sh", vol, home)
+	c := exec.Command("sh", "-c", "set -e\n"+lib+"\nshared_volumes_apply \"$1\" \"$2\"", "sh", mountRoot, home)
 	c.Env = append(os.Environ(), "SC_ENTRIES="+entries, "SC_OWNER=")
 	out, err := c.CombinedOutput()
 	return string(out), err
 }
 
-// shared_config_is_target is what tells a symlink pointing at another persisted
-// config apart from one pointing at something that only exists on the host — the
-// distinction the whole symlink pass turns on.
-func TestSharedConfigIsTarget(t *testing.T) {
+func TestSharedVolumeTargetVol(t *testing.T) {
 	if _, err := exec.LookPath("sh"); err != nil {
 		t.Skip("sh not available")
 	}
-	lib, err := os.ReadFile(sharedConfigLib)
+	lib, err := os.ReadFile(sharedVolumesLib)
 	if err != nil {
-		t.Fatalf("reading %s: %v", sharedConfigLib, err)
+		t.Fatalf("reading %s: %v", sharedVolumesLib, err)
 	}
 	for _, tc := range []struct {
 		path string
-		want bool
+		want string
 	}{
-		{".claude", true},
-		{".claude/skills/x", true},
-		{".config/gh", true},
-		{".config/gh/hosts.yml", true},
-		{".claude-backup", false},
-		{"projects/tool", false},
-		{".config", false},
+		{".claude", "claude-code"},
+		{".claude/skills/x", "claude-code"},
+		{".config/gh", "github-cli"},
+		{".config/gh/hosts.yml", "github-cli"},
+		{".claude-backup", ""},
+		{"projects/tool", ""},
+		{".config", ""},
 	} {
-		c := exec.Command("sh", "-c", "set -e\n"+string(lib)+"\nshared_config_is_target \"$1\"", "sh", tc.path)
-		c.Env = append(os.Environ(), "SC_ENTRIES=claude dir .claude\ngh dir .config/gh\n", "SC_OWNER=")
-		got := c.Run() == nil
-		if got != tc.want {
-			t.Errorf("shared_config_is_target(%q) = %v, want %v", tc.path, got, tc.want)
+		c := exec.Command("sh", "-c", "set -e\n"+string(lib)+"\nshared_volume_target_vol \"$1\"", "sh", tc.path)
+		c.Env = append(os.Environ(), "SC_ENTRIES=claude-code claude dir .claude\ngithub-cli gh dir .config/gh\n", "SC_OWNER=")
+		out, err := c.Output()
+		got := strings.TrimSpace(string(out))
+		if tc.want == "" {
+			if err == nil {
+				t.Errorf("shared_volume_target_vol(%q) succeeded with %q, want failure", tc.path, got)
+			}
+			continue
+		}
+		if err != nil || got != tc.want {
+			t.Errorf("shared_volume_target_vol(%q) = %q (err=%v), want %q", tc.path, got, err, tc.want)
 		}
 	}
 }
 
-// TestEntrypointSharedConfigStage runs the entrypoint's real stage_shared_config
-// against temp stand-ins for the volume, the catalogue file and the home. It is
-// the wiring the unit tests above cannot see: that the stage reads the generated
-// catalogue into SC_ENTRIES, hands the library the right two roots, and bridges
-// Antigravity's skills dir at the shared store.
-func TestEntrypointSharedConfigStage(t *testing.T) {
+// TestEntrypointSharedVolumesStage runs the entrypoint's real stage_shared_volumes
+// against temp stand-ins for the mount root, the catalogue file and the home.
+func TestEntrypointSharedVolumesStage(t *testing.T) {
 	if _, err := exec.LookPath("bash"); err != nil {
 		t.Skip("bash not available")
 	}
@@ -1199,22 +1207,28 @@ func TestEntrypointSharedConfigStage(t *testing.T) {
 	if err != nil {
 		t.Fatalf("reading %s: %v", embeddedScript, err)
 	}
-	lib, err := os.ReadFile(sharedConfigLib)
+	lib, err := os.ReadFile(sharedVolumesLib)
 	if err != nil {
-		t.Fatalf("reading %s: %v", sharedConfigLib, err)
+		t.Fatalf("reading %s: %v", sharedVolumesLib, err)
 	}
-	stage := extractShellFunc(t, string(entrypoint), "stage_shared_config")
+	stage := extractShellFunc(t, string(entrypoint), "stage_shared_volumes")
 
 	root := t.TempDir()
-	vol := filepath.Join(root, "vol")
+	mountRoot := filepath.Join(root, "mnt-shared")
 	home := filepath.Join(root, "home")
-	for _, d := range []string{vol, home} {
+	for _, d := range []string{
+		filepath.Join(mountRoot, "claude-code"),
+		filepath.Join(mountRoot, "agents"),
+		filepath.Join(mountRoot, "github-cli"),
+		filepath.Join(mountRoot, "antigravity-cli"),
+		home,
+	} {
 		if err := os.MkdirAll(d, 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
-	table := filepath.Join(root, "shared-config-entries")
-	if err := os.WriteFile(table, []byte("claude dir .claude\nagents dir .agents\ngh dir .config/gh\n"), 0o644); err != nil {
+	table := filepath.Join(root, "shared-volumes-entries")
+	if err := os.WriteFile(table, []byte("claude-code claude dir .claude\nagents agents dir .agents\ngithub-cli gh dir .config/gh\nantigravity-cli gemini dir .gemini\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -1225,25 +1239,21 @@ func TestEntrypointSharedConfigStage(t *testing.T) {
 		"DEV_UID=$(id -u)",
 		"DEV_GID=$(id -g)",
 		"DEV_HOME=" + home,
-		"SHARED_CONFIG_DIR=" + vol,
-		"SHARED_CONFIG_TABLE=" + table,
+		"SHARED_VOLUMES_ROOT=" + mountRoot,
+		"SHARED_VOLUMES_TABLE=" + table,
 		stage,
-		"stage_shared_config",
+		"stage_shared_volumes",
 	}, "\n")
 	if out, err := exec.Command("bash", "-c", script).CombinedOutput(); err != nil {
-		t.Fatalf("stage_shared_config: %v\n%s", err, out)
+		t.Fatalf("stage_shared_volumes: %v\n%s", err, out)
 	}
 
-	// The catalogue file drove the layout: an entry named only there is linked.
 	if got, err := os.Readlink(filepath.Join(home, ".config", "gh")); err != nil {
-		t.Errorf("the stage must link every entry in the catalogue file: %v", err)
-	} else if got != filepath.Join(vol, "gh") {
-		t.Errorf(".config/gh -> %q, want %q", got, filepath.Join(vol, "gh"))
+		t.Errorf("the stage must link every mounted volume's entry: %v", err)
+	} else if got != filepath.Join(mountRoot, "github-cli", "gh") {
+		t.Errorf(".config/gh -> %q, want %q", got, filepath.Join(mountRoot, "github-cli", "gh"))
 	}
 
-	// Antigravity reads skills from ~/.gemini/antigravity-cli/skills and does not
-	// understand ~/.agents/skills, so the stage bridges them — and the target has
-	// to exist for it to read through.
 	bridge := filepath.Join(home, ".gemini", "antigravity-cli", "skills")
 	got, err := os.Readlink(bridge)
 	if err != nil {
@@ -1256,17 +1266,29 @@ func TestEntrypointSharedConfigStage(t *testing.T) {
 		t.Errorf("the bridge must resolve, i.e. its target must be created: %v", err)
 	}
 
-	// The stage is a no-op without the mount (opt-out, or an image built before
-	// it existed), which is what keeps quick-run working on older images.
-	absent := strings.Replace(script, "SHARED_CONFIG_DIR="+vol, "SHARED_CONFIG_DIR="+filepath.Join(root, "nope"), 1)
+	absent := strings.Replace(script, "SHARED_VOLUMES_ROOT="+mountRoot, "SHARED_VOLUMES_ROOT="+filepath.Join(root, "nope"), 1)
 	if out, err := exec.Command("bash", "-c", absent).CombinedOutput(); err != nil {
-		t.Errorf("stage_shared_config must no-op when the volume is not mounted: %v\n%s", err, out)
+		t.Errorf("stage_shared_volumes must no-op when the mount root is absent: %v\n%s", err, out)
+	}
+
+	// When /mnt/shared is absent but ~/.gemini already exists, the Antigravity
+	// skills bridge must still be wired up.
+	geminiHome := filepath.Join(root, "gemini-home")
+	if err := os.MkdirAll(filepath.Join(geminiHome, ".gemini"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	geminiScript := strings.Replace(absent, "DEV_HOME="+home, "DEV_HOME="+geminiHome, 1)
+	if out, err := exec.Command("bash", "-c", geminiScript).CombinedOutput(); err != nil {
+		t.Fatalf("stage_shared_volumes with ~/.gemini and no /mnt/shared: %v\n%s", err, out)
+	}
+	if _, err := os.Readlink(filepath.Join(geminiHome, ".gemini", "antigravity-cli", "skills")); err != nil {
+		t.Errorf("expected Antigravity bridge when ~/.gemini exists without /mnt/shared: %v", err)
 	}
 }
 
 // A runtime remap (mode=image) must hand devuser's image paths outside the home
 // to the new ids, while never touching the home (stage_identity re-owns it), the
-// workspace or the shared-config volume.
+// workspace or the shared volumes root.
 func TestEntrypointReownsImagePathsAfterARemap(t *testing.T) {
 	script, err := assets.Content("entrypoint.sh")
 	if err != nil {
@@ -1274,7 +1296,7 @@ func TestEntrypointReownsImagePathsAfterARemap(t *testing.T) {
 	}
 	fn := extractShellFunc(t, string(script), "reown_image_paths")
 	root := t.TempDir()
-	for _, dir := range []string{"opt/android-sdk", "home/devuser", "workspaces/app", "mnt/shared-config"} {
+	for _, dir := range []string{"opt/android-sdk", "home/devuser", "workspaces/app", "mnt/shared"} {
 		if err := os.MkdirAll(filepath.Join(root, dir), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -1287,7 +1309,7 @@ func TestEntrypointReownsImagePathsAfterARemap(t *testing.T) {
 	}
 	uid := strconv.Itoa(os.Getuid())
 	gid := strconv.Itoa(os.Getgid())
-	body := `DEV_HOME=/home/devuser; SHARED_CONFIG_DIR=/mnt/shared-config` + "\n" + fn + "\n" + `reown_image_paths "$1" "$2" "$3" 4242 "$3"`
+	body := `DEV_HOME=/home/devuser; SHARED_VOLUMES_ROOT=/mnt/shared` + "\n" + fn + "\n" + `reown_image_paths "$1" "$2" "$3" 4242 "$3"`
 	cmd := exec.Command("bash", "-c", body, "bash", root, uid, gid)
 	cmd.Env = append(os.Environ(), "PATH="+bin+":"+os.Getenv("PATH"))
 	if out, err := cmd.CombinedOutput(); err != nil {
@@ -1298,7 +1320,7 @@ func TestEntrypointReownsImagePathsAfterARemap(t *testing.T) {
 	if !strings.Contains(got, filepath.Join(root, "opt/android-sdk")) {
 		t.Errorf("image paths were not re-owned: %q", got)
 	}
-	for _, kept := range []string{"home/devuser", "workspaces/app", "mnt/shared-config"} {
+	for _, kept := range []string{"home/devuser", "workspaces/app", "mnt/shared"} {
 		if strings.Contains(got, filepath.Join(root, kept)) {
 			t.Errorf("%s must not be re-owned: %q", kept, got)
 		}

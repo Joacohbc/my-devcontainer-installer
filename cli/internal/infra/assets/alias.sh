@@ -6,11 +6,11 @@
 # file is baked into the image and any change is lost when the container is
 # recreated.
 #
-# For your OWN aliases use ~/.alias.sh instead — it lives in the shared-config
-# volume, persists across every container, and is sourced AFTER this file so it
-# always wins. It is generated from the CLI config: manage it on the host with
-# `devcontainer-cli config alias set/unset`, then `devcontainer-cli config alias
-# sync` to push it into every container.
+# For your OWN aliases use ~/.alias.sh instead — when the `aliases` shared
+# volume is mounted it persists across opted-in containers, and is sourced
+# AFTER this file so it always wins. Manage it on the host with
+# `devcontainer-cli config alias set/unset`, then `devcontainer-cli config
+# volume sync aliases` to push it into the volume.
 #
 # Every block below is guarded by `command -v`, so this single file is valid in
 # every image variant regardless of which language modules were selected. Each
