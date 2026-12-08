@@ -113,6 +113,9 @@ func ResetDockerCache() {
 }
 
 func EnsureDocker() error {
+	if ctx := getContext(); ctx.Err() != nil {
+		return ctx.Err()
+	}
 	if !IsDockerAvailable() {
 		return fmt.Errorf("docker is not installed or the daemon is not running")
 	}
@@ -142,8 +145,12 @@ func DockerCapture(args []string) (status int, stdout, stderr string, err error)
 	if err = EnsureDocker(); err != nil {
 		return 1, "", "", err
 	}
+	ctx := getContext()
 	fullArgs := append([]string{"docker"}, args...)
-	status, stdout, stderr = defaultRunner.Run(getContext(), fullArgs, "pipe", "", hostOverrideEnv())
+	status, stdout, stderr = defaultRunner.Run(ctx, fullArgs, "pipe", "", hostOverrideEnv())
+	if ctx.Err() != nil {
+		return status, stdout, stderr, ctx.Err()
+	}
 	return status, stdout, stderr, nil
 }
 

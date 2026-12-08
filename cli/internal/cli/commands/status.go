@@ -43,16 +43,23 @@ func runStatus(cmd *cobra.Command, _ []string) error {
 		return err
 	}
 
-	containerMap := make(map[string]pick.Container)
-	for _, c := range pick.ListAll() {
+	if !cmd.Flags().Changed("container") {
+		if allFlag, _ := cmd.Flags().GetBool("all"); allFlag {
+			return statusForAllManaged(svc)
+		}
+	}
+
+	containers, err := svc.ListContainers(false)
+	if err != nil {
+		return err
+	}
+	containerMap := make(map[string]pick.Container, len(containers))
+	for _, c := range containers {
 		containerMap[c.Name] = c
 	}
 
 	if cmd.Flags().Changed("container") {
 		return statusForContainer(cmd, svc, containerMap)
-	}
-	if allFlag, _ := cmd.Flags().GetBool("all"); allFlag {
-		return statusForAllManaged()
 	}
 	return statusForProject(containerMap)
 }
@@ -91,8 +98,11 @@ func statusForContainer(cmd *cobra.Command, svc service.InspectService, containe
 	return nil
 }
 
-func statusForAllManaged() error {
-	managed := pick.ListManaged()
+func statusForAllManaged(svc service.InspectService) error {
+	managed, err := svc.ListContainers(true)
+	if err != nil {
+		return err
+	}
 
 	console.NewLine()
 	console.Header("All managed containers")

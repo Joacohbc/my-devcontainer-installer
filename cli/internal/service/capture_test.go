@@ -104,6 +104,28 @@ func TestPrewarmRemoteContainers_TriggersInfraPrewarm(t *testing.T) {
 	}
 }
 
+func TestPrewarmRemoteContainers_UsesNonSizeFormat(t *testing.T) {
+	docker.SetCompletionCacheDir(t.TempDir())
+	t.Cleanup(func() {
+		docker.SetCompletionCacheDir("")
+		docker.SetCompletionRefreshHook(nil)
+	})
+
+	var capturedArgs []string
+	docker.SetCompletionRefreshHook(func(_ string, args []string) {
+		capturedArgs = append([]string(nil), args...)
+	})
+
+	PrewarmRemoteContainers("host-1")
+	fmtIdx := slices.Index(capturedArgs, "--format")
+	if fmtIdx < 0 || fmtIdx+1 >= len(capturedArgs) {
+		t.Fatalf("expected --format argument in prewarm args: %v", capturedArgs)
+	}
+	if capturedArgs[fmtIdx+1] == "{{json .}}" {
+		t.Errorf("PrewarmRemoteContainers must not use {{json .}} (triggers size=1), got %v", capturedArgs)
+	}
+}
+
 func TestPrewarmRemoteContainerUsers_TriggersInfraPrewarm(t *testing.T) {
 	docker.SetCompletionCacheDir(t.TempDir())
 	t.Cleanup(func() {

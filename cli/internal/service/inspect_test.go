@@ -583,6 +583,34 @@ func TestInspectListContainers(t *testing.T) {
 	}
 }
 
+func TestInspectListContainers_FormatOmitsSize(t *testing.T) {
+	runner := &fakeRunner{status: 0, stdout: ""}
+	defer useFakeDocker(runner)()
+
+	svc := InspectService{Report: nopReporter{}}
+	if _, err := svc.ListContainers(false); err != nil {
+		t.Fatalf("ListContainers error: %v", err)
+	}
+
+	call := runner.callContaining("ps")
+	if call == nil {
+		t.Fatal("expected docker ps call")
+	}
+	fmtIdx := slices.Index(call, "--format")
+	if fmtIdx < 0 || fmtIdx+1 >= len(call) {
+		t.Fatalf("expected --format argument in docker ps call: %v", call)
+	}
+	format := call[fmtIdx+1]
+	if format == "{{json .}}" || strings.Contains(format, ".Size") {
+		t.Errorf("docker ps --format must avoid {{json .}} and .Size (triggers daemon size=1 walk), got %q", format)
+	}
+	for _, field := range []string{".Names", ".Image", ".Status", ".State", ".Labels", ".Ports"} {
+		if !strings.Contains(format, field) {
+			t.Errorf("docker ps --format missing %s: %q", field, format)
+		}
+	}
+}
+
 func TestInspectListContainersWorkspace(t *testing.T) {
 	// A compose-managed devcontainer (workspace from the compose project label),
 	// a quick-run standalone container, and an unmanaged container.

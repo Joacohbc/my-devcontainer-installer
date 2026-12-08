@@ -62,7 +62,7 @@ func prewarmUpTo(items []string, fn func(string)) {
 // PrewarmRemoteContainers triggers a non-blocking background cache refresh
 // for up to maxPrewarmItems SSH hosts whose container list cache is missing or stale.
 func PrewarmRemoteContainers(hosts ...string) {
-	args := []string{"ps", "-a", "--format", "{{json .}}"}
+	args := []string{"ps", "-a", "--format", dockerPSFormat}
 	prewarmUpTo(hosts, func(h string) {
 		docker.PrewarmRemoteCompletion(h, args)
 	})

@@ -2,6 +2,7 @@ package docker_test
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 
@@ -293,5 +294,32 @@ func TestDockerGlobalContext_Cancellation(t *testing.T) {
 	status, _, _ := runner.Run(ctx, []string{"sleep", "10"}, "pipe", "", nil)
 	if status == 0 {
 		t.Error("expected non-zero status or failure when context is canceled")
+	}
+}
+
+type cancelingRunner struct {
+	cancel context.CancelFunc
+}
+
+func (r *cancelingRunner) Run(_ context.Context, args []string, _ string, _ string, _ map[string]string) (int, string, string) {
+	if len(args) >= 2 && args[1] == "version" {
+		return 0, "27.0.0", ""
+	}
+	r.cancel()
+	return -1, "", "signal: killed"
+}
+
+func TestDockerCapture_returnsContextErrorWhenCanceled(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	docker.SetContext(ctx)
+	t.Cleanup(func() {
+		docker.SetContext(context.Background())
+	})
+
+	useRunner(t, &cancelingRunner{cancel: cancel})
+
+	_, _, _, err := docker.DockerCapture([]string{"ps", "-a"})
+	if !errors.Is(err, context.Canceled) {
+		t.Errorf("DockerCapture err = %v, want context.Canceled", err)
 	}
 }

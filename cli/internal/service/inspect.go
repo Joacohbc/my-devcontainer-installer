@@ -683,13 +683,15 @@ func deriveWorkspace(labels map[string]string) string {
 	return ""
 }
 
+const dockerPSFormat = `{"Names":{{json .Names}},"Image":{{json .Image}},"Status":{{json .Status}},"State":{{json .State}},"Labels":{{json .Labels}},"Ports":{{json .Ports}}}`
+
 // ListContainers queries the Docker daemon for every container, running and
 // stopped (always passes -a). When managedOnly is true only containers carrying
 // the CLI managed label are returned. The result is uniform across callers;
 // each command filters by State for its own needs (e.g. start wants stopped
 // containers, stop wants running ones).
 func (s InspectService) ListContainers(managedOnly bool) ([]Container, error) {
-	args := []string{"ps", "-a", "--format", "{{json .}}"}
+	args := []string{"ps", "-a", "--format", dockerPSFormat}
 	if managedOnly {
 		args = append(args, "--filter", "label="+types.LabelManaged+"=true")
 	}
