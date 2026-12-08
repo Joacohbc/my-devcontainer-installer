@@ -46,7 +46,7 @@ Instead, you must always use the CLI commands provided:
 - To port-forward: `devcontainer-cli agent forward <ports>`
 - To SSH: `devcontainer-cli agent ssh -- <cmd>`
 - To run temporal tasks: `devcontainer-cli agent run --profile <id>`
-- To tear down a workspace: `devcontainer-cli agent destroy --yes`
+- To tear down a workspace (always preview with `--dry-run` and get user confirmation first): `devcontainer-cli agent destroy --dry-run`
 
 ## Orient before acting
 
@@ -57,8 +57,8 @@ Instead, you must always use the CLI commands provided:
 
 Note: release builds validate CLI version and installed host skill freshness once every 24h on startup (printing notices to `stderr`); run `devcontainer-cli config upgrade-cli --check` to verify both immediately.
 
-If the binary is missing, say so instead of installing it silently — let the
-user install a pinned release binary with verified checksums from the project's
+If the binary is missing or outdated, say so instead of downloading or installing it — let the
+user install a pinned release version with verified SHA-256 checksums from the project's
 GitHub Releases page.
 
 A directory already has a devcontainer when it contains
@@ -120,10 +120,11 @@ user-defined skills.
 > [!IMPORTANT]
 > **Never install third-party skills without explicit user confirmation.**
 > Installing skills fetches external instructions into the workspace
-> (`.agents/skills`) from upstream repositories. Only suggest specific skills
-> from the live catalogue (`agent cli-info --json`) when the user's task clearly
-> benefits from them, and wait for the user to approve the exact skill IDs
-> before passing `--skills` or running `config skill install`.
+> (`.agents/skills`) from upstream repositories. Do not suggest or run
+> `--skills` / `config skill install` proactively; only present matching skill IDs
+> from the live catalogue (`agent cli-info --json`) when the user asks or
+> clearly needs them, wait for explicit approval of exact skill IDs, and let
+> the user review any newly installed external skill before acting on it.
 
 | User Task / Prompt Intent | Sample Catalogue Skills (`--skills`, opt-in) | Primary Category |
 |---|---|---|
@@ -385,17 +386,18 @@ Move files with `access copy` (`:` marks the container side):
 
 ## Clean up
 
-    devcontainer-cli agent destroy --dry-run    # what would go
-    devcontainer-cli agent destroy --yes        # this project only
+    devcontainer-cli agent destroy --dry-run    # always preview first
+    devcontainer-cli agent destroy --yes        # this project only (after user confirmation)
 
 `agent destroy` is irreversible: it brings the stack down with its volumes (data
 in them is deleted), removes `.dc_<workspace>/` and `devcontainer.config.json`,
 prunes the project's SSH host block, and removes the image built for it. An
 image pulled from a registry is left alone — other projects share it.
 
-Confirm with the user before running it, and **always** before
-`agent destroy --all --yes`, which additionally sweeps every other managed container,
-image, network and volume on the machine.
+Always run `--dry-run`, show the output, and get explicit user confirmation
+before running `agent destroy --yes`, and never pass `--all` unless the user
+explicitly asks to sweep every managed container, image, network, and volume on
+the machine.
 
 ## Beyond the agent group
 
@@ -442,12 +444,12 @@ for it, and never as a side effect of another task.
 Targeted cleanup across the machine, one category at a time:
 
     devcontainer-cli config clean --dry-run           # preview across all categories
-    devcontainer-cli config clean containers          # stopped managed containers
-    devcontainer-cli config clean images
-    devcontainer-cli config clean all --yes           # sweep everything managed
+    devcontainer-cli config clean containers --dry-run
+    devcontainer-cli config clean images --dry-run
 
 Every `config clean` subcommand touches only resources this CLI created (they carry a
-managed label). Use `--dry-run` first and show the user what would go.
+managed label). Always run `--dry-run` first, show the user what would go, and
+wait for explicit confirmation before passing `--yes` (especially for `all`).
 
 ## Rules
 

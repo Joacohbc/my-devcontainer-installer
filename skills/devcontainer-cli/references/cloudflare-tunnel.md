@@ -21,27 +21,31 @@ DEVCONTAINER_IP=172.25.0.14
 
 ## 2. Run the tunnel inside the container
 
-Never bake tunnel tokens into `Dockerfile` layers or commit them. Pass the connector token at runtime inside the container:
+Never bake tunnel tokens into `Dockerfile` layers, commit them, ask the user to paste them into chat, or pass `--token <VALUE>` as a CLI argument to `agent exec` (CLI flags leak secrets into process lists and agent context).
 
-1. **Named tunnel with connector token (recommended for Private Network + WARP)**:
+1. **Named tunnel with `TUNNEL_TOKEN` environment variable (recommended for Private Network + WARP)**:
+   Have the user provide `TUNNEL_TOKEN` directly in the container environment (outside the agent's command arguments, e.g., sourced from a host-side or container-side env file owned by the user). `cloudflared tunnel run` reads `TUNNEL_TOKEN` automatically from the environment:
    ```bash
-   devcontainer-cli agent exec -- cloudflared tunnel run --token <TOKEN>
+   devcontainer-cli agent exec -- cloudflared tunnel run
    ```
    To leave a non-TUI connector running in the background after the command exits, detach it with `nohup` + `disown`:
    ```bash
-   devcontainer-cli agent exec -- bash -lc 'nohup cloudflared tunnel run --token "$TUNNEL_TOKEN" > /tmp/cloudflared.log 2>&1 < /dev/null &'
+   devcontainer-cli agent exec -- bash -lc 'nohup cloudflared tunnel run > /tmp/cloudflared.log 2>&1 < /dev/null &'
    ```
-2. **Ephemeral Quick Tunnel (no account/token; URL changes every run)**:
+2. **Protected Quick Tunnel (no account/token; requires `cloudflared >= 2026.9.3`)**:
+   Only use when the user explicitly requests a temporary `trycloudflare.com` preview URL and provides the allowed email(s). Protect it with Cloudflare Access OTP via `--allowed-mail` (single email, comma-separated list, or domain like `'*@example.com'`):
    ```bash
-   devcontainer-cli agent exec -- cloudflared tunnel --url http://localhost:8080
+   devcontainer-cli agent exec -- cloudflared tunnel --url http://localhost:8080 --allowed-mail <user-email>
    ```
-3. **Named tunnel via login (`cloudflared tunnel login`)**:
-   Requires an interactive login (`~/.cloudflared/cert.pem`), which also enables CLI route management:
+3. **Named tunnel via interactive login (`cloudflared tunnel login`)**:
+   Requires an interactive login (`~/.cloudflared/cert.pem`) performed by the user, which also enables CLI route management:
    ```bash
    devcontainer-cli agent exec -- cloudflared tunnel route ip add 172.25.0.0/28 <tunnel-name-or-uuid>
    ```
 
-> **Security warning**: All tunnel modes expose the target port without built-in authentication unless a Cloudflare Access policy is configured in Zero Trust.
+> **Security rules**:
+> - Never start an unauthenticated Quick Tunnel (`cloudflared tunnel --url ...` without `--allowed-mail`); it exposes container ports to the public internet without authentication.
+> - Named tunnels without a Cloudflare Access policy also expose the target port without built-in authentication unless configured in Zero Trust.
 
 ## 3. Wire Zero Trust Private Network and WARP client
 
