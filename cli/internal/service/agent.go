@@ -382,6 +382,15 @@ func (s AgentService) Clean(target DestroyTarget, image string, opts AgentCleanO
 	return nil
 }
 
+// PreviewContainerDestroy is the --dry-run of 'agent destroy --container': it
+// reports what DestroyService.RunContainer would remove and touches nothing.
+func (s AgentService) PreviewContainerDestroy(container string) error {
+	s.Report.Info("Dry run — nothing is removed.")
+	s.Report.Info("Would stop and remove container '%s'.", container)
+	s.Report.Info("Would remove its managed SSH host block and the host keys pinned for it.")
+	return nil
+}
+
 // resolvableProjectImage returns the project's image only when removing it is
 // both correct and possible: it must be one this CLI built (a pulled image is
 // shared with every other project on the same profile) and still present

@@ -378,3 +378,19 @@ func TestAgentCleanDryRunAllowedWithoutYesInNonInteractive(t *testing.T) {
 		t.Fatalf("expected dry run without --yes to succeed, got: %v", err)
 	}
 }
+
+func TestAgentPreviewContainerDestroyRunsNoDocker(t *testing.T) {
+	runner := &imageListRunner{}
+	defer useFakeDocker(runner)()
+
+	svc := AgentService{Report: nopReporter{}}
+	if err := svc.PreviewContainerDestroy("dc-scratch"); err != nil {
+		t.Fatalf("PreviewContainerDestroy: %v", err)
+	}
+
+	for _, token := range []string{"stop", "rm"} {
+		if call := runner.callContaining(token); call != nil {
+			t.Errorf("preview ran a destructive %q: %v", token, call)
+		}
+	}
+}
