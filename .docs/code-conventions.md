@@ -51,7 +51,7 @@ func runDown(cmd *cobra.Command, _ []string) error {
 ```
 
 ### Reglas Estrictas para Comandos
-1. **Delegación Total al Servicio**: `RunE` solo procesa argumentos, resuelve banderas de Cobra, instancia el servicio con `ui.Console{}` e invoca el método correspondiente.
+1. **Delegación al Servicio**: `RunE` procesa argumentos, resuelve banderas de Cobra, conduce los prompts propios del comando e invoca el servicio con `ui.Console{}`. La validación, la escritura de archivos generados y el trabajo con Docker pertenecen a `internal/service` (D34).
 2. **Prohibición de Docker y Procesos**: Ningún comando bajo `internal/cli/commands` puede importar `internal/infra/docker`, `internal/infra/git` ni `os/exec`. `TestCommandsDoNotImportProcessOrInfraAdapters` lo verifica.
 3. **Reutilización de Ayudantes de Banderas**: Utilizar siempre los ayudantes definidos en `flags.go` (`addYesFlag`, `addInteractiveFlag`, `addWorkspaceFlags`) para mantener descripciones y nombres de banderas unificados.
 4. **Soporte No Interactivo**: Nuevos subcomandos heredan o reciben `--no-interactive` como bandera persistente desde la raíz (no se duplica ni se admite `--non-interactive`). Ante `--no-interactive`, cualquier parámetro obligatorio no provisto debe retornar un error inmediato sin detenerse a consultar. En comandos que efectúan descubrimiento múltiple (como `config skill add <source>`), se exige el uso explícito de `--all` o `--pick <elementos>`.

@@ -6,15 +6,16 @@ import (
 	"fmt"
 	"os"
 	"strings"
-
-	"github.com/joacohbc/my-devcontainer-installer/cli/internal/domain/types"
 )
 
 const (
 	User        = "devuser"
 	ServiceName = "devcontainer-ssh"
 	Alias       = "devcontainer"
-	KeyName     = types.SSHKeyName
+	KeyName     = "id_devcontainer"
+	// DevUserHome mirrors types.DevUserHome: infra is a leaf layer and cannot
+	// import domain, so TestSSHDefaultsMatchTheDomainContract keeps them equal.
+	DevUserHome = "/home/devuser"
 	// Port is the port sshd listens on INSIDE the container. The entrypoint
 	// starts `sshd -D -o ListenAddress=0.0.0.0` with no Port override, so it is
 	// the stock 22 — every path that dials the container's own IP (a managed
@@ -113,7 +114,7 @@ func ProbeOptions() []ConfigOption {
 // UID at runtime (the workspace-owner remap), which turned ~/.ssh into //.ssh.
 func AuthorizedKeysInstallScript() string {
 	return `H="$(getent passwd "$(id -u)" 2>/dev/null | cut -d: -f6)"; ` +
-		`[ -d "$H" ] || H="$HOME"; { [ -n "$H" ] && [ "$H" != "/" ]; } || H=` + types.DevUserHome + `; ` +
+		`[ -d "$H" ] || H="$HOME"; { [ -n "$H" ] && [ "$H" != "/" ]; } || H=` + DevUserHome + `; ` +
 		`mkdir -p "$H/.ssh" && cat >> "$H/.ssh/authorized_keys" && ` +
 		`sort -u "$H/.ssh/authorized_keys" -o "$H/.ssh/authorized_keys" && ` +
 		`chmod 700 "$H/.ssh" && chmod 600 "$H/.ssh/authorized_keys"`

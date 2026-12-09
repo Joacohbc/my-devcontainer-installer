@@ -10,7 +10,7 @@ This file holds the constitutional rules an agent must follow. Detailed document
 |---|---|
 | Product purpose, personas, and end-to-end flows | `.docs/product.md` |
 | Practical use cases handbook (human and agentic) | `MANUAL.md` |
-| 4-layer architecture, boundaries, and decisions D1–D34 | `.docs/architecture.md` |
+| 4-layer architecture, boundaries, and decisions D1–D35 | `.docs/architecture.md` |
 | Entities, Dockerfile modules, compose services, profiles | `.docs/domain-model.md` |
 | Domain vocabulary (ubiquitous language) | `.docs/context.md` |
 | Code conventions, `hbc-code-design`, command authoring | `.docs/code-conventions.md` |
@@ -46,8 +46,8 @@ When operating on devcontainer workspaces, agents must strictly use the provided
 ## Architecture in five lines
 
 - **Strict 4-layer separation**: `cmd/devcontainer-cli` → `internal/cli` → `internal/service` → `{internal/domain, internal/infra}`. A layer imports only below it.
-- **Commands are a thin shell**: `internal/cli/commands` parses flags and delegates entirely to `internal/service`. Commands NEVER import `infra/docker` or `os/exec`.
-- **Domain is pure**: `internal/domain` handles generation, validation, and fingerprinting without importing `infra` or `cli` (Docker queries use `CaptureFunc`).
+- **Commands own interaction, not rules**: `internal/cli/commands` parses flags, drives prompts and menus, and delegates validation, file writes and Docker work to `internal/service`. Commands NEVER import `infra/docker`, `infra/git` or `os/exec`.
+- **Domain has no processes**: `internal/domain` handles generation, validation, and fingerprinting and may read/write the CLI's own definition files, but never imports `infra`, `service`, `cli`, `os/exec` or `net/http` (Docker queries use `CaptureFunc`). `TestLayersOnlyImportDownward` enforces every layer rule (D35).
 - **Workspace isolation**: Projects mount at `/workspaces/<workspace>` with `/workspace/<workspace>` alias, never bare `/workspace` (prevents cross-project agent history pollution).
 - **Environment as data**: `ProvidesEnv` models `PATH` and variables as structured data, compiled to Dockerfile `ENV` and `~/.dc-env.sh`.
 
