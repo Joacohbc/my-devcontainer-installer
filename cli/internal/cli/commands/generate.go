@@ -10,7 +10,6 @@ import (
 	"github.com/joacohbc/my-devcontainer-installer/cli/internal/domain"
 	"github.com/joacohbc/my-devcontainer-installer/cli/internal/domain/catalog"
 	"github.com/joacohbc/my-devcontainer-installer/cli/internal/domain/types"
-	"github.com/joacohbc/my-devcontainer-installer/cli/internal/infra/assets"
 	"github.com/joacohbc/my-devcontainer-installer/cli/internal/infra/project"
 	"github.com/joacohbc/my-devcontainer-installer/cli/internal/service"
 	"github.com/spf13/cobra"
@@ -94,27 +93,6 @@ func profileIDs(remoteOnly bool) []string {
 		ids = append(ids, p.ID)
 	}
 	return ids
-}
-
-// validRemoteVariant reports whether v is usable as --profile's pull target
-// under mode=profiles (or 'run', which is always that target): a profile id
-// with a published image. A profile that exists but was never published (e.g. a
-// user profile) is rejected here — it would only fail the pull — even though it
-// remains valid for --profile under mode=custom.
-func validRemoteVariant(v string) bool {
-	p, ok := catalog.Resolve(v, domain.ProfileDirs()...)
-	return ok && p.Remote
-}
-
-// remoteVariantError builds the mode=profiles / 'run' --profile validation
-// error. A profile that exists but has no published image (e.g. a user profile)
-// gets a pointer to the local-build path instead of being reported as merely
-// "unknown".
-func remoteVariantError(v string) error {
-	if p, ok := catalog.Resolve(v, domain.ProfileDirs()...); ok && !p.Remote {
-		return fmt.Errorf("profile %q has no published remote image, so mode=profiles can't pull it; use --profile %s with mode=custom to build it locally instead", v, v)
-	}
-	return fmt.Errorf("unknown profile: %s. Run 'devcontainer-cli profile list' to see available profiles", v)
 }
 
 type genFlags struct {
@@ -380,7 +358,10 @@ func runGenerate(cmd *cobra.Command, _ []string) error {
 
 // initAndConfigure initializes config models and resolves variants and wizard flows.
 func initAndConfigure(cwd string, flags *genFlags, svc service.GenerateService) (*types.DevcontainerConfig, error) {
-	existing, _ := domain.LoadConfig(cwd)
+	existing, err := domain.LoadConfig(cwd)
+	if err != nil {
+		return nil, fmt.Errorf("%w. Fix or remove it before generating, so it is not overwritten", err)
+	}
 	var config *types.DevcontainerConfig
 	if existing != nil {
 		config = existing
@@ -406,7 +387,6 @@ func initAndConfigure(cwd string, flags *genFlags, svc service.GenerateService) 
 		(existing == nil && flags.interactive && len(flags.withModules) == 0 && flags.mode == "")
 
 	if needsPrompts {
-		var err error
 		config, err = svc.Configure(config, cwd, console)
 		if err != nil {
 			return nil, err
@@ -446,119 +426,16 @@ func initAndConfigure(cwd string, flags *genFlags, svc service.GenerateService) 
 	return config, nil
 }
 
-// validateConfig enforces workspace naming conventions and guards against container name or subnet conflicts.
+// validateConfig runs the shared generation gate (service.GenerateService.Validate)
+// with the options the parsed flags imply.
 func validateConfig(cwd string, config *types.DevcontainerConfig, flags *genFlags, svc service.GenerateService) error {
-	if config.Workspace == "" {
-		config.Workspace = domain.ResolveWorkspace(cwd, config)
-	}
-	if !domain.IsValidDockerName(config.Workspace) {
-		return fmt.Errorf("invalid workspace name: %s", config.Workspace)
-	}
-
-	// Keep workspace names unique across projects so their (daemon-global) container,
-	// network and volume names don't collide. A pinned or already-persisted name is
-	// respected — we only warn — while an auto-derived name is disambiguated.
-	if unique := domain.UniqueWorkspaceName(cwd, config.Workspace); unique != config.Workspace {
-		if flags.keepWorkspace {
-			console.Warn("Workspace name %q is already used by another project; container/network names may collide.", config.Workspace)
-		} else {
-			console.Info("Workspace name %q is taken by another project; using %q instead.", config.Workspace, unique)
-			config.Workspace = unique
-		}
-	}
-
-	// A skill whose tooling is absent still installs, and then tells an agent to
-	// run something the image does not have. Report it instead of adding modules
-	// the user did not ask for.
-	if missing := domain.MissingSkillModules(config); len(missing) > 0 {
-		ids := make([]string, 0, len(missing))
-		for _, id := range missing {
-			ids = append(ids, string(id))
-		}
-		console.Warn("The selected skills expect module(s) this project does not have: %s. Add them with --modules, or the skills will describe tools that are not installed.",
-			strings.Join(ids, ", "))
-	}
-
-	if config.Mode == types.BuildModeImage {
-		if config.Image == "" {
-			return fmt.Errorf("mode=image requires --image <name> (run 'devcontainer-cli image list' to see available images)")
-		}
-		// Every source of a mode=image project's image (--image, the wizard, a
-		// profile's image:) meets here, so a definition is resolved and checked
-		// once: a build definition must be built, a remote one is pulled and
-		// verified against the image contract.
-		ref, err := service.ImageService{Report: console}.RunnableRef(config.Image)
-		if err != nil {
-			return err
-		}
-		config.Image = ref
-	}
-
-	if config.Mode == types.BuildModeProfiles {
-		if len(splitCSV(flags.profile)) > 1 {
-			return fmt.Errorf("mode=profiles accepts exactly one profile, got %q (multiple profiles can only be combined with mode=custom)", flags.profile)
-		}
-		if config.Remote != nil && len(splitCSV(config.Remote.Variant)) > 1 {
-			return fmt.Errorf("mode=profiles accepts exactly one profile, got %q (multiple profiles can only be combined with mode=custom)", config.Remote.Variant)
-		}
-		if config.Remote == nil {
-			return fmt.Errorf("mode=profiles requires --profile (a [remote]-tagged profile id — run 'devcontainer-cli profile list' to see them)")
-		}
-	}
-	// --profile is shared with mode=custom, where any profile (including a
-	// [local]-only user profile) is valid — so this can only be checked
-	// once the effective mode is known, here rather than at flag-parse time.
-	if config.Mode == types.BuildModeProfiles && config.Remote != nil && config.Remote.Variant != "" && !validRemoteVariant(config.Remote.Variant) {
-		return remoteVariantError(config.Remote.Variant)
-	}
-	if config.Mode == types.BuildModeProfiles && config.Image == "" && config.Remote != nil && config.Remote.Variant != "" {
-		config.Image = domain.ResolveRemoteImage(config.Remote.Variant, domain.ResolveRegistry(flags.registry, config.Remote.Registry))
-	}
-
-	if !flags.interactive {
-		if !domain.IsValidImageName(config.Image) {
-			return fmt.Errorf("invalid image name: %s", config.Image)
-		}
-		if config.Compose.Subnet != "" && !domain.IsValidCidr(config.Compose.Subnet) {
-			return fmt.Errorf("invalid CIDR: %s", config.Compose.Subnet)
-		}
-	}
-
-	if config.Compose.Subnet != "" {
-		used := svc.UsedSubnets(domain.WorkspaceNetworkNames(config.Workspace)...)
-		resolved, err := resolveSubnet(config.Compose.Subnet, used, flags.interactive)
-		if err != nil {
-			return err
-		}
-		if resolved != config.Compose.Subnet {
-			if config.Compose.Subnet == domain.DefaultSubnet {
-				console.Info("Subnet %s is taken by another Docker network; using %s instead.", config.Compose.Subnet, resolved)
-			} else {
-				console.Warn("Subnet %s is taken by another Docker network; using %s instead.", config.Compose.Subnet, resolved)
-			}
-			config.Compose.Subnet = resolved
-		}
-	}
-
-	conflicts := svc.NameConflicts(config)
-	if len(conflicts) > 0 {
-		console.Warn("\nDocker name conflicts detected:")
-		for _, c := range conflicts {
-			console.Warn("   - %s '%s' already exists (project: %s)", c.Kind, c.Name, c.Owner)
-		}
-		if flags.interactive {
-			ok, perr := console.ConfirmDefault("Continue anyway?", false)
-			if perr != nil {
-				return perr
-			}
-			if !ok {
-				return fmt.Errorf("aborted due to name conflicts. Change workspace name or remove existing resources")
-			}
-		} else {
-			return fmt.Errorf("docker name conflicts. Change workspace name or remove existing resources")
-		}
-	}
-	return nil
+	svc.Report, svc.Prompt = console, console
+	return svc.Validate(cwd, config, service.ValidateOptions{
+		Interactive:   flags.interactive,
+		KeepWorkspace: flags.keepWorkspace,
+		ProfileArg:    flags.profile,
+		Registry:      flags.registry,
+	})
 }
 
 // prepareBuildDir constructs the build target filesystem structure and validates dependencies.
@@ -566,50 +443,8 @@ func prepareBuildDir(_ string, config *types.DevcontainerConfig, paths project.P
 	return generateService().PrepareBuildDir(config, paths)
 }
 
-// writeGeneratedFiles outputs generated environment configuration blueprints.
 func writeGeneratedFiles(config *types.DevcontainerConfig, plan *service.GeneratePlan, paths project.Paths, flags *genFlags) error {
-	if plan.Dockerfile == "" {
-		console.Warn("Skipped Dockerfile (mode=%s).", config.Mode)
-	} else {
-		ow, oerr := maybeOverwrite(paths.DockerfilePath, "Dockerfile", flags.interactive, flags.force)
-		if oerr != nil {
-			return oerr
-		}
-		if !ow {
-			console.Warn("Skipped Dockerfile.")
-		} else {
-			writeOutput(paths.DockerfilePath, plan.Dockerfile, true)
-			console.Success("Dockerfile generated.")
-		}
-	}
-
-	ow, oerr := maybeOverwrite(paths.ComposeFile, "docker-compose.yml", flags.interactive, flags.force)
-	if oerr != nil {
-		return oerr
-	}
-	if !ow {
-		console.Warn("Skipped docker-compose.yml.")
-	} else {
-		writeOutput(paths.ComposeFile, plan.Compose, true)
-		console.Success("docker-compose.yml generated.")
-	}
-
-	if len(config.Env) > 0 || config.Compose.Subnet != "" {
-		_, statErr := os.Stat(paths.EnvPath)
-		if statErr == nil && flags.interactive {
-			ok, cerr := console.ConfirmDefault(".env exists. Overwrite?", false)
-			if cerr != nil {
-				return cerr
-			}
-			if ok {
-				os.WriteFile(paths.EnvPath, []byte(plan.Env), 0o644)
-			}
-		} else {
-			os.WriteFile(paths.EnvPath, []byte(plan.Env), 0o644)
-		}
-		console.Success(".env written.")
-	}
-	return nil
+	return generateService().WriteFiles(paths, plan, config, service.WriteOptions{Interactive: flags.interactive, Force: flags.force})
 }
 
 // saveAndPostProcess finalizes local configurations and optionally triggers local build pipelines.
@@ -685,7 +520,7 @@ func saveAndPostProcess(cwd string, config *types.DevcontainerConfig, plan *serv
 }
 
 func generateService() service.GenerateService {
-	return service.GenerateService{Report: console}
+	return service.GenerateService{Report: console, Prompt: console}
 }
 
 // mergeCustomScripts adds the incoming scripts to the existing ones, replacing
@@ -863,52 +698,6 @@ func applyGenFlags(config *types.DevcontainerConfig, flags *genFlags) error {
 		config.Compose.SharedVolumes = resolved
 	}
 	return nil
-}
-
-func writeOutput(filePath, content string, force bool) bool {
-	if _, err := os.Stat(filePath); err == nil && !assets.IsGeneratedFile(filePath) && !force {
-		return false
-	}
-	os.WriteFile(filePath, []byte(content), 0o644)
-	return true
-}
-
-// resolveSubnet returns the subnet the project should use, moving off a taken
-// one. A subnet nobody chose (the built-in default) is reassigned in both
-// modes: no decision is being taken away from the user, since the CLI already
-// knows the free range and picking it needs no prompt — the same way an
-// auto-derived workspace name is disambiguated. A subnet the user pinned is
-// theirs, so outside interactive mode a clash is reported instead of quietly
-// changing what they wrote.
-func resolveSubnet(subnet string, used []domain.CidrRange, interactive bool) (string, error) {
-	clash := domain.SubnetConflict(subnet, used)
-	if clash == nil {
-		return subnet, nil
-	}
-	free := domain.FindFreeSubnet(subnet, used)
-	if free == subnet {
-		return "", fmt.Errorf("subnet %s overlaps with existing Docker network %s and no free subnet is available. Remove the conflicting network", subnet, domain.FormatCidr(*clash))
-	}
-	if subnet != domain.DefaultSubnet && !interactive {
-		return "", fmt.Errorf("subnet %s overlaps with existing Docker network %s. Set subnet to %s in devcontainer.config.json or remove the conflicting network", subnet, domain.FormatCidr(*clash), free)
-	}
-	return free, nil
-}
-
-func maybeOverwrite(filePath, label string, interactive, force bool) (bool, error) {
-	if force {
-		return true, nil
-	}
-	if _, err := os.Stat(filePath); err != nil {
-		return true, nil
-	}
-	if assets.IsGeneratedFile(filePath) {
-		return true, nil
-	}
-	if !interactive {
-		return false, fmt.Errorf("%s exists and is not auto-generated. Use --force or remove it", label)
-	}
-	return console.ConfirmDefault(fmt.Sprintf("%s exists and was not generated by this CLI. Overwrite?", label), false)
 }
 
 // gitignoreEntries are the patterns added when the user accepts the gitignore prompt.
