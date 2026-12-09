@@ -89,7 +89,7 @@ La CLI estructura todas sus operaciones en 7 dominios canónicos orientados a re
 4. **`inspect`**: Observabilidad, inspección y telemetría de recursos (`status`, `info`, `logs`, `context`, `ls`).
 5. **`profile`**: Gestión, catálogo y autoría de perfiles y plantillas modulares (`list`, `info`, `create`, `copy`, `remove`).
 6. **`image`**: Ciclo de vida y registro de imágenes independientes de proyecto (`list`, `info`, `create`, `build`, `pull`, `export`, `remove`, `update`).
-7. **`config`**: Parámetros globales y mantenimiento (`registry`, `git-init`, `db-user`, `db-password`, `ssh-key`, `ssh-config-file`, `alias`, `volume`, `skill`, `clean`, `upgrade-cli`).
+7. **`config`**: Parámetros globales y mantenimiento (`registry`, `git-init`, `db-user`, `db-password`, `ssh-key`, `ssh-config-file`, `alias`, `volume`, `skill`, `builder` (`status`), `clean` (incluido `build-cache`), `upgrade-cli`).
 
 **Fachada `agent`**:
 - Contiene exclusivamente comandos que presentan valores predeterminados y semántica inherentemente desatendida para agentes de IA: `exec`, `ssh`, `forward`, `create`, `run`, `destroy`, `list`, `cli-info`.
