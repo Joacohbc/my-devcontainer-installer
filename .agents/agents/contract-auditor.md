@@ -12,7 +12,7 @@ You audit contracts and synchronized constants that span multiple files across G
    - `internal/domain/types/types.go` (`RemoteVariants`)
    - `.github/workflows/docker-image.yml` (`build-single`/`build-combo` matrices; `base` is built by `build-base-cache` instead)
    - `internal/domain/catalog/profiles.go` (`Remote: true` on matching `plainBuiltinProfiles`)
-   - `internal/cli/commands/generate.go` (`validRemoteVariant`, `profileIDs(true)`): every accepted pull target is a published variant; there is no full-image `ssh` variant any more.
+   - `internal/service/generate_validate.go` (`CheckRemoteVariant`) and `internal/cli/commands/generate.go` (`profileIDs(true)`): every accepted pull target is a published variant; there is no full-image `ssh` variant any more.
 2. **Release Asset Triplet Naming**:
    - `cli/.goreleaser.yaml`
    - `internal/service/upgrade.go` (`getTargetTriplet()`)

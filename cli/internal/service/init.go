@@ -60,8 +60,15 @@ func (s InitService) Init(opts InitOptions) (*types.DevcontainerConfig, error) {
 		return nil, err
 	}
 
+	genSvc := GenerateService{Report: s.Report, Prompt: s.Prompt}
+	if err := genSvc.Validate(targetDir, config, ValidateOptions{
+		KeepWorkspace: opts.Workspace != "",
+		ProfileArg:    opts.Profile,
+		Registry:      opts.Registry,
+	}); err != nil {
+		return nil, err
+	}
 	paths := project.ProjectPaths(targetDir, config.Workspace)
-	genSvc := GenerateService{Report: s.Report}
 
 	copyContents, _, err := genSvc.PrepareBuildDir(config, paths)
 	if err != nil {
@@ -75,7 +82,7 @@ func (s InitService) Init(opts InitOptions) (*types.DevcontainerConfig, error) {
 	config.Fingerprint = plan.Fingerprint
 	config.Image = plan.Image
 
-	if err := genSvc.WriteFiles(paths, &plan, config); err != nil {
+	if err := genSvc.WriteFiles(paths, &plan, config, WriteOptions{}); err != nil {
 		return nil, err
 	}
 
@@ -200,23 +207,8 @@ func (s InitService) applyDetectedAndUserServices(config *types.DevcontainerConf
 
 func (s InitService) applyConfigOptions(config *types.DevcontainerConfig, opts InitOptions) error {
 	explicitMode := types.BuildMode(opts.Mode)
-	if opts.Profile != "" {
-		var pList []string
-		for _, part := range strings.Split(opts.Profile, ",") {
-			if t := strings.TrimSpace(part); t != "" {
-				pList = append(pList, t)
-			}
-		}
-		p, err := catalog.ResolveComposed(pList, domain.ProfileDirs()...)
-		if err != nil && explicitMode != types.BuildModeProfiles {
-			return err
-		}
-		if err == nil && explicitMode != types.BuildModeProfiles {
-			if err := s.applyProfile(config, p); err != nil {
-				return err
-			}
-			config.Origin = strings.Join(pList, "-")
-		}
+	if err := s.applyProfileOption(config, opts, explicitMode); err != nil {
+		return err
 	}
 	// An explicit mode wins over the one a profile's image implies.
 	if explicitMode != "" {
@@ -241,6 +233,31 @@ func (s InitService) applyConfigOptions(config *types.DevcontainerConfig, opts I
 		config.Skills.Mode = types.SkillMode(opts.SkillsMode)
 	}
 	return s.applySharedVolumes(config, opts.SharedVolumes)
+}
+
+// applyProfileOption reads --profile the way the mode needs it: under
+// mode=profiles it names the single image to pull (Validate rejects a list, an
+// unknown or an unpublished profile); otherwise the profiles are a template
+// layered onto what was detected, and an unknown one is an error (D21).
+func (s InitService) applyProfileOption(config *types.DevcontainerConfig, opts InitOptions, mode types.BuildMode) error {
+	if opts.Profile == "" {
+		return nil
+	}
+	if mode == types.BuildModeProfiles {
+		config.Remote = &types.RemoteConfig{Variant: opts.Profile, Registry: opts.Registry}
+		config.Image = ""
+		return nil
+	}
+	names := splitProfileList(opts.Profile)
+	p, err := catalog.ResolveComposed(names, domain.ProfileDirs()...)
+	if err != nil {
+		return err
+	}
+	if err := s.applyProfile(config, p); err != nil {
+		return err
+	}
+	config.Origin = strings.Join(names, "-")
+	return nil
 }
 
 // applySharedVolumes runs last so "all" expands against the final module list,
