@@ -181,8 +181,8 @@ func TestPruneSelectAllParsesNetworksAndVolumes(t *testing.T) {
 	restore()
 }
 
-func TestPruneSelectVolumesExcludesSharedConfigByDefault(t *testing.T) {
-	runner := &fakeRunner{status: 0, stdout: "devcontainer-shared-config\ndevcontainer-router-data\ndevcontainer-router-config\nmyproj_devcontainer_etc"}
+func TestPruneSelectVolumesExcludesSharedVolumesByDefault(t *testing.T) {
+	runner := &fakeRunner{status: 0, stdout: "devcontainer-vol-java\ndevcontainer-vol-claude-code\ndevcontainer-router-data\ndevcontainer-router-config\nmyproj_devcontainer_etc"}
 	defer useFakeDocker(runner)()
 
 	svc := PruneService{Report: nopReporter{}}
@@ -191,7 +191,7 @@ func TestPruneSelectVolumesExcludesSharedConfigByDefault(t *testing.T) {
 		t.Fatal("expected anyExist=true")
 	}
 	for _, v := range volumes {
-		if v.Name == types.SharedConfigVolumeName || v.Name == domain.RouterDataVolumeName || v.Name == domain.RouterConfigVolumeName {
+		if types.IsSharedVolumeName(v.Name) || v.Name == domain.RouterDataVolumeName || v.Name == domain.RouterConfigVolumeName {
 			t.Errorf("global volume %s must be excluded by default, got %v", v.Name, volumes)
 		}
 	}
@@ -200,20 +200,20 @@ func TestPruneSelectVolumesExcludesSharedConfigByDefault(t *testing.T) {
 	}
 }
 
-func TestPruneSelectVolumesIncludesSharedConfigWhenAsked(t *testing.T) {
-	runner := &fakeRunner{status: 0, stdout: "devcontainer-shared-config\nmyproj_devcontainer_etc"}
+func TestPruneSelectVolumesIncludesSharedVolumesWhenAsked(t *testing.T) {
+	runner := &fakeRunner{status: 0, stdout: "devcontainer-vol-java\nmyproj_devcontainer_etc"}
 	defer useFakeDocker(runner)()
 
-	svc := PruneService{Report: nopReporter{}, IncludeSharedConfig: true}
+	svc := PruneService{Report: nopReporter{}, IncludeSharedVolumes: true}
 	volumes, _ := svc.SelectVolumes(true)
 	var found bool
 	for _, v := range volumes {
-		if v.Name == "devcontainer-shared-config" {
+		if v.Name == "devcontainer-vol-java" {
 			found = true
 		}
 	}
 	if !found {
-		t.Errorf("expected shared-config volume to be included, got %v", volumes)
+		t.Errorf("expected shared volume to be included, got %v", volumes)
 	}
 }
 

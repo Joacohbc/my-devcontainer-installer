@@ -33,9 +33,10 @@ type Profile struct {
 	// mounts on the devcontainer service and Env the project's environment
 	// variables. They behave exactly like the same keys in
 	// devcontainer.config.json.
-	Services []types.SelectedService `yaml:"services,omitempty"`
-	Volumes  []string                `yaml:"volumes,omitempty"`
-	Env      map[string]string       `yaml:"env,omitempty"`
+	Services      []types.SelectedService `yaml:"services,omitempty"`
+	Volumes       []string                `yaml:"volumes,omitempty"`
+	SharedVolumes []string                `yaml:"shared_volumes,omitempty"`
+	Env           map[string]string       `yaml:"env,omitempty"`
 	// Skills are the agent skills a project starting from this profile installs,
 	// and SkillsMode how they get installed. They are project-scoped, so they are
 	// applied to the project rather than baked into the image.
@@ -58,6 +59,19 @@ type Profile struct {
 	// Dir is the profile's own directory, which its scripts are resolved
 	// against. Empty for a built-in.
 	Dir string `yaml:"-"`
+}
+
+// CopyAs returns p as a new user profile named id: every setting carries over,
+// scripts are replaced by their resolved copies so the copy stands on its own,
+// and Remote is dropped because no published image exists for the new id.
+func (p Profile) CopyAs(id, label string, scripts []types.CustomScript) Profile {
+	p.ID = id
+	p.Label = label
+	p.Scripts = scripts
+	p.Remote = false
+	p.Source = ""
+	p.Dir = ""
+	return p
 }
 
 // BuiltinProfiles is every profile the CLI ships: the plain module bundles below.
@@ -369,21 +383,23 @@ func MergeProfiles(profiles ...Profile) (Profile, error) {
 	}
 
 	var (
-		ids          []string
-		labels       []string
-		modules      []string
-		scripts      []types.CustomScript
-		skills       []types.SkillID
-		ports        []string
-		forwardPorts []string
-		services     []types.SelectedService
-		volumes      []string
-		env          map[string]string
-		image        string
-		imageProf    string
-		envProf      = make(map[string]string)
-		seenServices = make(map[types.ServiceID]bool)
-		seenVolumes  = make(map[string]bool)
+		ids           []string
+		labels        []string
+		modules       []string
+		scripts       []types.CustomScript
+		skills        []types.SkillID
+		ports         []string
+		forwardPorts  []string
+		services      []types.SelectedService
+		volumes       []string
+		sharedVolumes []string
+		env           map[string]string
+		image         string
+		imageProf     string
+		envProf       = make(map[string]string)
+		seenServices  = make(map[types.ServiceID]bool)
+		seenVolumes   = make(map[string]bool)
+		seenShared    = make(map[string]bool)
 
 		seenModules      = make(map[string]bool)
 		seenSkills       = make(map[types.SkillID]bool)
@@ -430,6 +446,7 @@ func MergeProfiles(profiles ...Profile) (Profile, error) {
 		ports = appendUnique(ports, seenPorts, p.Ports)
 		forwardPorts = appendUnique(forwardPorts, seenForwardPorts, p.ForwardPorts)
 		volumes = appendUnique(volumes, seenVolumes, p.Volumes)
+		sharedVolumes = appendUnique(sharedVolumes, seenShared, p.SharedVolumes)
 		for _, svc := range p.Services {
 			if !seenServices[svc.ID] {
 				seenServices[svc.ID] = true
@@ -463,19 +480,20 @@ func MergeProfiles(profiles ...Profile) (Profile, error) {
 	}
 
 	merged := Profile{
-		ID:           strings.Join(ids, ","),
-		Label:        strings.Join(labels, " + "),
-		Modules:      modules,
-		Scripts:      scripts,
-		Skills:       skills,
-		SkillsMode:   explicitMode,
-		Ports:        ports,
-		ForwardPorts: forwardPorts,
-		Image:        image,
-		Services:     services,
-		Volumes:      volumes,
-		Env:          env,
-		Remote:       false,
+		ID:            strings.Join(ids, ","),
+		Label:         strings.Join(labels, " + "),
+		Modules:       modules,
+		Scripts:       scripts,
+		Skills:        skills,
+		SkillsMode:    explicitMode,
+		Ports:         ports,
+		ForwardPorts:  forwardPorts,
+		Image:         image,
+		Services:      services,
+		Volumes:       volumes,
+		SharedVolumes: sharedVolumes,
+		Env:           env,
+		Remote:        false,
 	}
 	return merged, nil
 }

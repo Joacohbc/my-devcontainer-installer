@@ -45,10 +45,9 @@ const (
 // command sets it at start-up; it stays "dev" in tests and local builds.
 var CLIVersion = "dev"
 
-// LabelSharedConfig marks the single shared tool-config volume so prune can
-// identify (and protect) it. The volume name is the primary filter; this label
-// is a belt-and-braces identifier applied at `docker volume create`.
-const LabelSharedConfig = LabelNamespace + ".shared-config"
+// LabelSharedVolume marks a reusable per-module shared volume so prune and
+// `config volume` can identify and protect it.
+const LabelSharedVolume = LabelNamespace + ".shared-volume"
 const SchemaVersion = "1"
 
 // ImageNamespace is the repository prefix for project images, tagged by

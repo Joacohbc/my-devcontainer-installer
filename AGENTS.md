@@ -10,7 +10,7 @@ This file holds the constitutional rules an agent must follow. Detailed document
 |---|---|
 | Product purpose, personas, and end-to-end flows | `.docs/product.md` |
 | Practical use cases handbook (human and agentic) | `MANUAL.md` |
-| 4-layer architecture, boundaries, and decisions D1–D31 | `.docs/architecture.md` |
+| 4-layer architecture, boundaries, and decisions D1–D32 | `.docs/architecture.md` |
 | Entities, Dockerfile modules, compose services, profiles | `.docs/domain-model.md` |
 | Domain vocabulary (ubiquitous language) | `.docs/context.md` |
 | Code conventions, `hbc-code-design`, command authoring | `.docs/code-conventions.md` |
@@ -69,7 +69,7 @@ When operating on devcontainer workspaces, agents must strictly use the provided
 - **NEVER** import `internal/infra/docker` or `os/exec` inside `internal/cli/commands/`.
 - **NEVER** suggest `devcontainer-cli` nakedly in error recovery hints.
 - **NEVER** hardcode secrets or tokens in Dockerfile layers (use `RequiresEnv`).
-- **NEVER** install global agent skills into the shared-config volume (`skills:` are project-scoped).
+- **NEVER** install global agent skills into shared volumes (`skills:` are project-scoped).
 
 ## Languages
 
@@ -104,7 +104,7 @@ When operating on devcontainer workspaces, agents must strictly use the provided
 | `code-reviewer` | Auditing diffs in an isolated context against the approved SPEC, `AGENTS.md`, layering, `hbc-code-design`, and doc impact |
 | `doc-editor` | Keeping `.docs/*.md`, `README.md`, `AGENTS.md`, skills, and subagents 100% synchronized with code |
 | `docker-optimizer` | Auditing Dockerfile generators, layer caching, `apt-get --no-install-recommends`, and compose topology |
-| `contract-auditor` | Auditing multi-file synchronization contracts (remote variants, release triplets, shared config, labels, CLI reference) |
+| `contract-auditor` | Auditing multi-file synchronization contracts (remote variants, release triplets, shared volumes, labels, CLI reference) |
 
 ## Workflow
 

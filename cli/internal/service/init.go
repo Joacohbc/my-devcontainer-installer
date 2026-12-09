@@ -15,23 +15,23 @@ import (
 )
 
 type InitOptions struct {
-	TargetDir    string
-	RepoURL      string
-	Workspace    string
-	WithModules  []string
-	Services     []string
-	Ports        []string
-	Volumes      []string
-	ForwardPorts []string
-	SharedConfig *bool
-	Mode         string
-	Registry     string
-	Profile      string
-	Skills       []types.SkillID
-	SkillsMode   string
-	Scripts      []types.CustomScript
-	NoUp         bool
-	NoBuild      bool
+	TargetDir     string
+	RepoURL       string
+	Workspace     string
+	WithModules   []string
+	Services      []string
+	Ports         []string
+	Volumes       []string
+	ForwardPorts  []string
+	SharedVolumes *[]string
+	Mode          string
+	Registry      string
+	Profile       string
+	Skills        []types.SkillID
+	SkillsMode    string
+	Scripts       []types.CustomScript
+	NoUp          bool
+	NoBuild       bool
 }
 
 type InitService struct {
@@ -83,12 +83,6 @@ func (s InitService) Init(opts InitOptions) (*types.DevcontainerConfig, error) {
 		return nil, err
 	}
 	s.Report.Success("Saved devcontainer.config.json")
-
-	if types.SharedConfigEnabled(config) {
-		if err := genSvc.EnsureSharedConfigVolume(); err != nil {
-			s.Report.Warn("Could not ensure shared-config volume: %v", err)
-		}
-	}
 
 	domain.RecordProject(targetDir, config, "")
 
@@ -237,9 +231,6 @@ func (s InitService) applyConfigOptions(config *types.DevcontainerConfig, opts I
 	if len(opts.ForwardPorts) > 0 {
 		config.ForwardPorts = append(config.ForwardPorts, opts.ForwardPorts...)
 	}
-	if opts.SharedConfig != nil {
-		config.Compose.SharedConfig = opts.SharedConfig
-	}
 	if len(opts.Scripts) > 0 {
 		config.Dockerfile.Scripts = append(config.Dockerfile.Scripts, opts.Scripts...)
 	}
@@ -249,6 +240,25 @@ func (s InitService) applyConfigOptions(config *types.DevcontainerConfig, opts I
 	if opts.SkillsMode != "" {
 		config.Skills.Mode = types.SkillMode(opts.SkillsMode)
 	}
+	return s.applySharedVolumes(config, opts.SharedVolumes)
+}
+
+// applySharedVolumes runs last so "all" expands against the final module list,
+// including the modules the selected skills imply (skills -> nodejs).
+func (s InitService) applySharedVolumes(config *types.DevcontainerConfig, requested *[]string) error {
+	if requested == nil {
+		return nil
+	}
+	if len(*requested) == 0 {
+		config.Compose.SharedVolumes = nil
+		return nil
+	}
+	domain.ApplySelectedSkills(config)
+	resolved, err := domain.ResolveSharedVolumeSelection(config, *requested)
+	if err != nil {
+		return err
+	}
+	config.Compose.SharedVolumes = resolved
 	return nil
 }
 

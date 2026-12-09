@@ -22,31 +22,31 @@
 #   stage_workspace     -> stage_post_scripts,   script_env hands WORKSPACE_DIR to
 #                          stage_services        scripts as DC_WORKSPACE_DIR
 #   stage_identity      -> everything after it   DEV_UID/DEV_GID, SC_OWNER
-#   stage_shared_config -> stage_user_aliases    ~/.alias.sh must not win the
+#   stage_shared_volumes -> stage_user_aliases   ~/.alias.sh must not win the
 #                                                race against the volume symlink
-#   stage_shared_config -> stage_context_skill   ~/.claude must already BE the
+#   stage_shared_volumes -> stage_context_skill  ~/.claude must already BE the
 #                                                volume symlink, or `mkdir -p`
 #                                                makes it a real directory and
 #                                                the volume is never wired up
 
-# ── The shared-config module ────────────────────────────────────────────────
-# Its implementation is one library shared with the host-side `config shared
+# ── The shared-volumes module ────────────────────────────────────────────────
+# Its implementation is one library shared with the host-side `config volume
 # sync`, so the volume layout has a single definition instead of one copy per
-# caller. The catalogue it reads is rendered from types.SharedConfigEntries at
+# caller. The catalogue it reads is rendered from catalog.AllSharedVolumes() at
 # generate time, so Go is the only place an entry is declared.
 # DEV_HOME is where every stage below writes. It is a variable rather than ten
 # literals so the stages can be run against a temp tree by a test — the same
 # reason the workspace roots above it are.
 DEV_HOME="/home/devuser"
 
-SHARED_CONFIG_LIB="/usr/local/lib/devcontainer/shared-config.sh"
-SHARED_CONFIG_TABLE="/usr/local/lib/devcontainer/shared-config-entries"
-SHARED_CONFIG_DIR="/mnt/shared-config"
+SHARED_VOLUMES_LIB="/usr/local/lib/devcontainer/shared-volumes.sh"
+SHARED_VOLUMES_TABLE="/usr/local/lib/devcontainer/shared-volumes-entries"
+SHARED_VOLUMES_ROOT="/mnt/shared"
 
-if [ -r "$SHARED_CONFIG_LIB" ]; then
-    . "$SHARED_CONFIG_LIB"
+if [ -r "$SHARED_VOLUMES_LIB" ]; then
+    . "$SHARED_VOLUMES_LIB"
 else
-    echo "entrypoint: $SHARED_CONFIG_LIB is missing; shared config and the global agent skill will be skipped" >&2
+    echo "entrypoint: $SHARED_VOLUMES_LIB is missing; shared volumes and the global agent skill will be skipped" >&2
 fi
 
 # ── Stages ──────────────────────────────────────────────────────────────────
@@ -84,7 +84,7 @@ stage_users() {
 
 # Resolve the project mount. New layouts mount it at /workspaces/<name> — a
 # unique path per project so the path-keyed history of Claude Code/Antigravity
-# never collides in the shared config volume. Older images mounted directly at
+# never collides in shared volumes. Older images mounted directly at
 # /workspace still work (the glob finds nothing and the legacy mount is used).
 #
 # The short alias is /workspace/<name>, NOT a bare /workspace: agents key their
@@ -123,7 +123,7 @@ stage_workspace() {
 # default (the image has no other account squatting on the target id).
 #
 # It ends by publishing DEV_UID/DEV_GID and SC_OWNER, which every later stage
-# reads — SC_OWNER is the shared-config library's one configuration knob.
+# reads — SC_OWNER is the shared-volumes library's one configuration knob.
 # reown_image_paths ROOT OLD_UID OLD_GID NEW_UID NEW_GID hands every path the
 # image gave devuser outside its home (the Python sysconfig dirs, /opt/android-sdk,
 # ...) to devuser's new ids after a remap. The home is re-owned by stage_identity
@@ -133,7 +133,7 @@ reown_image_paths() {
     local root="${1%/}" old_uid="$2" old_gid="$3" new_uid="$4" new_gid="$5"
     local prune=(-path "$root/proc" -o -path "$root/sys" -o -path "$root/dev"
         -o -path "$root$DEV_HOME" -o -path "$root/workspaces" -o -path "$root/workspace"
-        -o -path "$root$SHARED_CONFIG_DIR")
+        -o -path "$root$SHARED_VOLUMES_ROOT")
     if [ "$old_uid" != "$new_uid" ]; then
         find "${root:-/}" -xdev \( "${prune[@]}" \) -prune -o -user "$old_uid" -exec chown -h "$new_uid" {} + 2>/dev/null || true
     fi
@@ -178,48 +178,38 @@ stage_identity() {
     fi
 }
 
-# One global volume (mounted at SHARED_CONFIG_DIR) holds the config/sessions for
-# AI/dev tools so logins persist across every container. The whole stage no-ops
-# when the mount is absent (opt-out, or an image built before the mount existed),
-# which keeps it safe for quick-run on older images.
-stage_shared_config() {
-    command -v shared_config_apply >/dev/null || return 0
-    [ -d "$SHARED_CONFIG_DIR" ] || return 0
-    [ -r "$SHARED_CONFIG_TABLE" ] || {
-        echo "shared-config: $SHARED_CONFIG_TABLE is missing; skipping" >&2
-        return 0
-    }
-    SC_ENTRIES="$(cat "$SHARED_CONFIG_TABLE")"
-
-    # Re-own the volume to devuser's real UID only when it drifted (mirrors the
-    # $DEV_HOME repair above); also fixes entries seeded by config shared sync.
-    if [ "$(stat -c %u "$SHARED_CONFIG_DIR")" != "$DEV_UID" ]; then
-        chown -R "$DEV_UID:$DEV_GID" "$SHARED_CONFIG_DIR" 2>/dev/null || true
+# Opted-in per-module shared volumes are mounted under SHARED_VOLUMES_ROOT/<id>.
+# Volumes not mounted are skipped. No-ops when the root is absent.
+stage_shared_volumes() {
+    command -v shared_volumes_apply >/dev/null || return 0
+    if [ -d "$SHARED_VOLUMES_ROOT" ]; then
+        if [ -r "$SHARED_VOLUMES_TABLE" ]; then
+            SC_ENTRIES="$(cat "$SHARED_VOLUMES_TABLE")"
+            shared_volumes_apply "$SHARED_VOLUMES_ROOT" "$DEV_HOME"
+        else
+            echo "shared-volumes: $SHARED_VOLUMES_TABLE is missing; skipping" >&2
+        fi
     fi
 
-    shared_config_apply "$SHARED_CONFIG_DIR" "$DEV_HOME"
-
     # Antigravity CLI 2.0 reads skills from ~/.gemini/antigravity-cli/skills but
-    # does not understand ~/.agents/skills, where the shared agent skills live.
-    # Bridge them with a symlink so the (persisted, shared) .agents skills are
-    # visible to Antigravity. Both .agents and .gemini are symlinks into the
-    # shared volume set up above, so this link persists across containers.
-    local ag_skills_link="$DEV_HOME/.gemini/antigravity-cli/skills"
-    local ag_shared_skills="$DEV_HOME/.agents/skills"
-    # The bridge's target has to exist for Antigravity to read through it; the
-    # link's own parent is created by link_or_keep.
-    mkdir -p "$ag_shared_skills"
-    own "$ag_shared_skills"
-    link_or_keep "$ag_skills_link" "$ag_shared_skills"
+    # does not understand ~/.agents/skills, where shared agent skills live.
+    # Bridge them only where Antigravity is in play: its shared volume is
+    # mounted or ~/.gemini exists. The agents volume alone is not a signal: it
+    # comes from the always-on base module, so every image would get a stray
+    # ~/.gemini that then keeps the bridge on forever.
+    if [ -d "$SHARED_VOLUMES_ROOT/antigravity-cli" ] || [ -d "$DEV_HOME/.gemini" ]; then
+        local ag_skills_link="$DEV_HOME/.gemini/antigravity-cli/skills"
+        local ag_shared_skills="$DEV_HOME/.agents/skills"
+        mkdir -p "$ag_shared_skills"
+        own "$DEV_HOME/.agents" "$ag_shared_skills"
+        link_or_keep "$ag_skills_link" "$ag_shared_skills" || :
+    fi
 }
 
 # ~/.alias.sh is sourced by every shell after the image's baked defaults, so the
-# user can redefine anything at any time. Normally it is a symlink into the
-# shared-config volume (created by the stage above), which is what makes an edit
-# apply to every container and survive a rebuild. When that volume is opted out
-# of there is nothing to link, so create a plain local file instead — the file
-# must always exist and be writable by devuser, or "edit your aliases" has no
-# answer.
+# user can redefine anything at any time. When the `aliases` shared volume is
+# mounted, ~/.alias.sh is a symlink into it; otherwise create a plain local file
+# so the file always exists and is writable by devuser.
 stage_user_aliases() {
     [ -e "$DEV_HOME/.alias.sh" ] && return 0
     su - devuser -c 'cat > "$HOME/.alias.sh"' <<'USER_ALIASES'
@@ -229,10 +219,11 @@ stage_user_aliases() {
 # (~/.devcontainer_aliases.sh), so anything defined here wins. Changes take
 # effect in the next shell — no rebuild, no restart.
 #
-# NOTE: the shared-config volume is not mounted in this container, so this file
-# is local to it and is lost when the container is recreated. Configure aliases
-# on the host with `devcontainer-cli config alias set` (and `config shared sync`)
-# to have them persist across every container.
+# NOTE: the `aliases` shared volume is not mounted in this container, so this
+# file is local to it and is lost when the container is recreated. Configure
+# aliases on the host with `devcontainer-cli config alias set` (and
+# `devcontainer-cli config volume sync aliases`) to share them across opted-in
+# containers.
 USER_ALIASES
     chown "$DEV_UID:$DEV_GID" "$DEV_HOME/.alias.sh" 2>/dev/null || true
 }
@@ -342,7 +333,7 @@ main() {
     stage_users
     stage_workspace
     stage_identity
-    stage_shared_config
+    stage_shared_volumes
     stage_user_aliases
     stage_context_skill
     stage_post_scripts

@@ -52,7 +52,7 @@ func addAutoInitFlags(cmd *cobra.Command) {
 	f.String(flagPorts, "", "Ports to publish on the devcontainer (e.g. 8080:80,5432:5432)")
 	f.String(flagVolumes, "", "Extra volume mounts on the devcontainer")
 	f.String(flagForwardPorts, "", "Ports 'access forward' tunnels by default (a 'reverse:' prefix tunnels a host port into the container)")
-	f.Bool(flagSharedConfig, true, "Mount global shared tool config volume")
+	addSharedVolumesFlag(cmd)
 	f.String(flagProfile, "", "Apply profile bundle(s) (comma-separated for custom builds)")
 	f.Bool(flagNoUp, false, "Generate and build only; leave containers stopped")
 	addBuildFlag(cmd, true, "Build or pull container images after generating")
@@ -115,9 +115,9 @@ func runAutoInit(cmd *cobra.Command, args []string) error {
 	if f.Changed(flagForwardPorts) {
 		opts.ForwardPorts = parseClearableCSV(f.GetString, flagForwardPorts)
 	}
-	if f.Changed(flagSharedConfig) {
-		v, _ := f.GetBool(flagSharedConfig)
-		opts.SharedConfig = &v
+	if f.Changed(flagSharedVolumes) {
+		sv := parseClearableCSV(f.GetString, flagSharedVolumes)
+		opts.SharedVolumes = &sv
 	}
 
 	initSvc := service.InitService{

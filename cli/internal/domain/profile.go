@@ -261,6 +261,14 @@ func ApplyProfileTemplate(config *types.DevcontainerConfig, p catalog.Profile) e
 			return fmt.Errorf("profile %q: invalid env variable name %q", p.ID, k)
 		}
 	}
+	for _, sv := range p.SharedVolumes {
+		if sv == "all" {
+			continue
+		}
+		if _, ok := catalog.SharedVolumeByID(sv); !ok {
+			return fmt.Errorf("profile %q: unknown shared volume %q (see 'devcontainer-cli config volume list')", p.ID, sv)
+		}
+	}
 
 	if len(p.Services) > 0 {
 		config.Compose.Services = make([]types.SelectedService, 0, len(p.Services))
@@ -274,6 +282,27 @@ func ApplyProfileTemplate(config *types.DevcontainerConfig, p catalog.Profile) e
 	for _, v := range p.Volumes {
 		if !slices.Contains(config.Compose.Volumes, v) {
 			config.Compose.Volumes = append(config.Compose.Volumes, v)
+		}
+	}
+	if len(p.SharedVolumes) > 0 {
+		var available []types.SharedVolumeSpec
+		switch {
+		case p.Image != "" && len(p.Modules) == 0:
+			available = catalog.AllSharedVolumes()
+		case len(p.Modules) > 0:
+			mods := make([]types.SelectedModule, len(p.Modules))
+			for i, id := range p.Modules {
+				mods[i] = types.SelectedModule{ID: types.ModuleID(id)}
+			}
+			available = catalog.ResolveModuleSharedVolumes(mods)
+		default:
+			available = catalog.ResolveModuleSharedVolumes(config.Dockerfile.Modules)
+		}
+		resolved := catalog.ResolveSharedVolumeIDs(p.SharedVolumes, available)
+		for _, sv := range resolved {
+			if !slices.Contains(config.Compose.SharedVolumes, sv) {
+				config.Compose.SharedVolumes = append(config.Compose.SharedVolumes, sv)
+			}
 		}
 	}
 	if len(p.Env) > 0 && config.Env == nil {

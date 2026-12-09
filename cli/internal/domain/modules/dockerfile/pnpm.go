@@ -12,6 +12,16 @@ var PnpmModule = &ModuleSpec{
 	Category:   types.CategoryRuntime,
 	UICategory: types.UICategoryLanguages,
 	Requires:   []types.ModuleID{types.ModuleNodejs},
+	SharedVolume: func() *types.SharedVolumeSpec {
+		return &types.SharedVolumeSpec{
+			ID:       "pnpm",
+			Label:    "pnpm store (~/.local/share/pnpm/store)",
+			Category: types.SharedVolumeCache,
+			Entries: []types.SharedVolumeEntry{
+				{ID: "store", Target: ".local/share/pnpm/store", Kind: types.SharedVolumeDir},
+			},
+		}
+	},
 	Context: func(opts map[string]any) *types.ContextSection {
 		return &types.ContextSection{
 			Title: "JavaScript / TypeScript — use `pnpm`, not `npm`",

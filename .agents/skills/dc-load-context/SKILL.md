@@ -28,7 +28,7 @@ Goal: before writing code, know the domain rules, architectural contracts, and `
 | Profiles and custom scripts (`internal/domain/catalog/profiles.go`) | `.docs/domain-model.md` §4, `.docs/architecture.md` §4 (D8); skill `dc-add-profile` |
 | Agent skills catalog (`internal/domain/modules/skills/`, `skills.yml`) | `.docs/domain-model.md`, `.docs/architecture.md` §3 (D11); skill `dc-add-agent-skill` |
 | SSH lifecycle, port forwarding, and networking (`internal/service/{ssh,portforward}.go`, `NETWORKING.md`) | `.docs/architecture.md` §3–§4 (D13), `.docs/post-install.md`, `.docs/tailscale.md`, `.docs/cloudflare-tunnel.md`, `NETWORKING.md` |
-| Shared-config volume (`internal/service/sharedconfig.go`, `assets/shared-config.sh`) | `.docs/architecture.md` §3 (D7) |
+| Per-module shared volumes (`internal/service/sharedvolume.go`, `assets/shared-volumes.sh`) | `.docs/architecture.md` §3 (D32) |
 | Docker runner, exec, and subprocesses (`internal/infra/docker/`) | `.docs/architecture.md` §1–§2 (CaptureFunc), `.docs/testing.md` §2 |
 | Build, release, version injection, Go dependencies, and upgrade (`cli/go.mod`, `.goreleaser.yaml`, `commands/upgrade_cli.go`) | `.docs/dev-environment.md` §2–§3; skill `dc-best-practices` |
 | User workflows, practical cases, and handbooks (`README.md`, `MANUAL.md`, `UTILITIES.md`, `commands/`) | `MANUAL.md`, `UTILITIES.md`, `.docs/product.md` |

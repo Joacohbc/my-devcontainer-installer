@@ -8,11 +8,12 @@ import (
 )
 
 var JavaOpenjdkModule = &ModuleSpec{
-	ID:         types.ModuleJavaOpenjdk,
-	Label:      "Java — OpenJDK (Ubuntu repos) + Maven",
-	Category:   types.CategoryLang,
-	UICategory: types.UICategoryLanguages,
-	Conflicts:  []types.ModuleID{types.ModuleJavaTemurin},
+	ID:           types.ModuleJavaOpenjdk,
+	Label:        "Java — OpenJDK (Ubuntu repos) + Maven",
+	Category:     types.CategoryLang,
+	UICategory:   types.UICategoryLanguages,
+	Conflicts:    []types.ModuleID{types.ModuleJavaTemurin},
+	SharedVolume: javaSharedVolume,
 	Options: []types.ModuleOption{
 		{
 			ID:    "versions",

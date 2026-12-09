@@ -10,21 +10,22 @@ import (
 // every rc file. It is owned by the CLI and rewritten on every build.
 const BakedAliasFile = ".devcontainer_aliases.sh"
 
-// UserAliasFile is the user's own alias file inside the container. The
-// entrypoint symlinks it into the shared-config volume (types.SharedConfigEntries)
-// so it persists across every container; its contents come from the CLI config
-// (`config alias set`), pushed into the volume with `config shared sync`. It is
-// sourced AFTER BakedAliasFile so user definitions win.
+// UserAliasFile is the user's own alias file inside the container. When the
+// `aliases` shared volume is mounted, the entrypoint symlinks it into that
+// volume so it persists across every container; its contents come from the CLI
+// config (`config alias set`), pushed into the volume with
+// `config volume sync aliases`. It is sourced AFTER BakedAliasFile so user
+// definitions win.
 const UserAliasFile = ".alias.sh"
 
 // ContextScriptName is the introspection command installed on PATH.
 const ContextScriptName = "get-devcontainer-context"
 
 // SkillsDir is the CLI-owned, image-baked store of agent skills, relative to
-// devuser's home. It deliberately sits OUTSIDE the shared-config volume: the
+// devuser's home. It deliberately sits OUTSIDE any shared volume: the
 // entrypoint only symlinks the skills from here into each agent's own skills
 // directory, so every container always resolves the skill of the image it is
-// actually running instead of persisting a stale copy in the volume.
+// actually running instead of persisting a stale copy in a volume.
 const SkillsDir = ".devcontainer-skills"
 
 // ContextSkillName is the global skill baked into every image: it tells an agent
@@ -50,6 +51,16 @@ var AliasesModule = &ModuleSpec{
 	Label:    "Aliases & container context (kill_port, npm→pnpm, pip→uv, ~/CONTEXT.md)",
 	Category: types.CategoryBase,
 	Always:   true,
+	SharedVolume: func() *types.SharedVolumeSpec {
+		return &types.SharedVolumeSpec{
+			ID:       types.SharedVolumeAliasesID,
+			Label:    "Shell aliases (~/.alias.sh)",
+			Category: types.SharedVolumeConfig,
+			Entries: []types.SharedVolumeEntry{
+				{ID: types.SharedVolumeAliasEntryID, Target: types.SharedVolumeAliasTarget, Kind: types.SharedVolumeFile},
+			},
+		}
+	},
 	// CONTEXT.md is deliberately NOT listed here: CopyFiles names embedded
 	// assets to materialize, and CONTEXT.md is generated per project by
 	// domain.GenerateContext. It is never baked: the generated compose file
@@ -73,8 +84,8 @@ var AliasesModule = &ModuleSpec{
 				"  Editing it inside the container is pointless; the change is lost on recreate.",
 				"- `~/"+UserAliasFile+"` — **the user's own aliases**. These are managed on the host",
 				"  with `devcontainer-cli config alias set/unset` (stored in the CLI config, not",
-				"  in a file you edit here) and pushed to every container via the shared volume,",
-				"  so they persist and need no rebuild. Sourced last, so they override the defaults.",
+				"  in a file you edit here) and pushed to containers that mount the `aliases`",
+				"  shared volume. Sourced last, so they override the defaults.",
 				"",
 				"A global agent skill named `"+ContextSkillName+"` is installed in every image",
 				"(baked at `~/"+SkillsDir+"/"+ContextSkillName+"/SKILL.md`, linked into the agents'",
@@ -92,7 +103,7 @@ var AliasesModule = &ModuleSpec{
 # the get-devcontainer-context introspection command and the global
 # "%[6]s" agent skill, in a single layer.
 #
-# The skill is baked under %[1]s/%[5]s/, i.e. OUTSIDE the shared-config
+# The skill is baked under %[1]s/%[5]s/, i.e. OUTSIDE any shared
 # volume: the entrypoint symlinks it into each agent's own skills directory, so a
 # container always sees the skill of the image it is actually running.
 # Note: ~/CONTEXT.md is not baked; the generated compose file bind-mounts it, so

@@ -173,9 +173,7 @@ func serviceContextSections(config *types.DevcontainerConfig) []*types.ContextSe
 		if svc.ID == types.ServiceDevcontainer {
 			rc.Ports = devcontainerPorts(config)
 			rc.WorkspaceDir = types.WorkspaceDir(config.Workspace)
-			if types.SharedConfigEnabled(config) {
-				rc.SharedConfigMount = types.SharedConfigMount()
-			}
+			rc.SharedVolumes, rc.SharedVolumeMounts = resolveConfiguredSharedVolumes(config)
 		}
 		if sec := svc.Context(rc); sec != nil {
 			out = append(out, sec)

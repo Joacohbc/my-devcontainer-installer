@@ -17,7 +17,7 @@ scripts:
 | Runs | a `RUN` layer of `docker build` | entrypoint, once per container | entrypoint, on **every** container start | never on its own |
 | As | `devuser` (`su -`) | `devuser`, `bash -l`, in background | `devuser`, `nohup bash -l`, in background | whoever runs it |
 | Project at `/workspaces/<name>` | **no** | yes | yes | yes |
-| Shared-config volume, compose services | **no** | yes | yes | yes |
+| Opted-in shared volumes, compose services | **no** | yes | yes | yes |
 | Network | yes | yes | yes | yes |
 | Modules' toolchains on `PATH` | yes | yes | yes | yes (login shell) |
 | `DC_SCRIPT_PHASE` | `build` | `start` | `service` | — |

@@ -14,7 +14,7 @@ and the scripts it names.
 | | Profile | Image |
 |---|---|---|
 | What it is | a **project template** | a **toolchain artifact** (`devcontainer-cli-img/<name>:<tag>`) |
-| Carries | modules, scripts, services, env, volumes, ports, forward ports, skills, an optional starting `image` | modules, scripts, an optional parent (`from`) |
+| Carries | modules, scripts, services, env, volumes, shared volumes, ports, forward ports, skills, an optional starting `image` | modules, scripts, an optional parent (`from`) |
 | Built | per project, by `agent create --profile <id>` | once, by `image build <name>`, then shared |
 | Use when | you want the same *project setup* again | several projects need the same slow-to-build toolchain |
 
@@ -39,6 +39,7 @@ services:
 env:
   DATABASE_URL: "postgres://postgres:postgres@postgres:5432/postgres"
 volumes: ["cache:/home/devuser/.cache"]
+shared_volumes: [java, claude-code]   # optional: opt-in module shared volumes (or [all])
 ports: ["3000"]                # published; a bare port lets Docker pick the host port
 forward_ports: ["5173", "reverse:5432"]
 skills: [find-skills]
@@ -58,7 +59,8 @@ Use it:
 
 `profile create` is an interactive picker — **do not run it from an agent**.
 Write the directory yourself (copy one from `../examples/profiles/`), or start
-from an existing one with `devcontainer-cli profile copy <src> <new-id>`.
+from an existing one with `devcontainer-cli profile copy <src> <new-id>` (every
+setting and script carries over; the copy is never `remote`).
 Check it with `devcontainer-cli profile info <id>`.
 
 ## image.yml

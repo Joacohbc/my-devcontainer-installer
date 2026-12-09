@@ -170,6 +170,7 @@ generated files without asking.
 | `--ports 3000:3000,8080:80` | Publish container ports (bound to 127.0.0.1 unless an IP is given). **Avoid this by default** — prefer `agent forward`/`access route add` instead (see below) |
 | `--forward-ports 3000,reverse:5432` | Tunnels `access forward` opens for this project when called with no argument. Nothing is published; a `reverse:` spec brings a host port into the container instead |
 | `--volumes myvol:/data,./cache:/cache` | Extra mounts on the dev container |
+| `--shared-volumes java,claude-code` | Opt-in reusable per-module shared volumes (comma-separated IDs, `all`, or `none`); see `config volume list` |
 | `--workspace <name>` | Override the workspace name (default: directory name) |
 | `--mode profiles --profile nodejs` | Skip the local build, pull a prebuilt ghcr.io image for a `[remote]`-tagged profile |
 
@@ -411,6 +412,7 @@ Any compose verb the wrappers do not cover, scoped to this project:
 A throwaway container with no project to configure:
 
     devcontainer-cli agent run --profile nodejs --name scratch
+    devcontainer-cli agent run --profile go --name go-task --shared-volumes golang
     devcontainer-cli agent destroy --container scratch --yes
 
 `agent run --profile` only accepts a `[remote]`-tagged id (`base` for no
@@ -433,23 +435,40 @@ Global config, profiles and shared logins:
     devcontainer-cli config skill list            # agent skills for --skills; built-in + user-defined
     devcontainer-cli config skill install [ids...] # install skills at project level in an ephemeral container
     devcontainer-cli config skill add <id> --ref owner/repo   # define your own
-    devcontainer-cli config alias set ll "ls -la" # aliases for every container (persisted in shared volume)
-    devcontainer-cli config shared sync           # sync host tool logins (.claude, .config/gh, ...) into shared volume
+    devcontainer-cli config alias set ll "ls -la" # aliases for containers mounting aliases volume
+    devcontainer-cli config volume list           # list reusable module shared volumes and status
+    devcontainer-cli config volume create <ids>   # create shared volumes (pass IDs or --all with --no-interactive)
+    devcontainer-cli config volume clean <ids>    # remove shared volumes (--dry-run, --yes, --all)
+    devcontainer-cli config volume sync           # sync host tool logins (.claude, .config/gh, ...) into shared volumes (--force --yes to overwrite)
+    devcontainer-cli config volume backup         # back up shared volumes to a zip file
+    devcontainer-cli config volume restore <zip>  # restore shared volumes from a backup zip
 
-`config shared sync` seeds a shared Docker volume from this machine's tool
-configs (`~/.claude`, `~/.config/gh`, …) so logins persist across every
-container. It copies credentials into a volume — only run it when the user asks
-for it, and never as a side effect of another task.
+Reusable per-module shared volumes (`devcontainer-vol-<id>`) are **opt-in by
+default**: none are mounted unless requested via `--shared-volumes <ids|all>`
+(or `shared_volumes:` in `profile.yml`; `--shared-volumes none` clears them).
+They survive `workspace down -v`, `agent destroy`, and plain `config clean
+volumes`; removing them requires `config volume clean --dry-run` + `--yes` (or
+`config clean volumes --shared` / `config clean all --shared`) with explicit
+user confirmation. `config volume sync` copies host credentials into volumes —
+only run it when the user asks for it, and never as a side effect of another
+task (cache volumes such as `java` may also copy `~/.m2/settings.xml` or
+`~/.gradle/gradle.properties`). It only fills empty entries unless
+`--force --yes` is passed; the aliases volume's `alias.sh` is always rewritten
+from `config alias`.
 
 Targeted cleanup across the machine, one category at a time:
 
     devcontainer-cli config clean --dry-run           # preview across all categories
-    devcontainer-cli config clean containers --dry-run
-    devcontainer-cli config clean images --dry-run
+    devcontainer-cli config clean all --dry-run       # preview every category (add --shared for devcontainer-vol-*)
+    devcontainer-cli config clean catalog --dry-run   # preview stale catalog entries
+    devcontainer-cli config clean containers --no-interactive --yes  # only after preview + user confirmation
+    devcontainer-cli config clean images --no-interactive --yes      # only after preview + user confirmation
+    devcontainer-cli config clean volumes --no-interactive --yes     # project volumes only (add --shared for devcontainer-vol-*)
 
 Every `config clean` subcommand touches only resources this CLI created (they carry a
-managed label). Always run `--dry-run` first, show the user what would go, and
-wait for explicit confirmation before passing `--yes` (especially for `all`).
+managed label). Always preview with `config clean --dry-run` (or `config clean all --dry-run`),
+show the user what would go, and wait for explicit confirmation before passing `--yes`
+(especially for `all` or `--shared`).
 
 ## Rules
 
@@ -466,6 +485,10 @@ wait for explicit confirmation before passing `--yes` (especially for `all`).
   The container's `localhost` is its own; nothing on this machine answers there
   by default. Open the reverse tunnel instead of editing the project to publish
   a port, and never assume a host database is reachable because it runs.
+- **Per-module shared volumes are opt-in by default.** Never mount or sync them
+  unsolicited. Always get explicit user confirmation before running
+  `config volume clean --yes` (preview with `--dry-run` first),
+  `config volume sync` (copies host credentials), or `config clean --shared`.
 - **Require explicit user approval before installing third-party skills.**
   Only pass `--skills`, run `config skill install <id...>`, or enable
   `--skills-mode auto` when the user explicitly requests or approves those
@@ -490,7 +513,7 @@ wait for explicit confirmation before passing `--yes` (especially for `all`).
   Node. An error telling you to create a venv, pass `--break-system-packages` or
   `apt install python3-xyz` means you used the wrong tool — switch, don't force
   it; the image already sets what `uv pip` needs.
-- **Nothing outside the workspace mount and `/home/devuser` survives** a
+- **Nothing outside the workspace mount and opted-in shared volumes survives** a
   recreate. Install-and-forget inside the container is fine for a one-off; a
   toolchain that must persist belongs in `--modules` and a re-run of `agent create`.
 - **Changing the image is a host-side action.** Adding a module, a service or a

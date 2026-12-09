@@ -634,9 +634,9 @@ func TestGenerateCompose_VolumesHaveWorkspacePrefix(t *testing.T) {
 	}
 	volumes := parsed["volumes"].(map[string]any)
 	for k := range volumes {
-		// The shared tool-config volume is intentionally daemon-level (shared by
-		// every workspace), so it is not workspace-prefixed.
-		if k == types.SharedConfigVolumeName {
+		// Per-module shared volumes are intentionally daemon-level (shared by
+		// opted-in workspaces), so they are not workspace-prefixed.
+		if types.IsSharedVolumeName(k) {
 			continue
 		}
 		if !strings.HasPrefix(k, "devcontainer_") {
@@ -731,63 +731,142 @@ func TestGenerateCompose_WorkspaceMountIsUniquePerProject(t *testing.T) {
 	assertNotContainsStr(t, strings.Join(vols, "\n"), "../..:/workspace\n", "no bare /workspace mount")
 }
 
-func TestGenerateCompose_SharedConfigDefaultOn(t *testing.T) {
-	// A default config (nil SharedConfig) mounts the shared volume and declares
-	// it external, unprefixed by the workspace.
+func TestGenerateCompose_NoSharedVolumesByDefault(t *testing.T) {
+	// Opt-in only: a default config (empty SharedVolumes) mounts no shared volumes.
 	cfg := makeConfig(func(c *types.DevcontainerConfig) { c.Workspace = "myproj" })
 	yml := mustGenerateCompose(t, cfg)
 
+	for _, v := range devcontainerVolumes(t, yml) {
+		if strings.Contains(v, types.SharedVolumesMountRoot) {
+			t.Errorf("expected no shared volume mounts by default, got %v", v)
+		}
+	}
+	for k := range topLevelVolumes(t, yml) {
+		if types.IsSharedVolumeName(k) {
+			t.Errorf("expected no shared volume declaration by default, got %q", k)
+		}
+	}
+}
+
+func TestGenerateCompose_SharedVolumesOptIn(t *testing.T) {
+	cfg := makeConfig(func(c *types.DevcontainerConfig) {
+		c.Workspace = "myproj"
+		c.Compose.SharedVolumes = []string{"java", "claude-code"}
+	})
+	yml := mustGenerateCompose(t, cfg)
+
 	vols := devcontainerVolumes(t, yml)
-	if !contains(vols, "devcontainer-shared-config:/mnt/shared-config") {
-		t.Errorf("expected shared-config mount in devcontainer volumes, got %v", vols)
+	for _, want := range []string{
+		"devcontainer-vol-java:/mnt/shared/java",
+		"devcontainer-vol-claude-code:/mnt/shared/claude-code",
+	} {
+		if !contains(vols, want) {
+			t.Errorf("expected %q in devcontainer volumes, got %v", want, vols)
+		}
 	}
 
 	top := topLevelVolumes(t, yml)
-	decl, ok := top["devcontainer-shared-config"].(map[string]any)
-	if !ok {
-		t.Fatalf("expected top-level devcontainer-shared-config volume, got %v", top)
+	for _, name := range []string{"devcontainer-vol-java", "devcontainer-vol-claude-code"} {
+		decl, ok := top[name].(map[string]any)
+		if !ok {
+			t.Fatalf("expected top-level %s volume, got %v", name, top)
+		}
+		if decl["external"] != true {
+			t.Errorf("shared volume %s must be external, got %v", name, decl)
+		}
 	}
-	if decl["external"] != true {
-		t.Errorf("shared-config volume must be external, got %v", decl)
-	}
-	// Must NOT be workspace-prefixed.
-	assertNotContainsStr(t, yml, "myproj_devcontainer-shared-config", "shared volume not prefixed")
-	assertNotContainsStr(t, yml, "myproj-shared-config", "shared volume not prefixed")
+	assertNotContainsStr(t, yml, "myproj_devcontainer-vol-", "shared volume not prefixed")
 }
 
-func TestGenerateCompose_SharedConfigDisabled(t *testing.T) {
-	off := false
-	cfg := makeConfig(func(c *types.DevcontainerConfig) { c.Compose.SharedConfig = &off })
-	yml := mustGenerateCompose(t, cfg)
-
-	vols := devcontainerVolumes(t, yml)
-	if contains(vols, "devcontainer-shared-config:/mnt/shared-config") {
-		t.Errorf("shared-config mount must be absent when disabled, got %v", vols)
-	}
-	if top := topLevelVolumes(t, yml); top["devcontainer-shared-config"] != nil {
-		t.Errorf("shared-config volume must not be declared when disabled, got %v", top)
+func TestGenerateCompose_SharedVolumesRejectsUnknownID(t *testing.T) {
+	cfg := makeConfig(func(c *types.DevcontainerConfig) {
+		c.Compose.SharedVolumes = []string{"nonexistent"}
+	})
+	if _, err := domain.GenerateCompose(cfg); err == nil {
+		t.Fatal("expected error for unknown shared volume id")
 	}
 }
 
-func TestGenerateCompose_SharedConfigRemoteMode(t *testing.T) {
+func TestGenerateCompose_SharedVolumesRemoteMode(t *testing.T) {
 	cfg := makeConfig(func(c *types.DevcontainerConfig) {
 		c.Mode = types.BuildModeProfiles
 		c.Remote = &types.RemoteConfig{Variant: "nodejs"}
+		c.Compose.SharedVolumes = []string{"nodejs"}
 	})
 	yml := mustGenerateCompose(t, cfg)
-	if !contains(devcontainerVolumes(t, yml), "devcontainer-shared-config:/mnt/shared-config") {
-		t.Error("expected shared-config mount in remote mode too")
+	if !contains(devcontainerVolumes(t, yml), "devcontainer-vol-nodejs:/mnt/shared/nodejs") {
+		t.Error("expected opted-in shared volume mount in remote mode too")
 	}
 }
 
-func TestPlannedComposeNames_ExcludesSharedConfig(t *testing.T) {
-	cfg := makeConfig(func(c *types.DevcontainerConfig) { c.Workspace = "myproj" })
+func TestGenerateCompose_SharedVolumesDeduplicatesIDs(t *testing.T) {
+	cfg := makeConfig(func(c *types.DevcontainerConfig) {
+		c.Workspace = "myproj"
+		c.Compose.SharedVolumes = []string{"java", "java"}
+	})
+	yml := mustGenerateCompose(t, cfg)
+	vols := devcontainerVolumes(t, yml)
+	count := 0
+	for _, v := range vols {
+		if v == "devcontainer-vol-java:/mnt/shared/java" {
+			count++
+		}
+	}
+	if count != 1 {
+		t.Errorf("expected exactly 1 java mount, got %d in %v", count, vols)
+	}
+}
+
+func TestGenerateContext_SharedVolumesListEveryLinkedEntry(t *testing.T) {
+	cfg := makeConfig(func(c *types.DevcontainerConfig) {
+		c.Dockerfile.Modules = []types.SelectedModule{
+			{ID: types.ModuleJavaTemurin, Options: map[string]any{"maven": false}},
+		}
+		c.Compose.SharedVolumes = []string{"java"}
+	})
+	ctxDoc, err := domain.GenerateContext(cfg)
+	if err != nil {
+		t.Fatalf("GenerateContext: %v", err)
+	}
+	// The entrypoint links ~/.m2 whatever the maven option, so CONTEXT.md
+	// must list it too.
+	if !strings.Contains(ctxDoc, "~/.m2") {
+		t.Errorf("CONTEXT.md must list ~/.m2, which the entrypoint links even when maven=false:\n%s", ctxDoc)
+	}
+	if !strings.Contains(ctxDoc, "~/.gradle") {
+		t.Errorf("CONTEXT.md must list ~/.gradle for java shared volume:\n%s", ctxDoc)
+	}
+}
+
+func TestResolveSharedVolumeSelection(t *testing.T) {
+	cfg := makeConfig(func(c *types.DevcontainerConfig) {
+		c.Dockerfile.Modules = []types.SelectedModule{{ID: types.ModulePnpm}}
+	})
+	resolved, err := domain.ResolveSharedVolumeSelection(cfg, []string{"all", "java"})
+	if err != nil {
+		t.Fatalf("ResolveSharedVolumeSelection: %v", err)
+	}
+	for _, want := range []string{"agents", "aliases", "github-cli", "nodejs", "pnpm", "java"} {
+		if !contains(resolved, want) {
+			t.Errorf("expected %q in resolved selection %v", want, resolved)
+		}
+	}
+	if _, err := domain.ResolveSharedVolumeSelection(cfg, []string{"bogus"}); err == nil {
+		t.Error("expected error for unknown shared volume")
+	}
+}
+
+func TestPlannedComposeNames_ExcludesSharedVolumes(t *testing.T) {
+	cfg := makeConfig(func(c *types.DevcontainerConfig) {
+		c.Workspace = "myproj"
+		c.Compose.SharedVolumes = []string{"java"}
+	})
 	_, _, volumes, err := domain.PlannedComposeNames(cfg)
 	if err != nil {
 		t.Fatalf("PlannedComposeNames failed: %v", err)
 	}
-	if contains(volumes, types.SharedConfigVolumeName) {
-		t.Errorf("planned volumes must not include the shared volume, got %v", volumes)
+	if contains(volumes, types.SharedVolumeName("java")) {
+		t.Errorf("planned volumes must not include external shared volume, got %v", volumes)
 	}
 }
 
@@ -1442,4 +1521,87 @@ func TestGenerateDockerfile_VariantsShareModulePrefix(t *testing.T) {
 	if prefixNode != prefixNodeGo {
 		t.Fatalf("nodejs and node-go must share prefix up to %s", pnpmMarker)
 	}
+}
+
+func TestComposeSharedVolumeIDs_ReadsGeneratedExternalVolumes(t *testing.T) {
+	cfg := makeConfig(func(c *types.DevcontainerConfig) {
+		c.Workspace = "myproj"
+		c.Compose.SharedVolumes = []string{"java", "claude-code"}
+	})
+	ids, err := domain.ComposeSharedVolumeIDs([]byte(mustGenerateCompose(t, cfg)))
+	if err != nil {
+		t.Fatalf("ComposeSharedVolumeIDs: %v", err)
+	}
+	if strings.Join(ids, ",") != "claude-code,java" {
+		t.Errorf("want [claude-code java], got %v", ids)
+	}
+}
+
+func TestComposeSharedVolumeIDs_IgnoresProjectAndNonExternalVolumes(t *testing.T) {
+	compose := `volumes:
+  myproj-data: {}
+  devcontainer-vol-java: {}
+  devcontainer-vol-rust:
+    external: true
+`
+	ids, err := domain.ComposeSharedVolumeIDs([]byte(compose))
+	if err != nil {
+		t.Fatalf("ComposeSharedVolumeIDs: %v", err)
+	}
+	if len(ids) != 1 || ids[0] != "rust" {
+		t.Errorf("want [rust], got %v", ids)
+	}
+	if _, err := domain.ComposeSharedVolumeIDs([]byte("volumes: [")); err == nil {
+		t.Error("want error for malformed compose YAML")
+	}
+}
+
+func TestResolveQuickRunSharedVolumes(t *testing.T) {
+	tests := []struct {
+		name      string
+		profileID string
+		requested []string
+		want      []string
+		wantErr   bool
+	}{
+		{name: "empty request", profileID: "nodejs", requested: nil, want: nil},
+		{name: "explicit ids", profileID: "nodejs", requested: []string{"nodejs", "java"}, want: []string{"nodejs", "java"}},
+		{name: "all expands to profile modules", profileID: "nodejs", requested: []string{"all"}, want: []string{"agents", "aliases", "github-cli", "nodejs"}},
+		{name: "image definition gets whole catalogue", profileID: "", requested: []string{"all"}, want: catalog.SharedVolumeIDs()},
+		{name: "unknown id", profileID: "nodejs", requested: []string{"bogus"}, wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := domain.ResolveQuickRunSharedVolumes(tt.profileID, tt.requested)
+			if tt.wantErr {
+				if err == nil {
+					t.Fatalf("want error, got %v", got)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("ResolveQuickRunSharedVolumes: %v", err)
+			}
+			for _, w := range tt.want {
+				if !contains(got, w) {
+					t.Errorf("want %q in %v", w, got)
+				}
+			}
+			if len(tt.want) == 0 && len(got) != 0 {
+				t.Errorf("want no volumes, got %v", got)
+			}
+		})
+	}
+}
+
+func TestGenerateCompose_SharedVolumeEnvOnlyWhenMounted(t *testing.T) {
+	withPython := mustGenerateCompose(t, makeConfig(func(c *types.DevcontainerConfig) {
+		c.Compose.SharedVolumes = []string{"python"}
+	}))
+	assertContainsStr(t, withPython, "UV_LINK_MODE=copy", "python volume sets uv copy mode")
+
+	without := mustGenerateCompose(t, makeConfig(func(c *types.DevcontainerConfig) {
+		c.Compose.SharedVolumes = []string{"java"}
+	}))
+	assertNotContainsStr(t, without, "UV_LINK_MODE", "no python volume, no uv copy mode")
 }

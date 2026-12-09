@@ -182,7 +182,7 @@ func TestAgentCreate_KeepsGenerateFlagsAndOmitsNoise(t *testing.T) {
 func TestAgentRun_Flags(t *testing.T) {
 	cmd := findCommand(t, agentCommand(t), "run")
 
-	for _, name := range []string{"profile", "name", "volumes", "ports", "expose-all", "shared-config", "registry"} {
+	for _, name := range []string{"profile", "name", "volumes", "ports", "expose-all", "shared-volumes", "registry"} {
 		if cmd.Flags().Lookup(name) == nil {
 			t.Errorf("agent run is missing flag --%s", name)
 		}

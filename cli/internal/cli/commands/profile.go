@@ -32,6 +32,7 @@ A profile.yml may set:
   scripts        your own .sh files, copied into the profile directory
   services       companion compose services (postgres, redis, ...)
   volumes        extra mounts on the devcontainer service
+  shared_volumes opt-in reusable module shared volumes (or [all])
   env            environment variables for the project
   ports, forward_ports, skills, skills_mode
 
@@ -41,7 +42,7 @@ the .sh files it carries (flat <id>.yml files are no longer read). The
 configuration directory is a git repository: create, copy and remove each record
 one Conventional commit, so the history is yours to inspect, diff or revert;
 nothing is ever pushed. Pass one or more profiles to 'devcontainer-cli workspace
-init --profile <id1>,<id2>' to compose them: modules, ports, volumes, skills and
+init --profile <id1>,<id2>' to compose them: modules, ports, volumes, shared_volumes, skills and
 services are unioned, scripts concatenated and env merged (a variable set to two
 different values, or two different images, is an error). Explicit flags win over
 the profile. Under mode=profiles or 'container run', exactly one profile is accepted.
@@ -170,7 +171,7 @@ func newProfileInfoCommand() *cobra.Command {
 		Long: `devcontainer-cli profile info — print one profile's full definition:
 where it comes from (built-in or user, and its directory for a user
 profile), whether it is [remote]-pullable, and the resolved yaml (modules or
-image, scripts, services, volumes, env, skills, ports).`,
+image, scripts, services, volumes, shared_volumes, env, skills, ports).`,
 		Example:           "  devcontainer-cli profile info nodejs",
 		Args:              cobra.ExactArgs(1),
 		SilenceUsage:      true,
@@ -418,9 +419,11 @@ func newProfileCopyCommand() *cobra.Command {
 user) into a new user profile you can then edit.
 
 The new profile is saved as ~/.config/devcontainer-cli/profiles/<new-id>/profile.yml
-(and committed to the profiles/ git repository) with the same modules and a copy
-of the source profile's scripts. In interactive mode you're
-asked for a label; with --no-interactive the source label is kept.`,
+(and committed to the profiles/ git repository) with every setting of the source
+(modules, image, services, volumes, shared_volumes, env, skills, ports) and a
+copy of its scripts. The copy is never [remote]: no published image exists for
+the new id. In interactive mode you're asked for a label; with --no-interactive
+the source label is kept.`,
 		Example: `  # Fork the built-in 'nodejs' profile
   devcontainer-cli profile copy nodejs my-node`,
 		Args:              cobra.ExactArgs(2),
@@ -470,16 +473,7 @@ func runProfileCopy(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	path, err := service.NewProfileStore(console).Save(catalog.Profile{
-		ID:           newID,
-		Label:        label,
-		Modules:      p.Modules,
-		Scripts:      scripts,
-		Skills:       p.Skills,
-		SkillsMode:   p.SkillsMode,
-		Ports:        p.Ports,
-		ForwardPorts: p.ForwardPorts,
-	}, fmt.Sprintf("feat(profile): copy %s to %s", existingID, newID))
+	path, err := service.NewProfileStore(console).Save(p.CopyAs(newID, label, scripts), fmt.Sprintf("feat(profile): copy %s to %s", existingID, newID))
 	if err != nil {
 		return err
 	}

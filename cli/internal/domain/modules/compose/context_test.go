@@ -135,19 +135,30 @@ func TestDevcontainerContextReportsPorts(t *testing.T) {
 	}
 }
 
-// The shared-config paragraph must only appear when the volume is mounted:
-// promising persistent logins in a container that opted out is a lie.
-func TestDevcontainerContextSharedConfig(t *testing.T) {
+// The shared-volumes list must only appear when at least one volume is mounted:
+// promising persistent caches/configs in a container that opted out is a lie.
+func TestDevcontainerContextSharedVolumes(t *testing.T) {
 	off := DevcontainerService.Context(RenderContext{}).Body
-	if strings.Contains(off, types.SharedConfigMountPath) {
-		t.Errorf("without the mount the section must not mention it:\n%s", off)
+	if strings.Contains(off, types.SharedVolumesMountRoot) {
+		t.Errorf("without mounted shared volumes the section must not mention %s:\n%s", types.SharedVolumesMountRoot, off)
 	}
 
-	on := DevcontainerService.Context(RenderContext{SharedConfigMount: types.SharedConfigMount()}).Body
-	if !strings.Contains(on, types.SharedConfigMountPath) {
-		t.Errorf("with the mount the section must mention it:\n%s", on)
+	on := DevcontainerService.Context(RenderContext{
+		SharedVolumes: []types.SharedVolumeSpec{
+			{
+				ID:       "java",
+				Label:    "Java Maven & Gradle caches",
+				Category: types.SharedVolumeCache,
+				Entries: []types.SharedVolumeEntry{
+					{ID: "m2", Target: ".m2", Kind: types.SharedVolumeDir},
+				},
+			},
+		},
+	}).Body
+	if !strings.Contains(on, types.SharedVolumeMountPath("java")) {
+		t.Errorf("with the mount the section must mention %s:\n%s", types.SharedVolumeMountPath("java"), on)
 	}
-	if !strings.Contains(on, types.SharedConfigAliasTarget) {
-		t.Errorf("the shared-config paragraph must point at the user alias file:\n%s", on)
+	if !strings.Contains(on, "~/.m2") {
+		t.Errorf("the shared-volumes section must list the home target ~/.m2:\n%s", on)
 	}
 }

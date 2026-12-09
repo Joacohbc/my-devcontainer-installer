@@ -26,8 +26,8 @@ with 'docker run'. The image comes from exactly one of:
                    'devcontainer-cli image build <name>'
 
 Interactively it prompts for the source (profile or image, when you have image
-definitions), the container name, volumes, ports, whether to mount the shared
-config volume and which AI installer scripts to copy; with --no-interactive
+definitions), the container name, volumes, ports, which reusable module shared
+volumes to mount and which AI installer scripts to copy; with --no-interactive
 every value must come from a flag (--profile or --image becomes required,
 --name falls back to dc-<profile> or dc-<image>).
 
@@ -67,7 +67,7 @@ only applies to --profile (a definition carries its own reference).`,
 	cmd.Flags().StringSlice("volumes", nil, "Volume mounts (e.g. myvol:/workspace); repeatable or comma-separated")
 	cmd.Flags().StringSlice("ports", nil, "Port mappings (e.g. 2222:22); bound to 127.0.0.1 unless --expose-all; repeatable or comma-separated")
 	cmd.Flags().Bool("expose-all", false, "Publish ports on all interfaces (0.0.0.0) instead of binding to 127.0.0.1")
-	cmd.Flags().Bool("shared-config", true, "Mount the global shared AI/dev tool config volume (devcontainer-shared-config) so logins/sessions persist across containers; --shared-config=false to opt out")
+	addSharedVolumesFlag(cmd)
 	cmd.Flags().String("registry", "", "Registry prefix override for --profile")
 	addInteractiveFlag(cmd)
 	addRunImageFlag(cmd)
@@ -99,7 +99,7 @@ type runOptions struct {
 	volumes       []string
 	ports         []string
 	exposeAll     bool
-	sharedConfig  bool
+	sharedVolumes []string
 	aiScripts     []string
 }
 
@@ -131,7 +131,7 @@ func runQuickRun(cmd *cobra.Command, _ []string) error {
 		Volumes:       opts.volumes,
 		Ports:         opts.ports,
 		ExposeAll:     opts.exposeAll,
-		SharedConfig:  opts.sharedConfig,
+		SharedVolumes: opts.sharedVolumes,
 	}); err != nil {
 		return err
 	}
@@ -152,7 +152,6 @@ func resolveRunOptions(cmd *cobra.Command, svc service.RunService) (runOptions, 
 
 	opts := runOptions{}
 	opts.exposeAll, _ = cmd.Flags().GetBool("expose-all")
-	opts.sharedConfig, _ = cmd.Flags().GetBool("shared-config")
 	rawVolumes, _ := cmd.Flags().GetStringSlice("volumes")
 	rawPorts, _ := cmd.Flags().GetStringSlice("ports")
 	opts.volumes = filterEmpty(rawVolumes)
@@ -189,12 +188,26 @@ func resolveRunOptions(cmd *cobra.Command, svc service.RunService) (runOptions, 
 		}
 	}
 
-	// The shared-config flag defaults to true, so the prompt defaults to Yes; an
-	// explicit --shared-config[=false] skips the prompt entirely.
-	if interactive && !cmd.Flags().Changed("shared-config") {
-		opts.sharedConfig, err = console.ConfirmDefault("Mount the shared config volume (persist logins/sessions across containers)?", true)
+	if cmd.Flags().Changed(flagSharedVolumes) {
+		requested := parseClearableCSV(cmd.Flags().GetString, flagSharedVolumes)
+		opts.sharedVolumes, err = domain.ResolveQuickRunSharedVolumes(quickRunProfileID(opts.kind, opts.variant), requested)
 		if err != nil {
 			return runOptions{}, err
+		}
+	} else if interactive {
+		available := domain.QuickRunSharedVolumes(quickRunProfileID(opts.kind, opts.variant))
+		if len(available) > 0 {
+			svOpts := make([]service.Option, len(available))
+			for i, sv := range available {
+				svOpts[i] = service.Option{Label: fmt.Sprintf("%s (%s) — %s", sv.ID, sv.Category, sv.Label), Value: sv.ID}
+			}
+			picked, perr := console.Multiselect("Mount reusable module shared volumes (optional):", svOpts, nil)
+			if perr != nil {
+				return runOptions{}, perr
+			}
+			for _, p := range picked {
+				opts.sharedVolumes = append(opts.sharedVolumes, p.Value)
+			}
 		}
 	}
 
@@ -384,6 +397,15 @@ func filterEmpty(ss []string) []string {
 		}
 	}
 	return out
+}
+
+// quickRunProfileID is the profile a quick-run source comes from, or "" for an
+// image definition.
+func quickRunProfileID(kind, variant string) string {
+	if kind == service.QuickRunProfile {
+		return variant
+	}
+	return ""
 }
 
 func printRunNextSteps(containerName string) {

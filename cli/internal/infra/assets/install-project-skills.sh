@@ -2,9 +2,9 @@
 # Install the project's agent skills into the workspace, with the Skills CLI.
 #
 # Skills are installed project-scoped, into the bind-mounted workspace, never
-# globally: ~/.claude and ~/.agents are symlinks into the shared-config volume,
-# so a global install would leak this project's skills into every other
-# container that mounts it.
+# globally: ~/.claude and ~/.agents may be symlinks into shared volumes,
+# so a global install could leak this project's skills into other
+# containers that mount them.
 #
 # Which skills and which mode are read from the environment rather than baked
 # into the image, so changing either is a compose change and not a rebuild.

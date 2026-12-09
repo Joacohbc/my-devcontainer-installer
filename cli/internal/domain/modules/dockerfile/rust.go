@@ -11,6 +11,17 @@ var RustModule = &ModuleSpec{
 	Label:      "Rust (rustup, latest version)",
 	Category:   types.CategoryLang,
 	UICategory: types.UICategoryLanguages,
+	SharedVolume: func() *types.SharedVolumeSpec {
+		return &types.SharedVolumeSpec{
+			ID:       "rust",
+			Label:    "Cargo registry & git caches (~/.cargo/registry, ~/.cargo/git)",
+			Category: types.SharedVolumeCache,
+			Entries: []types.SharedVolumeEntry{
+				{ID: "registry", Target: ".cargo/registry", Kind: types.SharedVolumeDir},
+				{ID: "git", Target: ".cargo/git", Kind: types.SharedVolumeDir},
+			},
+		}
+	},
 	Context: func(opts map[string]any) *types.ContextSection {
 		return &types.ContextSection{
 			Title: "Rust",

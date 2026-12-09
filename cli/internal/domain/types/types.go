@@ -82,7 +82,7 @@ const DefaultPostScriptStartOrder = 50
 
 // WorkspaceRoot is the parent dir the project is mounted under. Each project
 // gets a unique /workspaces/<workspace> path so the path-keyed history of
-// Claude Code/Antigravity does not collide in the shared config volume.
+// Claude Code/Antigravity does not collide in shared volumes.
 const WorkspaceRoot = "/workspaces"
 
 // WorkspaceDir returns the in-container mount path for a workspace.
@@ -478,11 +478,10 @@ type ComposeConfig struct {
 	// section. Bind-mount sources are resolved relative to the compose file
 	// location (.dc_<workspace>/build/). Empty/nil means no extra mounts.
 	Volumes []string `json:"volumes,omitempty" yaml:"volumes,omitempty"`
-	// SharedConfig toggles mounting the global shared tool-config volume
-	// (devcontainer-shared-config) and the entrypoint symlinks into devuser's
-	// home. A nil value means "unset" and is treated as enabled (the default,
-	// including legacy configs); set it to false to opt out.
-	SharedConfig *bool `json:"sharedConfig,omitempty" yaml:"sharedConfig,omitempty"`
+	// SharedVolumes lists the reusable per-module shared volume IDs opted in for
+	// this project (e.g. "java", "claude-code", "golang"). Empty/nil means no
+	// shared volumes are mounted.
+	SharedVolumes []string `json:"sharedVolumes,omitempty" yaml:"sharedVolumes,omitempty"`
 }
 
 type DevcontainerConfig struct {

@@ -30,6 +30,7 @@ classDiagram
         +RequiresEnvFunc RequiresEnv
         +ContextFunc Context
         +RenderFunc Render
+        +SharedVolumeFunc SharedVolume
     }
 
     class ServiceSpec {
@@ -48,6 +49,7 @@ classDiagram
         +string Image
         +[]SelectedService Services
         +[]string Volumes
+        +[]string SharedVolumes
         +map Env
         +[]string Skills
         +bool Remote
@@ -79,6 +81,7 @@ Entidad raíz que representa la configuración completa persistida en `devcontai
 - `Workspace`: identificador limpio del espacio de trabajo derivado del nombre del directorio del proyecto.
 - `Dockerfile.Modules`: lista ordenada de identificadores de módulos Dockerfile activados.
 - `Compose.Services`: lista de identificadores de servicios Compose complementarios (bases de datos, motores).
+- `Compose.SharedVolumes`: lista *opt-in* de identificadores de volúmenes compartidos por módulo (`devcontainer-vol-<id>`) montados en `/mnt/shared/<id>`.
 - `Compose.Subnet`: subred IPv4 asignada para la red privada del stack (por defecto `172.25.0.0/28`).
 - `Env`: mapa clave-valor de variables requeridas por los módulos y servicios.
 - `Skills`: configuración de habilidades de agente seleccionadas y modo de instalación (`manual` o `auto`).
@@ -135,7 +138,7 @@ Servicios complementarios definidos en `docker-compose.yml`:
 
 | Servicio ID | Imagen Base | Puertos Típicos | Volúmenes y Características |
 |---|---|---|---|
-| `devcontainer` | Construida localmente o GHCR | Ninguno por defecto (`22` interno para SSH) | Montaje del workspace en `/workspaces/<ws>`, volumen compartido `devcontainer-shared-config` y red interna (`/28`). |
+| `devcontainer` | Construida localmente o GHCR | Ninguno por defecto (`22` interno para SSH) | Montaje del workspace en `/workspaces/<ws>`, volúmenes compartidos por módulo opt-in (`devcontainer-vol-<id>` en `/mnt/shared/<id>`) y red interna (`/28`). |
 | `postgres` | `postgres:alpine` | `5432:5432` | Volumen de datos persistente `<workspace>-postgres-data`, variables `POSTGRES_USER` y `POSTGRES_PASSWORD`. |
 | `redis` | `redis:alpine` | `6379:6379` | Cache en memoria con persistencia en `<workspace>-redis-data`. |
 | `mongo` | `mongo:latest` | `27017:27017` | Base de datos NoSQL con volumen persistente `<workspace>-mongo-data`. |
@@ -145,7 +148,7 @@ Servicios complementarios definidos en `docker-compose.yml`:
 
 ## 4. Perfiles y Temporización de Scripts (`CustomScript.When`)
 
-Un perfil es una plantilla de proyecto: agrupa módulos, una imagen de partida opcional (`image`), scripts personalizados, servicios compose, volúmenes, variables de entorno, puertos y habilidades, con el mismo significado que en `devcontainer.config.json`. El valor de `image` es el nombre de una definición de imagen o una referencia de registro de una imagen construida por la CLI. Un perfil con solo `image` deja el proyecto en `mode=image`; con `image` y `modules` el proyecto se construye derivado de esa imagen (ver D22).
+Un perfil es una plantilla de proyecto: agrupa módulos, una imagen de partida opcional (`image`), scripts personalizados, servicios compose, volúmenes, volúmenes compartidos (`shared_volumes`), variables de entorno, puertos y habilidades, con el mismo significado que en `devcontainer.config.json`. El valor de `image` es el nombre de una definición de imagen o una referencia de registro de una imagen construida por la CLI. Un perfil con solo `image` deja el proyecto en `mode=image`; con `image` y `modules` el proyecto se construye derivado de esa imagen (ver D22).
 
 ### Imágenes Derivadas (`from`)
 
@@ -174,7 +177,7 @@ En `mode=custom`, la bandera `--profile` acepta una lista de identificadores sep
 
 - **Unión de Módulos**: Se combinan los módulos de todos los perfiles preservando el orden de primera aparición y eliminando duplicados. Los conflictos entre módulos incompatibles (ej. `java-temurin` y `java-openjdk`) son detectados por el resolver del catálogo.
 - **Concatenación de Scripts**: Los scripts personalizados se concatenan en el orden especificado. Si dos perfiles declaran scripts con el mismo nombre de archivo de destino en el directorio de construcción (`custom-<archivo>.sh`), el comando falla inmediatamente nombrando a ambos perfiles en conflicto.
-- **Unión de Habilidades, Puertos, Volúmenes y Servicios**: Las habilidades de agente (`skills`), puertos publicados (`ports`), túneles SSH (`forward_ports`), volúmenes (`volumes`) y servicios (`services`, por id; prevalecen las opciones del primer perfil) se combinan mediante unión deduplicada en orden de primera aparición.
+- **Unión de Habilidades, Puertos, Volúmenes y Servicios**: Las habilidades de agente (`skills`), puertos publicados (`ports`), túneles SSH (`forward_ports`), volúmenes (`volumes`), volúmenes compartidos (`shared_volumes`) y servicios (`services`, por id; prevalecen las opciones del primer perfil) se combinan mediante unión deduplicada en orden de primera aparición.
 - **Fusión de Entorno e Imagen**: Las variables `env` se fusionan; si dos perfiles asignan valores distintos a la misma variable, o declaran imágenes de partida distintas, la generación se rechaza con error explícito.
 - **Validación de Modo de Habilidades**: Si dos o más perfiles especifican modos explícitos de instalación (`skills_mode`) que entren en contradicción (por ejemplo, `manual` y `auto`), la generación se rechaza con error explícito.
 - **Invariante de Perfil Único para Descarga Remota**: `mode=profiles` y `devcontainer-cli container run --profile` únicamente admiten un único perfil remoto publicado (`[remote]`). Si se pasa una lista separada por comas a estos comandos, se genera un error descriptivo no interactivo. `container run` también acepta `--image <definición>` en lugar de `--profile` (son excluyentes, ver D27).

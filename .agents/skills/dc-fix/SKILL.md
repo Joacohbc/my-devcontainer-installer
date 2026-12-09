@@ -11,7 +11,7 @@ Fast-track workflow for tightly scoped, localized changes. No Task Card, no form
 ## Escalation Guardrail (Check First)
 Stop immediately and escalate to `/dc-task plan` if **any** of these conditions hold:
 - It introduces **new architectural behavior, cross-cutting layer changes, or non-local product logic** *(a localized fix that happens to touch several files—e.g., updating a field or signature across callers and tests—stays in `dc-fix`; a change that alters structural boundaries or requires planning escalates)*.
-- It alters **CLI command hierarchy / flags (D18, D31), published remote variants, shared-config contracts, Docker label contracts, or workspace isolation / security boundaries**.
+- It alters **CLI command hierarchy / flags (D18, D31), published remote variants, shared-volume contracts, Docker label contracts, or workspace isolation / security boundaries**.
 - It depends on an **unsettled architectural or product decision** requiring a new `Dn` entry in `.docs/architecture.md`.
 
 ## Steps

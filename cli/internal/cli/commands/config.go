@@ -16,8 +16,8 @@ func init() { register(newConfigCommand()) }
 func newConfigCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "config",
-		Short: "Manage global CLI settings, skills, shared volume, and maintenance",
-		Long: `devcontainer-cli config — manage global settings, skills, shared volume, and maintenance.
+		Short: "Manage global CLI settings, skills, shared volumes, and maintenance",
+		Long: `devcontainer-cli config — manage global settings, skills, shared volumes, and maintenance.
 
 These defaults are applied to every project so you don't repeat them on each
 generate (e.g. a default registry, DB credentials, the shared SSH key). Run a
@@ -33,8 +33,8 @@ Subcommands:
   ssh-key             Path to the shared managed SSH key (and key utilities).
   ssh-config-file     Path of the CLI-managed SSH config file (Include'd from
                       ~/.ssh/config, which the CLI otherwise leaves alone).
-  alias               Your own shell aliases, applied to every container.
-  shared              Sync/backup/restore the shared tool-config volume.
+  alias               Your own shell aliases, applied to containers mounting the aliases volume.
+  volume              List/create/clean/sync/backup/restore reusable module shared volumes.
   skill               List built-in and user-defined agent skills, selectable
                       with --skills.
   clean               Clean up CLI-managed resources and stale configuration entries.
@@ -59,7 +59,7 @@ Config file: ` + domain.GlobalConfigPath(),
 	cmd.AddCommand(newConfigSSHKeyCommand())
 	cmd.AddCommand(newConfigKeyCommand("ssh-config-file", "CLI-managed SSH config file"))
 	cmd.AddCommand(newConfigAliasCommand())
-	cmd.AddCommand(newConfigSharedCommand())
+	cmd.AddCommand(newConfigVolumeCommand())
 	cmd.AddCommand(newConfigSkillCommand())
 	cmd.AddCommand(newCleanCommand())
 	cmd.AddCommand(newUpgradeCliCommand())

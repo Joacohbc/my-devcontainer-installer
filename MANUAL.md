@@ -241,15 +241,16 @@ devcontainer-cli access forward reverse:5432
 **Paso a paso**:
 1. **Sembrar inicios de sesión desde su máquina anfitriona**:
    ```bash
-   devcontainer-cli config shared sync
+   devcontainer-cli config volume sync
    ```
-   *Copia de forma segura las sesiones de `~/.config/gh`, `~/.claude`, etc., hacia el volumen persistente `devcontainer-shared-config`. Todo contenedor nuevo iniciará con sus herramientas ya autenticadas.*
+   *Copia de forma segura las sesiones de `~/.config/gh`, `~/.claude`, etc., hacia sus volúmenes reutilizables por módulo (`devcontainer-vol-<id>`). Al activar dichos volúmenes con `--shared-volumes` (o en el asistente), los contenedores arrancan ya autenticados.*
 2. **Definir alias de terminal globales**:
    ```bash
    devcontainer-cli config alias set gs "git status -sb"
    devcontainer-cli config alias set dcu "devcontainer-cli workspace up"
+   devcontainer-cli config volume sync aliases
    ```
-   *Los alias se guardan en el volumen compartido y se aplican inmediatamente en la próxima shell de todos sus contenedores sin necesidad de recompilar imágenes.*
+   *Los alias se guardan en el volumen `devcontainer-vol-aliases` y se aplican inmediatamente en la próxima shell de los contenedores que monten `aliases` sin necesidad de recompilar imágenes. `sync` siempre reescribe el `alias.sh` del volumen con los alias de `config alias`.*
 
 ---
 
@@ -547,7 +548,7 @@ devcontainer-cli agent exec -w -- bash -lc 'uv pip install -e . && pytest -v'
 
 ### Caso 2.4: Aprovisionamiento de Habilidades con Alcance de Proyecto (`config skill install`)
 
-**Escenario**: El agente requiere herramientas o guías especializadas provistas por el ecosistema de Skills (ej. `agent-browser`, `impeccable`), pero no debe contaminar el volumen compartido del usuario.
+**Escenario**: El agente requiere herramientas o guías especializadas provistas por el ecosistema de Skills (ej. `agent-browser`, `impeccable`), pero no debe contaminar los volúmenes compartidos del usuario.
 
 **Comando**:
 ```bash

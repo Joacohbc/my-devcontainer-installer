@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/joacohbc/my-devcontainer-installer/cli/internal/domain"
+	"github.com/joacohbc/my-devcontainer-installer/cli/internal/domain/catalog"
 	"github.com/joacohbc/my-devcontainer-installer/cli/internal/domain/types"
 	"github.com/joacohbc/my-devcontainer-installer/cli/internal/infra/docker"
 )
@@ -29,9 +30,9 @@ type QuickRunSpec struct {
 	// default), specs without an explicit host IP are bound to 127.0.0.1 so the
 	// port is not reachable from the local network.
 	ExposeAll bool
-	// SharedConfig mounts the global shared tool-config volume
-	// (devcontainer-shared-config) so logins/sessions persist across containers.
-	SharedConfig bool
+	// SharedVolumes lists the reusable per-module shared volume IDs to mount
+	// (e.g. "java", "claude-code"). Empty means none.
+	SharedVolumes []string
 }
 
 // Quick-run sources: a profile's published image or an image definition.
@@ -92,13 +93,20 @@ func (s RunService) Run(spec QuickRunSpec) error {
 		"--label", types.LabelManaged + "=true",
 		"--label", types.LabelQuickRun + "=" + spec.Source,
 	}
-	if spec.SharedConfig {
-		// Best-effort: ensure the volume carries the managed labels. Even if this
-		// fails, `docker run -v` will create it (unlabeled) so the mount still works.
-		if err := EnsureSharedConfigVolume(s.Report); err != nil {
-			s.Report.Warn("Could not ensure shared-config volume: %v", err)
+	if len(spec.SharedVolumes) > 0 {
+		// Fail instead of letting 'docker run -v' create an unlabelled volume
+		// that 'config volume list/clean' would never see.
+		if err := EnsureSharedVolumes(spec.SharedVolumes); err != nil {
+			return fmt.Errorf("%w (create them with 'devcontainer-cli config volume create %s')", err, strings.Join(spec.SharedVolumes, " "))
 		}
-		args = append(args, "-v", types.SharedConfigMount())
+		for _, id := range spec.SharedVolumes {
+			args = append(args, "-v", types.SharedVolumeMount(id))
+			if vol, ok := catalog.SharedVolumeByID(id); ok {
+				for _, kv := range vol.Env {
+					args = append(args, "-e", kv)
+				}
+			}
+		}
 	}
 	for _, v := range spec.Volumes {
 		args = append(args, "-v", v)

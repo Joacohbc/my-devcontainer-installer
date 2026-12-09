@@ -83,6 +83,9 @@ func (s SshService) ContainerLiveness(name string) (state TargetState, ip string
 
 // ComposeUp brings the stack up detached.
 func (s SshService) ComposeUp(composeFile string) error {
+	if err := EnsureComposeSharedVolumes(composeFile); err != nil {
+		return err
+	}
 	status, err := docker.DockerCompose(composeFile, []string{"up", "-d"}, nil)
 	if err != nil || status != 0 {
 		return fmt.Errorf("docker compose up failed")

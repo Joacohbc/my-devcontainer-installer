@@ -266,7 +266,7 @@ devcontainer-cli config clean all
 ```
 
 - **Permission denied (publickey) / host key changed**: ejecuta `devcontainer-cli access ssh` para reparar claves o actualizar la IP registrada.
-- **Credenciales compartidas entre contenedores**: usa `devcontainer-cli config shared sync` para persistir sesiones (`.claude`, `.codex`, `.gemini`, `.config/gh`, `.config/herdr`) en el volumen compartido.
+- **Credenciales compartidas entre contenedores**: usa `devcontainer-cli config volume sync` para persistir sesiones (`.claude`, `.codex`, `.gemini`, `.config/gh`, `.config/herdr`) en sus volúmenes compartidos por módulo.
 - **Error de Docker socket (`dod`)**: verifica que el módulo `dod` esté activo y que `devuser` pertenezca al grupo `docker`.
 
 </details>

@@ -8,6 +8,17 @@ var GolangModule = &ModuleSpec{
 	Category:   types.CategoryLang,
 	UICategory: types.UICategoryLanguages,
 	CopyFiles:  []string{"golang_utils.sh"},
+	SharedVolume: func() *types.SharedVolumeSpec {
+		return &types.SharedVolumeSpec{
+			ID:       "golang",
+			Label:    "Go module & build caches (~/go/pkg/mod, ~/.cache/go-build)",
+			Category: types.SharedVolumeCache,
+			Entries: []types.SharedVolumeEntry{
+				{ID: "mod", Target: "go/pkg/mod", Kind: types.SharedVolumeDir},
+				{ID: "build", Target: ".cache/go-build", Kind: types.SharedVolumeDir},
+			},
+		}
+	},
 	ProvidesEnv: func(opts map[string]any) ContainerEnv {
 		return ContainerEnv{PathEntries: []PathEntry{"/usr/local/go/bin", "$HOME/go/bin"}}
 	},

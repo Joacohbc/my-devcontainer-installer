@@ -25,7 +25,7 @@ Generate and manage reproducible Docker devcontainers
 | `--registry` |  | string | - | Container registry prefix for remote images (overrides global) |
 | `--script` |  | stringArray | `[]` | Custom script to add, as <path>[:build\|start\|service\|manual] (default build); repeatable. build bakes it into the image, start runs once per container, service runs as background service on every start, manual only copies it to ~/post-script/ |
 | `--services` |  | string | - | Comma-separated compose services (e.g. mongo,postgres,redis) |
-| `--shared-config` |  | bool | `true` | Mount the global shared AI/dev tool config volume (devcontainer-shared-config) so logins/sessions persist across containers; --shared-config=false to opt out |
+| `--shared-volumes` |  | string | - | Comma-separated reusable module shared volumes to mount (e.g. java,claude-code); all = every volume the selected modules offer, none = no shared volumes; see 'config volume list' |
 | `--skills` |  | string | - | Comma-separated agent skills installed into the project workspace; implies the nodejs module. See 'config skill list' (built-in + your own) |
 | `--skills-mode` |  | string | - | How the project's agent skills get installed: manual (default — you run 'install-skills') or auto (on every container start, writing into the workspace unprompted) |
 | `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
@@ -363,7 +363,7 @@ Generate, build and start a devcontainer for the current directory
 | `--registry` |  | string | - | Container registry prefix for remote images (overrides global) |
 | `--script` |  | stringArray | `[]` | Custom script to add, as <path>[:build\|start\|service\|manual] (default build); repeatable. build bakes it into the image, start runs once per container, service runs as background service on every start, manual only copies it to ~/post-script/ |
 | `--services` |  | string | - | Comma-separated compose services (e.g. mongo,postgres,redis) |
-| `--shared-config` |  | bool | `true` | Mount the global shared AI/dev tool config volume (devcontainer-shared-config) so logins/sessions persist across containers; --shared-config=false to opt out |
+| `--shared-volumes` |  | string | - | Comma-separated reusable module shared volumes to mount (e.g. java,claude-code); all = every volume the selected modules offer, none = no shared volumes; see 'config volume list' |
 | `--skills` |  | string | - | Comma-separated agent skills installed into the project workspace; implies the nodejs module. See 'config skill list' (built-in + your own) |
 | `--skills-mode` |  | string | - | How the project's agent skills get installed: manual (default — you run 'install-skills') or auto (on every container start, writing into the workspace unprompted) |
 | `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
@@ -485,7 +485,7 @@ Spin up an ephemeral container from a prebuilt or named image (no project files)
 | `--ports` |  | stringSlice | `[]` | Port mappings (e.g. 2222:22); bound to 127.0.0.1 unless --expose-all; repeatable or comma-separated |
 | `--profile` |  | string | - | Single [remote]-tagged profile id to run as a prebuilt image, e.g. base, nodejs, python (it or --image is required); see 'profile list' |
 | `--registry` |  | string | - | Registry prefix override for --profile |
-| `--shared-config` |  | bool | `true` | Mount the global shared AI/dev tool config volume (devcontainer-shared-config) so logins/sessions persist across containers; --shared-config=false to opt out |
+| `--shared-volumes` |  | string | - | Comma-separated reusable module shared volumes to mount (e.g. java,claude-code); all = every volume the selected modules offer, none = no shared volumes; see 'config volume list' |
 | `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
 | `--volumes` |  | stringSlice | `[]` | Volume mounts (e.g. myvol:/workspace); repeatable or comma-separated |
 
@@ -522,7 +522,7 @@ Open an SSH session into a container on a remote Docker host
 
 ## `devcontainer-cli config`
 
-Manage global CLI settings, skills, shared volume, and maintenance
+Manage global CLI settings, skills, shared volumes, and maintenance
 
 ### Banderas
 
@@ -592,7 +592,7 @@ Clean up CLI-managed resources and stale configuration entries
 | `--include-active` |  | bool | `false` | Remove active/running resources in addition to unused ones |
 | `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
 | `--no-interactive` |  | bool | `false` | Non-interactive mode (fail instead of prompting) |
-| `--shared` |  | bool | `false` | Also remove the global shared tool-config volume (devcontainer-shared-config) |
+| `--shared` |  | bool | `false` | Also remove reusable per-module shared volumes (devcontainer-vol-*) |
 | `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
 | `--yes` | -y | bool | `false` | Skip confirmation prompts |
 
@@ -608,7 +608,7 @@ Sweep every category (catalog, containers, images, ssh, networks, volumes)
 | `--include-active` |  | bool | `false` | Remove active/running resources in addition to unused ones |
 | `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
 | `--no-interactive` |  | bool | `false` | Non-interactive mode (fail instead of prompting) |
-| `--shared` |  | bool | `false` | Also remove global shared tool-config volume (devcontainer-shared-config) |
+| `--shared` |  | bool | `false` | Also remove reusable per-module shared volumes (devcontainer-vol-*) |
 | `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
 | `--yes` | -y | bool | `false` | Skip confirmation prompts |
 
@@ -685,7 +685,7 @@ Prune stale SSH config blocks and their pinned host keys
 
 ## `devcontainer-cli config clean volumes`
 
-Remove CLI-managed Docker volumes (--shared includes shared tool config)
+Remove CLI-managed Docker volumes (--shared includes reusable module shared volumes)
 
 ### Banderas
 
@@ -694,7 +694,7 @@ Remove CLI-managed Docker volumes (--shared includes shared tool config)
 | `--include-active` |  | bool | `false` | Remove active/running resources in addition to unused ones |
 | `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
 | `--no-interactive` |  | bool | `false` | Non-interactive mode (fail instead of prompting) |
-| `--shared` |  | bool | `false` | Also remove global shared tool-config volume (devcontainer-shared-config) |
+| `--shared` |  | bool | `false` | Also remove reusable per-module shared volumes (devcontainer-vol-*) |
 | `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
 | `--yes` | -y | bool | `false` | Skip confirmation prompts |
 
@@ -749,59 +749,6 @@ Get, set or unset the default image registry
 | `--no-interactive` |  | bool | `false` | Fail if any value is missing instead of prompting |
 | `--unset` |  | bool | `false` | Remove the registry key (revert to default) |
 | `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
-
-## `devcontainer-cli config shared`
-
-Manage the shared tool-config volume (logins/sessions reused by every container)
-
-### Banderas
-
-| Bandera | Atajo | Tipo | Por defecto | Descripción |
-|---|---|---|---|---|
-| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
-| `--no-interactive` |  | bool | `false` | Fail if any value is missing instead of prompting |
-| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
-
-## `devcontainer-cli config shared backup`
-
-Back up the shared config volume to a zip file
-
-### Banderas
-
-| Bandera | Atajo | Tipo | Por defecto | Descripción |
-|---|---|---|---|---|
-| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
-| `--no-interactive` |  | bool | `false` | Fail if any value is missing instead of prompting |
-| `--output` | -o | string | - | Destination zip file (default: shared-config-backup-<timestamp>.zip in the current directory) |
-| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
-
-## `devcontainer-cli config shared restore`
-
-Restore the shared config volume from a zip backup
-
-### Banderas
-
-| Bandera | Atajo | Tipo | Por defecto | Descripción |
-|---|---|---|---|---|
-| `--force` |  | bool | `false` | Replace entries that already have data in the volume with the zip's copy |
-| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
-| `--no-interactive` |  | bool | `false` | Non-interactive mode (fail instead of prompting) |
-| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
-| `--yes` | -y | bool | `false` | Skip confirmation prompts |
-
-## `devcontainer-cli config shared sync`
-
-Seed the shared config volume from this machine's tool configs
-
-### Banderas
-
-| Bandera | Atajo | Tipo | Por defecto | Descripción |
-|---|---|---|---|---|
-| `--force` |  | bool | `false` | Replace entries that already have data in the volume with the host copy |
-| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
-| `--no-interactive` |  | bool | `false` | Non-interactive mode (fail instead of prompting) |
-| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
-| `--yes` | -y | bool | `false` | Skip confirmation prompts |
 
 ## `devcontainer-cli config skill`
 
@@ -933,6 +880,101 @@ Self-update the CLI binary from the latest GitHub release
 | `--pre-release` |  | bool | `false` | Install the latest pre-release (testing) if it is newer |
 | `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
 
+## `devcontainer-cli config volume`
+
+Manage reusable per-module shared Docker volumes
+
+### Banderas
+
+| Bandera | Atajo | Tipo | Por defecto | Descripción |
+|---|---|---|---|---|
+| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
+| `--no-interactive` |  | bool | `false` | Fail if any value is missing instead of prompting |
+| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
+
+## `devcontainer-cli config volume backup`
+
+Back up shared volumes to a zip file
+
+### Banderas
+
+| Bandera | Atajo | Tipo | Por defecto | Descripción |
+|---|---|---|---|---|
+| `--all` | -a | bool | `false` | Include cache-category volumes in addition to config volumes (large; may include credentials such as ~/.m2/settings.xml) |
+| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
+| `--no-interactive` |  | bool | `false` | Fail if any value is missing instead of prompting |
+| `--output` | -o | string | - | Destination zip file, which must not exist yet (default: shared-volumes-backup-<timestamp>.zip in the current directory) |
+| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
+
+## `devcontainer-cli config volume clean`
+
+Remove reusable per-module shared volumes from Docker
+
+### Banderas
+
+| Bandera | Atajo | Tipo | Por defecto | Descripción |
+|---|---|---|---|---|
+| `--all` | -a | bool | `false` | Target all existing shared volumes |
+| `--dry-run` |  | bool | `false` | List shared volumes that would be removed without executing |
+| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
+| `--no-interactive` |  | bool | `false` | Non-interactive mode (fail instead of prompting) |
+| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
+| `--yes` | -y | bool | `false` | Skip confirmation prompts |
+
+## `devcontainer-cli config volume create`
+
+Create reusable per-module shared volumes in Docker
+
+### Banderas
+
+| Bandera | Atajo | Tipo | Por defecto | Descripción |
+|---|---|---|---|---|
+| `--all` | -a | bool | `false` | Create every shared volume declared in the catalog |
+| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
+| `--no-interactive` |  | bool | `false` | Non-interactive mode (fail instead of prompting) |
+| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
+
+## `devcontainer-cli config volume list`
+
+List reusable per-module shared volumes
+
+### Banderas
+
+| Bandera | Atajo | Tipo | Por defecto | Descripción |
+|---|---|---|---|---|
+| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
+| `--no-interactive` |  | bool | `false` | Fail if any value is missing instead of prompting |
+| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
+
+## `devcontainer-cli config volume restore`
+
+Restore shared volumes from a zip backup
+
+### Banderas
+
+| Bandera | Atajo | Tipo | Por defecto | Descripción |
+|---|---|---|---|---|
+| `--force` |  | bool | `false` | Replace entries that already have data in the volume with the zip's copy |
+| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
+| `--no-interactive` |  | bool | `false` | Non-interactive mode (fail instead of prompting) |
+| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
+| `--yes` | -y | bool | `false` | Skip confirmation prompts |
+
+## `devcontainer-cli config volume sync`
+
+Seed shared volumes from this machine's tool configs or caches
+
+### Banderas
+
+| Bandera | Atajo | Tipo | Por defecto | Descripción |
+|---|---|---|---|---|
+| `--all` | -a | bool | `false` | Include cache-category volumes in addition to config volumes (large; may copy credentials such as ~/.m2/settings.xml) |
+| `--force` |  | bool | `false` | Replace entries that already have data in the volume with the host copy |
+| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
+| `--no-interactive` |  | bool | `false` | Non-interactive mode (fail instead of prompting) |
+| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
+| `--yes` | -y | bool | `false` | Skip confirmation prompts |
+
 ## `devcontainer-cli container`
 
 Run, start, stop, restart, and destroy containers
@@ -988,7 +1030,7 @@ Spin up a container from a prebuilt or named image (no project files)
 | `--ports` |  | stringSlice | `[]` | Port mappings (e.g. 2222:22); bound to 127.0.0.1 unless --expose-all; repeatable or comma-separated |
 | `--profile` |  | string | - | Single [remote]-tagged profile id to run as a prebuilt image, e.g. base, nodejs, python (it or --image is required with --no-interactive); see 'profile list' |
 | `--registry` |  | string | - | Registry prefix override for --profile |
-| `--shared-config` |  | bool | `true` | Mount the global shared AI/dev tool config volume (devcontainer-shared-config) so logins/sessions persist across containers; --shared-config=false to opt out |
+| `--shared-volumes` |  | string | - | Comma-separated reusable module shared volumes to mount (e.g. java,claude-code); all = every volume the selected modules offer, none = no shared volumes; see 'config volume list' |
 | `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
 | `--volumes` |  | stringSlice | `[]` | Volume mounts (e.g. myvol:/workspace); repeatable or comma-separated |
 
@@ -1324,7 +1366,7 @@ Auto-initialize a devcontainer by detecting project stack or cloning a repositor
 | `--profile` |  | string | - | Apply profile bundle(s) (comma-separated for custom builds) |
 | `--registry` |  | string | - | Container registry prefix for remote images |
 | `--services` |  | string | - | Additional compose services (e.g. mongo,postgres,redis) |
-| `--shared-config` |  | bool | `true` | Mount global shared tool config volume |
+| `--shared-volumes` |  | string | - | Comma-separated reusable module shared volumes to mount (e.g. java,claude-code); all = every volume the selected modules offer, none = no shared volumes; see 'config volume list' |
 | `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
 | `--volumes` |  | string | - | Extra volume mounts on the devcontainer |
 | `--workspace` |  | string | - | Workspace name (default: directory name or repo name) |
@@ -1416,7 +1458,7 @@ Create a devcontainer for the current project with the interactive wizard
 | `--registry` |  | string | - | Container registry prefix for remote images (overrides global) |
 | `--script` |  | stringArray | `[]` | Custom script to add, as <path>[:build\|start\|service\|manual] (default build); repeatable. build bakes it into the image, start runs once per container, service runs as background service on every start, manual only copies it to ~/post-script/ |
 | `--services` |  | string | - | Comma-separated compose services (e.g. mongo,postgres,redis) |
-| `--shared-config` |  | bool | `true` | Mount the global shared AI/dev tool config volume (devcontainer-shared-config) so logins/sessions persist across containers; --shared-config=false to opt out |
+| `--shared-volumes` |  | string | - | Comma-separated reusable module shared volumes to mount (e.g. java,claude-code); all = every volume the selected modules offer, none = no shared volumes; see 'config volume list' |
 | `--skills` |  | string | - | Comma-separated agent skills installed into the project workspace; implies the nodejs module. See 'config skill list' (built-in + your own) |
 | `--skills-mode` |  | string | - | How the project's agent skills get installed: manual (default — you run 'install-skills') or auto (on every container start, writing into the workspace unprompted) |
 | `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |

@@ -15,10 +15,20 @@ var HerdrModule = &ModuleSpec{
 		return []string{"install-herdr.sh"}
 	},
 	PostScriptAutoStart: true,
+	SharedVolume: func() *types.SharedVolumeSpec {
+		return &types.SharedVolumeSpec{
+			ID:       "herdr",
+			Label:    "Herdr config (~/.config/herdr)",
+			Category: types.SharedVolumeConfig,
+			Entries: []types.SharedVolumeEntry{
+				{ID: "herdr", Target: ".config/herdr", Kind: types.SharedVolumeDir},
+			},
+		}
+	},
 	Context: func(opts map[string]any) *types.ContextSection {
 		return agentCtx("Herdr", "Run it with `herdr`.", true,
 			"It installs to `~/.local/bin/herdr` and stores its configuration under",
-			"`~/.config/herdr` (symlinked into the shared volume).")
+			"`~/.config/herdr` (persisted when the `herdr` shared volume is mounted).")
 	},
 	Render: func(opts map[string]any) string {
 		return fmt.Sprintf("##\n## Herdr — install script shipped under %s\n##\n", types.PostScriptDir)

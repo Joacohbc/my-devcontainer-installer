@@ -18,7 +18,7 @@ Goal: Safely create or modify a composable Dockerfile module while respecting co
 
 1. **Create Module Spec**:
    - Create or edit `internal/domain/modules/dockerfile/<name>.go`.
-   - Define the `ModuleSpec` struct: `ID`, `Name`, `Category`, `Description`, `Requires`, `Conflicts`, `CopyFiles`, `ProvidesEnv`, `RequiresEnv`, `Context`, and `Render`.
+   - Define the `ModuleSpec` struct: `ID`, `Name`, `Category`, `Description`, `Requires`, `Conflicts`, `CopyFiles`, `ProvidesEnv`, `RequiresEnv`, `Context`, `Render`, and optional `SharedVolume`.
 2. **Catalog Registration**:
    - Register the module in `internal/domain/catalog/catalog.go` under `DockerfileModules`.
 3. **If Embedded Assets are Needed**:
