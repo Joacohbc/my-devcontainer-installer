@@ -398,7 +398,7 @@ image pulled from a registry is left alone — other projects share it.
 Always run `--dry-run`, show the output, and get explicit user confirmation
 before running `agent destroy --yes`, and never pass `--all` unless the user
 explicitly asks to sweep every managed container, image, network, and volume on
-the machine.
+the machine (it also prunes the CLI builder's build cache).
 
 ## Beyond the agent group
 

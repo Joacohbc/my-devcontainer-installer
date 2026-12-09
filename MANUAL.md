@@ -273,7 +273,14 @@ devcontainer-cli access forward reverse:5432
    devcontainer-cli config clean all
    ```
    *Las imágenes nombradas (`devcontainer-cli-img/*`) se conservan: en modo interactivo se pregunta aparte si también deben eliminarse, y `--yes` por sí solo nunca las borra.*
-4. **Tras actualizar la CLI**: si `workspace up` advierte que esta versión genera una imagen distinta, regenere y recompile sin preguntas:
+4. **Inspeccionar y podar la caché de compilación**: las imágenes se compilan en el builder propio `devcontainer-cli`, cuya caché no se libera con `docker builder prune`:
+   ```bash
+   devcontainer-cli config builder status
+   devcontainer-cli config clean build-cache --dry-run
+   devcontainer-cli config clean build-cache --yes
+   ```
+   *`config clean all` también la incluye. Las compilaciones derivadas de imágenes locales y las de hosts remotos usan el builder `default` de Docker y no se podan aquí.*
+5. **Tras actualizar la CLI**: si `workspace up` advierte que esta versión genera una imagen distinta, regenere y recompile sin preguntas:
    ```bash
    devcontainer-cli workspace init --no-interactive --build
    ```

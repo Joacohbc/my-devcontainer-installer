@@ -147,7 +147,12 @@ func (s GenerateService) Build(composeFile string, remote bool) error {
 	} else {
 		s.Report.Info("Building...")
 	}
-	status, err := docker.DockerCompose(composeFile, []string{action}, nil)
+	builder := BuilderService{Report: s.Report}
+	var env map[string]string
+	if !remote {
+		env = builder.BuildEnvForDir(filepath.Dir(composeFile))
+	}
+	status, err := builder.Compose(composeFile, []string{action}, "", env)
 	if err != nil {
 		return err
 	}

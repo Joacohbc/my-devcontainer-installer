@@ -40,6 +40,7 @@ func TestDownService(t *testing.T) {
 - `nopReporter`: Implementación silenciosa de `service.Reporter` para pruebas que no validan mensajes de salida.
 - `fakeRunner`: Simula respuestas y códigos de salida de llamadas a `exec.Command` hacia Docker.
 - `scriptedPrompter`: Entrega respuestas pregrabadas a las consultas del asistente interactivo sin requerir intervención de usuario.
+- `buildxRunner` (`builder_test.go`): responde a `docker buildx <verbo>` y `docker context` con respuestas configurables para probar la creación, el retorno al builder `default` y la poda del builder propio.
 - `useFakeDocker(t)`: Configura el entorno temporal y restablece automáticamente el runner de Docker al finalizar el test.
 
 ### Pruebas de Dominio con `domain.CaptureFunc`

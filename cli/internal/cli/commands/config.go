@@ -37,6 +37,7 @@ Subcommands:
   volume              List/create/clean/sync/backup/restore reusable module shared volumes.
   skill               List built-in and user-defined agent skills, selectable
                       with --skills.
+  builder             Inspect the devcontainer-cli BuildKit builder and its build cache.
   clean               Clean up CLI-managed resources and stale configuration entries.
   upgrade-cli         Self-update the CLI binary from the latest GitHub release.
 
@@ -61,6 +62,7 @@ Config file: ` + domain.GlobalConfigPath(),
 	cmd.AddCommand(newConfigAliasCommand())
 	cmd.AddCommand(newConfigVolumeCommand())
 	cmd.AddCommand(newConfigSkillCommand())
+	cmd.AddCommand(newConfigBuilderCommand())
 	cmd.AddCommand(newCleanCommand())
 	cmd.AddCommand(newUpgradeCliCommand())
 	return cmd

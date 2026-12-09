@@ -487,7 +487,7 @@ isn't part of a workspace project.
 
 By default nothing outside this project is touched. --all additionally sweeps
 every managed container, image, network and volume on the machine, including
-other projects' — get the user's agreement before using it.
+other projects', and prunes the CLI builder's build cache — get the user's agreement before using it.
 
 Because it is irreversible it requires --yes. Preview with --dry-run first.`,
 		Example: `  # See what would go

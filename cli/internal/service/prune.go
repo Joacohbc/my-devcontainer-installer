@@ -552,6 +552,64 @@ func (s PruneService) CleanVolumes(opts CleanOptions) (int, error) {
 	return removed, nil
 }
 
+// CleanBuildCache prunes the build cache of the CLI's own builder (D33),
+// leaving Docker's default builder untouched. opts.All also drops internal
+// and frontend records. It returns 1 when the cache was pruned.
+func (s PruneService) CleanBuildCache(opts CleanOptions) (int, error) {
+	builder := BuilderService{Report: s.Report}
+	status := builder.Status()
+	if status.Unavailable {
+		s.Report.Warn("docker buildx is unavailable: there is no devcontainer build cache to prune.")
+		return 0, nil
+	}
+	if !status.Exists {
+		s.Report.Info("%s does not exist yet: there is no devcontainer build cache.", builderLabel)
+		return 0, nil
+	}
+	s.Report.Warn("\nBuild cache to prune:")
+	s.Report.Info("  %s", buildCacheLabel(status))
+
+	if opts.DryRun {
+		s.dryRunNotice()
+		return 0, nil
+	}
+	proceed, err := s.confirmDestructive(opts, fmt.Errorf("cannot prune the build cache in non-interactive mode without --yes"), "Prune this build cache?")
+	if err != nil {
+		return 0, err
+	}
+	if !proceed {
+		return 0, nil
+	}
+	if err := builder.Prune(opts.All); err != nil {
+		return 0, err
+	}
+	s.Report.Success("\nPruned the build cache of %s.", builderLabel)
+	return 1, nil
+}
+
+func buildCacheLabel(status BuilderStatus) string {
+	switch {
+	case status.State != "running":
+		return fmt.Sprintf("builder %s (%s, size unknown while stopped)", status.Name, status.State)
+	case status.Total == "":
+		return fmt.Sprintf("builder %s (no cache recorded)", status.Name)
+	}
+	return fmt.Sprintf("builder %s (total %s, reclaimable %s)", status.Name, status.Total, status.Reclaimable)
+}
+
+// hasPrunableBuildCache reports whether clean all should prune the builder:
+// a stopped one may hold cache of unknown size; a running one only when it
+// reports something reclaimable.
+func hasPrunableBuildCache(status BuilderStatus) bool {
+	if !status.Exists {
+		return false
+	}
+	if status.State != "running" {
+		return true
+	}
+	return status.Reclaimable != "" && status.Reclaimable != "0B"
+}
+
 type cleanTargets struct {
 	catalog       []string
 	containers    []LocalContainer
@@ -559,6 +617,8 @@ type cleanTargets struct {
 	ssh           []ManagedMarker
 	networks      []LocalNetwork
 	volumes       []LocalVolume
+	buildCache    BuilderStatus
+	pruneAll      bool
 	anyContainers bool
 	anyImages     bool
 	anyNetworks   bool
@@ -566,15 +626,20 @@ type cleanTargets struct {
 }
 
 func (t cleanTargets) total() int {
-	return len(t.catalog) + len(t.containers) + len(t.images) + len(t.ssh) + len(t.networks) + len(t.volumes)
+	total := len(t.catalog) + len(t.containers) + len(t.images) + len(t.ssh) + len(t.networks) + len(t.volumes)
+	if hasPrunableBuildCache(t.buildCache) {
+		total++
+	}
+	return total
 }
 
 func (t cleanTargets) anyManagedResource() bool {
 	return t.anyContainers || t.anyImages || t.anyNetworks || t.anyVolumes ||
-		len(t.catalog) > 0 || len(t.ssh) > 0
+		len(t.catalog) > 0 || len(t.ssh) > 0 || t.buildCache.Exists
 }
 
-// CleanAll sweeps every category (catalog, containers, images, ssh, networks, volumes).
+// CleanAll sweeps every category (catalog, containers, images, ssh, networks,
+// volumes, build cache).
 func (s PruneService) CleanAll(opts CleanOptions) error {
 	targets := s.collectCleanTargets(opts)
 
@@ -630,6 +695,8 @@ func (s PruneService) collectCleanTargets(opts CleanOptions) cleanTargets {
 	}
 	targets.networks, targets.anyNetworks = s.SelectNetworks(opts.All)
 	targets.volumes, targets.anyVolumes = s.SelectVolumes(opts.All)
+	targets.buildCache = BuilderService{Report: s.Report}.Status()
+	targets.pruneAll = opts.All
 	return targets
 }
 
@@ -670,6 +737,10 @@ func (s PruneService) previewCleanTargets(t cleanTargets) {
 			s.Report.Info("  %s", vol.Name)
 		}
 	}
+	if hasPrunableBuildCache(t.buildCache) {
+		s.Report.Warn("\nBuild cache to prune:")
+		s.Report.Info("  %s", buildCacheLabel(t.buildCache))
+	}
 }
 
 func (s PruneService) removeCleanTargets(t cleanTargets) (removedTotal, failedTotal int) {
@@ -708,6 +779,14 @@ func (s PruneService) removeCleanTargets(t cleanTargets) (removedTotal, failedTo
 		removedTotal += removed
 		failedTotal += failed
 	}
+	if hasPrunableBuildCache(t.buildCache) {
+		if err := (BuilderService{Report: s.Report}).Prune(t.pruneAll); err != nil {
+			s.Report.Error("%v", err)
+			failedTotal++
+		} else {
+			removedTotal++
+		}
+	}
 	return removedTotal, failedTotal
 }
 
@@ -724,6 +803,7 @@ func (s PruneService) RunClean(opts CleanOptions) error {
 		{Value: "ssh", Label: "Stale SSH config blocks (managed SSH config)"},
 		{Value: "networks", Label: "Managed Docker networks"},
 		{Value: "volumes", Label: "Managed Docker volumes"},
+		{Value: "build-cache", Label: "Build cache of the devcontainer-cli builder"},
 		{Value: "all", Label: "All categories (sweep everything)"},
 	}
 
@@ -757,6 +837,8 @@ func (s PruneService) RunClean(opts CleanOptions) error {
 			_, subErr = s.CleanNetworks(opts)
 		case "volumes":
 			_, subErr = s.CleanVolumes(opts)
+		case "build-cache":
+			_, subErr = s.CleanBuildCache(opts)
 		}
 		if subErr != nil {
 			return subErr

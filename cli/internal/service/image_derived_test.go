@@ -55,12 +55,28 @@ func (r *daemonRunner) Run(_ context.Context, args []string, _ string, _ string,
 			}
 			return 0, r.modules, ""
 		}
-	case "build":
-		if data, err := os.ReadFile(filepath.Join(args[len(args)-1], "Dockerfile")); err == nil {
-			r.dockerfile = string(data)
+	case "context":
+		if args[2] == "inspect" {
+			return 0, "unix:///var/run/docker.sock", ""
 		}
+		return 0, "default", ""
+	case "buildx":
+		switch args[2] {
+		case "inspect":
+			return 0, inspectRunning, ""
+		case "build":
+			r.recordDockerfile(args)
+		}
+	case "build":
+		r.recordDockerfile(args)
 	}
 	return 0, "", ""
+}
+
+func (r *daemonRunner) recordDockerfile(args []string) {
+	if data, err := os.ReadFile(filepath.Join(args[len(args)-1], "Dockerfile")); err == nil {
+		r.dockerfile = string(data)
+	}
 }
 
 func newImageSvc(t *testing.T) ImageService {
@@ -239,5 +255,43 @@ func TestResolveImageParentKeepsModuleOptions(t *testing.T) {
 	}
 	if parent.Modules[1].Options["manager"] != "nvm" {
 		t.Errorf("options lost: %+v", parent.Modules)
+	}
+}
+
+// D33: a definition built from a registry base runs on the CLI builder and is
+// loaded into the daemon; a derived one starts from a daemon-only parent, so
+// it falls back to the default builder, which needs no --load.
+func TestImageBuildBuilderSelection(t *testing.T) {
+	svc := newImageSvc(t)
+	if err := svc.Create("base", CreateImageOpts{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.Create("android", CreateImageOpts{From: "base", Modules: []string{"android-sdk"}}); err != nil {
+		t.Fatal(err)
+	}
+	runner := &daemonRunner{local: map[string]bool{"devcontainer-cli-img/base:latest": true}}
+	defer useFakeDocker(runner)()
+
+	t.Setenv("DOCKER_HOST", "")
+	buildCall := func() []string {
+		for i := len(runner.calls) - 1; i >= 0; i-- {
+			if slices.Contains(runner.calls[i], "build") {
+				return runner.calls[i]
+			}
+		}
+		return nil
+	}
+
+	if err := svc.Build("base"); err != nil {
+		t.Fatalf("Build base: %v", err)
+	}
+	if call := buildCall(); !slices.Contains(call, "--load") || !slices.Contains(call, "buildx") {
+		t.Errorf("a CLI-builder build must run buildx with --load: %v", call)
+	}
+	if err := svc.Build("android"); err != nil {
+		t.Fatalf("Build android: %v", err)
+	}
+	if call := buildCall(); slices.Contains(call, "--load") {
+		t.Errorf("a derived build falls back to the default builder, no --load: %v", call)
 	}
 }
