@@ -302,23 +302,6 @@ func TestAgentCleanStaysScopedToTheProject(t *testing.T) {
 	}
 }
 
-func TestAgentCleanAllSweepsBeyondTheProject(t *testing.T) {
-	target := agentCleanProject(t)
-
-	runner := &imageListRunner{}
-	defer useFakeDocker(runner)()
-
-	svc := AgentService{Report: nopReporter{}, Prompt: scriptedPrompter{}}
-	if err := svc.Clean(target, "", AgentCleanOptions{Yes: true, All: true}); err != nil {
-		t.Fatalf("Clean: %v", err)
-	}
-	for _, token := range []string{"network", "volume"} {
-		if call := runner.callContaining(token); call == nil {
-			t.Errorf("--all must sweep %s too; calls=%v", token, runner.calls)
-		}
-	}
-}
-
 func TestAgentCleanRequiresYesWhenNonInteractive(t *testing.T) {
 	target := agentCleanProject(t)
 

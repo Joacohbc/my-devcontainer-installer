@@ -4,7 +4,7 @@ Every project runs on a private `/28` bridge network (`<workspace>-network`) wit
 
 ## Command execution priority: `agent exec` vs `agent ssh`
 
-- **Container is local -> prioritize `agent exec -w -- <cmd>`**: uses `docker exec`, needs no `sshd`, runs directly as `devuser`, and has zero SSH overhead. Use `agent ssh -- <cmd>` locally only when you genuinely need SSH features (`ssh-agent` forwarding, SSH PTY semantics, `scp`, or a tool calling `ssh`).
+- **Container is local -> prioritize `agent exec -- <cmd>`**: uses `docker exec`, needs no `sshd`, runs directly as `devuser`, and has zero SSH overhead. Use `agent ssh -- <cmd>` locally only when you genuinely need SSH features (`ssh-agent` forwarding, SSH PTY semantics, `scp`, or a tool calling `ssh`).
 - **Container is on a remote Docker host (`via`) -> prioritize `agent ssh via <user@host> <container> -- <cmd>`**: runs ephemerally as `devuser` without touching `~/.ssh/` (`access shell via <user@host> <container> --user devuser -- <cmd>` is the fallback when the target container has no `sshd`). If the user wants another machine set up with the managed key, point them to `devcontainer-cli config ssh-key --export <user@host>`.
 
 Note: `agent ssh` and `agent forward` run `--ephemeral` by default — they automatically inject the shared managed public key (`id_devcontainer`) into the container and dial port `22` without reading or mutating `~/.ssh/config` or `known_hosts`.

@@ -1,7 +1,6 @@
 package commands
 
 import (
-	"encoding/json"
 	"fmt"
 
 	"github.com/joacohbc/my-devcontainer-installer/cli/internal/infra/sshdefaults"
@@ -36,7 +35,7 @@ container, 'config' for global settings.`,
 
   # Work inside it
   devcontainer-cli agent exec -- go test ./...
-  devcontainer-cli agent list /home/devuser --json
+  devcontainer-cli inspect ls /home/devuser --json
 
   # Tear it down
   devcontainer-cli agent destroy --yes`,
@@ -50,7 +49,6 @@ container, 'config' for global settings.`,
 		newAgentSshCommand(),
 		newAgentExecCommand(),
 		newAgentForwardCommand(),
-		newAgentListCommand(),
 		newAgentDestroyCommand(),
 	)
 	return cmd
@@ -163,25 +161,26 @@ mount, on the real project directory.
 That default is for the project's own devcontainer. Another container in the
 stack (a database) has no devuser, so those need an explicit --user.
 
-A command lands in '/' by default — nothing in the image declares a WORKDIR — so
-pass -w to run it in the project's workspace mount, which is what a build or a
-test almost always means.
+Against the project's devcontainer the command runs in the workspace mount
+(-w is on by default), which is what a build or a test almost always means;
+pass --workdir=false to land in the container default ('/') instead. With
+-c/--container it is off, because only the devcontainer has that directory.
 
 The command is exec'd directly, NOT through a shell. Wrap it in a login bash —
 'agent exec -- bash -lc "pnpm install | tee log"' — whenever it needs pipes,
 '&&', globs, or the container's pip/npm indirections. Finding a binary is not one
 of those reasons: the image declares its toolchain PATH, so
 'agent exec -- uv pip install x' works as it stands. Neither is changing
-directory, once -w is doing it.
+directory into the project.
 
 Shell operators after '--' are parsed by the host shell first. Unquoted >, >>,
 |, && and ; are intercepted before the command reaches the container. Wrap
 shell syntax meant for the container in sh -c "..." or bash -lc "...".`,
 		Example: `  # A plain command, as devuser, in the project
-  devcontainer-cli agent exec -w -- go test ./...
+  devcontainer-cli agent exec -- go test ./...
 
-  # Shell syntax still needs a login bash; -w already did the cd
-  devcontainer-cli agent exec -w -- bash -lc 'pnpm install && pnpm build'
+  # Shell syntax still needs a login bash; the workspace is already the cwd
+  devcontainer-cli agent exec -- bash -lc 'pnpm install && pnpm build'
 
   # In-container redirection/chaining must be wrapped in a shell
   devcontainer-cli agent exec -- sh -c 'echo "hello" >> /home/devuser/file.txt'
@@ -196,10 +195,11 @@ shell syntax meant for the container in sh -c "..." or bash -lc "...".`,
   devcontainer-cli agent exec -c myapp-postgres --user postgres -T -- pg_dump devdb > dump.sql`,
 		Args:         agentExecArgs,
 		SilenceUsage: true,
-		PreRunE:      agentExecDefaults,
+		PreRunE:      agentExecProjectDefaults,
 		RunE:         runShell,
 	}
 	addAgentExecFlags(cmd)
+	cmd.Flags().Lookup("workdir").Usage = "Run in the project's workspace mount; on by default against the project's devcontainer, off with -c/--container (which has no such directory). --workdir=false runs in the container default"
 	cmd.AddCommand(newAgentExecViaCommand())
 	return cmd
 }
@@ -241,6 +241,20 @@ func agentExecDefaults(cmd *cobra.Command, _ []string) error {
 		"user":            sshdefaults.User,
 		flagNoInteractive: "true",
 	})
+}
+
+// agentExecProjectDefaults adds the workspace default to agentExecDefaults for
+// 'agent exec' against the project's devcontainer: a build or a test almost
+// always means the project directory. Another container (-c) has no such
+// directory, so there it stays off.
+func agentExecProjectDefaults(cmd *cobra.Command, args []string) error {
+	if err := agentExecDefaults(cmd, args); err != nil {
+		return err
+	}
+	if container, _ := cmd.Flags().GetString("container"); container != "" {
+		return nil
+	}
+	return agentDefaults(cmd, map[string]string{"workdir": "true"})
 }
 
 func addAgentExecSessionFlags(cmd *cobra.Command) {
@@ -359,74 +373,6 @@ func agentForwardDefaults(cmd *cobra.Command, _ []string) error {
 	return agentDefaults(cmd, defaults)
 }
 
-func newAgentListCommand() *cobra.Command {
-	cmd := &cobra.Command{
-		Use:   "list [container_path]",
-		Short: "List files inside the devcontainer",
-		Long: `devcontainer-cli agent list — list a directory inside the running
-devcontainer.
-
-Same as 'inspect ls'. The path is interpreted inside the container and defaults to the
-working directory there. With --json each entry comes back as an object with a
-name and whether it is a directory, which is easier to consume than parsing
-'ls' output. -a/--all includes hidden entries.
-
-This lists files, not environments. For what a container has installed use
-'inspect context'; for which containers exist use 'inspect status --all'.`,
-		Example: `  # The container's working directory
-  devcontainer-cli agent list
-
-  # Structured output for a specific path
-  devcontainer-cli agent list /home/devuser --json
-
-  # Structured output including hidden files
-  devcontainer-cli agent list /home/devuser --json -a`,
-		Args:              cobra.MaximumNArgs(1),
-		SilenceUsage:      true,
-		PreRunE:           agentNonInteractive,
-		ValidArgsFunction: runLsCompletion,
-		RunE:              runAgentList,
-	}
-	addAgentListFlags(cmd)
-	return cmd
-}
-
-func addAgentListFlags(cmd *cobra.Command) {
-	cmd.Flags().BoolP("all", "a", false, "Show hidden files (ls -a)")
-	addContainerFlag(cmd)
-	cmd.Flags().Bool("json", false, "Emit one JSON object per entry instead of the raw ls listing")
-	addInteractiveFlag(cmd)
-}
-
-func runAgentList(cmd *cobra.Command, args []string) error {
-	asJSON, _ := cmd.Flags().GetBool("json")
-	if !asJSON {
-		return runLs(cmd, args)
-	}
-
-	containerPath := "."
-	if len(args) > 0 {
-		containerPath = args[0]
-	}
-	containerName, err := resolveContainer(cmd)
-	if err != nil {
-		return err
-	}
-
-	all, _ := cmd.Flags().GetBool("all")
-	entries, err := service.InspectService{Report: console}.ListDirEntries(containerName, containerPath, all)
-	if err != nil {
-		return err
-	}
-
-	out, err := json.MarshalIndent(entries, "", "  ")
-	if err != nil {
-		return err
-	}
-	fmt.Println(string(out))
-	return nil
-}
-
 func newAgentRunCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "run",
@@ -485,9 +431,9 @@ projects on the same profile share it.
 Pass -c, --container to instead tear down a standalone or temporal container that
 isn't part of a workspace project.
 
-By default nothing outside this project is touched. --all additionally sweeps
-every managed container, image, network and volume on the machine, including
-other projects', and prunes the CLI builder's build cache — get the user's agreement before using it.
+Nothing outside this project is touched. Sweeping every managed resource on
+the machine is a human decision: 'config clean all' does it, with its own
+confirmations.
 
 Because it is irreversible it requires --yes. Preview with --dry-run first.`,
 		Example: `  # See what would go
@@ -497,10 +443,7 @@ Because it is irreversible it requires --yes. Preview with --dry-run first.`,
   devcontainer-cli agent destroy --yes
 
   # Tear down a single container
-  devcontainer-cli agent destroy --container dc-python --yes
-
-  # Also sweep every other managed resource on the machine
-  devcontainer-cli agent destroy --all --yes`,
+  devcontainer-cli agent destroy --container dc-python --yes`,
 		Args:         cobra.NoArgs,
 		SilenceUsage: true,
 		PreRunE:      agentNonInteractive,
@@ -509,7 +452,6 @@ Because it is irreversible it requires --yes. Preview with --dry-run first.`,
 	addYesFlag(cmd)
 	addInteractiveFlag(cmd)
 	addContainerFlag(cmd)
-	cmd.Flags().Bool("all", false, "Also remove every OTHER managed container, image, network and volume on this machine")
 	cmd.Flags().Bool("dry-run", false, "Report what would be removed without removing anything")
 	return cmd
 }
@@ -534,12 +476,10 @@ func runAgentDestroy(cmd *cobra.Command, _ []string) error {
 		image = cfg.Image
 	}
 
-	all, _ := cmd.Flags().GetBool("all")
 	dryRun, _ := cmd.Flags().GetBool("dry-run")
 
 	svc := service.AgentService{Report: console, Prompt: console}
 	return svc.Clean(target, image, service.AgentCleanOptions{
-		All:         all,
 		DryRun:      dryRun,
 		Yes:         yesFlag(cmd),
 		Interactive: interactiveFlag(cmd),

@@ -17,7 +17,7 @@ import (
 // Renaming one breaks every skill and script that drives this CLI, so the set
 // is pinned here.
 var agentSubcommands = []string{
-	"cli-info", "create", "run", "ssh", "exec", "forward", "list", "destroy",
+	"cli-info", "create", "run", "ssh", "exec", "forward", "destroy",
 }
 
 func findCommand(t *testing.T, parent *cobra.Command, name string) *cobra.Command {
@@ -278,8 +278,8 @@ func TestShell_KeepsItsOwnUserSemantics(t *testing.T) {
 	}
 }
 
-// -w is registered in addShellFlags, so the facade inherits it: an agent gets
-// `agent exec -w -- pnpm install` instead of wrapping a cd in a login bash.
+// -w is registered in addShellFlags, so the facade inherits it, and 'agent exec'
+// turns it on by default for the project's devcontainer.
 func TestAgentExec_InheritsWorkdir(t *testing.T) {
 	cmd := findCommand(t, agentCommand(t), "exec")
 
@@ -328,21 +328,69 @@ func TestShellWorkdir_ResolvesTheProjectMount(t *testing.T) {
 	}
 }
 
-func TestAgentJSONFlags(t *testing.T) {
-	agent := agentCommand(t)
-	for _, name := range []string{"cli-info", "list"} {
-		if findCommand(t, agent, name).Flags().Lookup("json") == nil {
-			t.Errorf("agent %s is missing --json", name)
+func TestJSONFlags(t *testing.T) {
+	if findCommand(t, agentCommand(t), "cli-info").Flags().Lookup("json") == nil {
+		t.Error("agent cli-info is missing --json")
+	}
+	inspect := findCommand(t, NewRootCommand("test"), "inspect")
+	for _, name := range []string{"ls", "status", "context"} {
+		if findCommand(t, inspect, name).Flags().Lookup("json") == nil {
+			t.Errorf("inspect %s is missing --json", name)
 		}
+	}
+}
+
+// 'agent list' was a clone of 'inspect ls' with --json; the facade keeps only
+// commands whose defaults differ from the human ones.
+func TestAgentHasNoListClone(t *testing.T) {
+	for _, c := range agentCommand(t).Commands() {
+		if c.Name() == "list" {
+			t.Fatal("agent list must not come back; use 'inspect ls --json'")
+		}
+	}
+}
+
+// The facade's exec runs in the project's workspace mount unless told
+// otherwise, but not against another container, which has no such directory.
+func TestAgentExec_DefaultsToTheWorkspaceOnlyForTheDevcontainer(t *testing.T) {
+	cases := []struct {
+		name string
+		set  map[string]string
+		want bool
+	}{
+		{"project devcontainer", nil, true},
+		{"explicit opt-out", map[string]string{"workdir": "false"}, false},
+		{"other container", map[string]string{"container": "app-postgres"}, false},
+		{"empty container falls back to the devcontainer", map[string]string{"container": ""}, true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			cmd := findCommand(t, agentCommand(t), "exec")
+			resetFlags(t, cmd)
+			for k, v := range c.set {
+				if err := cmd.Flags().Set(k, v); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := cmd.PreRunE(cmd, []string{"go", "version"}); err != nil {
+				t.Fatalf("PreRunE: %v", err)
+			}
+			if got, _ := cmd.Flags().GetBool("workdir"); got != c.want {
+				t.Errorf("workdir = %v, want %v", got, c.want)
+			}
+		})
 	}
 }
 
 func TestAgentDestroy_Flags(t *testing.T) {
 	cmd := findCommand(t, agentCommand(t), "destroy")
-	for _, name := range []string{"yes", "all", "dry-run", "container", flagNoInteractive} {
+	for _, name := range []string{"yes", "dry-run", "container", flagNoInteractive} {
 		if cmd.Flags().Lookup(name) == nil {
 			t.Errorf("agent destroy is missing --%s", name)
 		}
+	}
+	if cmd.Flags().Lookup("all") != nil {
+		t.Error("agent destroy must not sweep the whole machine; that is 'config clean all'")
 	}
 }
 
@@ -396,7 +444,6 @@ func TestAgentPrunedFlags_AreNotRegistered(t *testing.T) {
 		{"ssh", []string{"setup", "forward", "yes", "ports"}},
 		{"exec", []string{"type"}},
 		{"forward", []string{"non-interactive"}},
-		{"list", []string{"long"}},
 	}
 	for _, c := range cases {
 		t.Run(c.command, func(t *testing.T) {
@@ -428,21 +475,6 @@ func TestAgentWrappers_KeepFlagCompletion(t *testing.T) {
 				t.Errorf("agent %s --%s lost its completion", c.command, c.flag)
 			}
 		})
-	}
-}
-
-// 'list' shares ls's positional completion, and takes at most one path.
-func TestAgentList_ArgsAndCompletion(t *testing.T) {
-	cmd := findCommand(t, agentCommand(t), "list")
-
-	if err := cmd.Args(cmd, []string{"/home/devuser"}); err != nil {
-		t.Errorf("one path must be accepted: %v", err)
-	}
-	if err := cmd.Args(cmd, []string{"/a", "/b"}); err == nil {
-		t.Error("expected a second path to be rejected")
-	}
-	if cmd.ValidArgsFunction == nil {
-		t.Error("agent list should complete container paths like ls does")
 	}
 }
 

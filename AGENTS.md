@@ -10,7 +10,7 @@ This file holds the constitutional rules an agent must follow. Detailed document
 |---|---|
 | Product purpose, personas, and end-to-end flows | `.docs/product.md` |
 | Practical use cases handbook (human and agentic) | `MANUAL.md` |
-| 4-layer architecture, boundaries, and decisions D1–D35 | `.docs/architecture.md` |
+| 4-layer architecture, boundaries, and decisions D1–D36 | `.docs/architecture.md` |
 | Entities, Dockerfile modules, compose services, profiles | `.docs/domain-model.md` |
 | Domain vocabulary (ubiquitous language) | `.docs/context.md` |
 | Code conventions, `hbc-code-design`, command authoring | `.docs/code-conventions.md` |
@@ -37,7 +37,7 @@ goreleaser check                             # Validate GoReleaser config
 ```
 
 When operating on devcontainer workspaces, agents must strictly use the provided CLI commands:
-- Inside container: `devcontainer-cli agent exec -w -- <cmd>`
+- Inside container: `devcontainer-cli agent exec -- <cmd>`
 - Port forwarding: `devcontainer-cli agent forward <ports>`
 - SSH session: `devcontainer-cli agent ssh -- <cmd>`
 - Temporal environments: `devcontainer-cli agent run --profile <id>` (or `--image <name>` for an image definition)

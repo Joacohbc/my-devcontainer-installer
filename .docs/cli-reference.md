@@ -378,7 +378,6 @@ Destroy the current project and remove what it left behind
 
 | Bandera | Atajo | Tipo | Por defecto | Descripción |
 |---|---|---|---|---|
-| `--all` |  | bool | `false` | Also remove every OTHER managed container, image, network and volume on this machine |
 | `--container` | -c | string | - | Explicit target container name (managed by devcontainer-cli) |
 | `--dry-run` |  | bool | `false` | Report what would be removed without removing anything |
 | `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
@@ -400,7 +399,7 @@ Run a command inside the devcontainer
 | `--no-tty` | -T | bool | `false` | Disable pseudo-TTY allocation (use when piping output to a file, e.g. a DB dump); implied when stdin is not a terminal |
 | `--user` |  | string | - | User to run the command as; always honoured, but only an interactive shell defaults it to devuser |
 | `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
-| `--workdir` | -w | bool | `false` | Run in the project's workspace mount instead of the container default; only the devcontainer has that directory, so a database container needs it left off |
+| `--workdir` | -w | bool | `false` | Run in the project's workspace mount; on by default against the project's devcontainer, off with -c/--container (which has no such directory). --workdir=false runs in the container default |
 
 ## `devcontainer-cli agent exec via`
 
@@ -453,21 +452,6 @@ Forward ports to a container on a remote Docker host over SSH
 | `--user` | -u | string | - | Remote container SSH user |
 | `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
 | `--yes` | -y | bool | `false` | Skip confirmation prompts |
-
-## `devcontainer-cli agent list`
-
-List files inside the devcontainer
-
-### Banderas
-
-| Bandera | Atajo | Tipo | Por defecto | Descripción |
-|---|---|---|---|---|
-| `--all` | -a | bool | `false` | Show hidden files (ls -a) |
-| `--container` | -c | string | - | Explicit target container name (managed by devcontainer-cli) |
-| `--json` |  | bool | `false` | Emit one JSON object per entry instead of the raw ls listing |
-| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
-| `--no-interactive` |  | bool | `false` | Non-interactive mode (fail instead of prompting) |
-| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
 
 ## `devcontainer-cli agent run`
 
@@ -1282,6 +1266,7 @@ List files inside the devcontainer
 |---|---|---|---|---|
 | `--all` | -a | bool | `false` | Show hidden files (ls -a) |
 | `--container` | -c | string | - | Explicit target container name (managed by devcontainer-cli) |
+| `--json` |  | bool | `false` | Emit one JSON object per entry (name, dir) instead of the raw ls listing |
 | `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
 | `--long` | -l | bool | `false` | Use a long listing format (ls -l) |
 | `--no-interactive` |  | bool | `false` | Fail if any value is missing instead of prompting |
@@ -1297,6 +1282,7 @@ Show a status table for the project's containers
 |---|---|---|---|---|
 | `--all` |  | bool | `false` | Show all CLI-managed containers across all workspaces |
 | `--container` | -c | string | - | Explicit target container name (managed by devcontainer-cli) |
+| `--json` |  | bool | `false` | Print the rows as a JSON array instead of a table |
 | `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
 | `--no-interactive` |  | bool | `false` | Fail if any value is missing instead of prompting |
 | `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |

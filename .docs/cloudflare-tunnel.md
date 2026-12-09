@@ -64,7 +64,7 @@ DEVCONTAINER_IP=172.25.0.14   # último host válido de la subred
 
 ### Alternativa por Línea de Comandos (`route ip add`)
 ```bash
-devcontainer-cli agent exec -w -- \
+devcontainer-cli agent exec -- \
   cloudflared tunnel route ip add 172.25.0.0/28 <tunnel-name-o-uuid>
 ```
 

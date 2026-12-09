@@ -25,8 +25,8 @@ zellij --session <sesion> run -- <comando>
 También puedes lanzarlo directamente desde el host sin abrir una shell interactiva:
 
 ```bash
-devcontainer-cli agent exec -w -- zellij attach --create-background <sesion>
-devcontainer-cli agent exec -w -- zellij --session <sesion> run -- <comando>
+devcontainer-cli agent exec -- zellij attach --create-background <sesion>
+devcontainer-cli agent exec -- zellij --session <sesion> run -- <comando>
 ```
 
 ### Verificar, reconectarse y salir
