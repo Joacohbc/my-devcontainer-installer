@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -1070,6 +1071,11 @@ func TestSharedVolumesApplyLeavesForeignOwnedVolumeAlone(t *testing.T) {
 	}
 	if os.Getuid() == 0 {
 		t.Skip("needs a non-root owner for the volume")
+	}
+	// The owner check uses GNU `stat -c`, which only the (Linux) container
+	// has; BSD stat on a macOS host falls back to SC_OWNER and never warns.
+	if runtime.GOOS != "linux" {
+		t.Skip("GNU stat -c is only guaranteed inside the Linux container")
 	}
 	lib, err := os.ReadFile(sharedVolumesLib)
 	if err != nil {
