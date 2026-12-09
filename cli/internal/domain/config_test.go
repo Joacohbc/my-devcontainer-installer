@@ -282,3 +282,18 @@ func TestDefaultConfig(t *testing.T) {
 		t.Error("expected non-nil Env and Modules slices")
 	}
 }
+
+// The persisted config is what every later command regenerates from, so an
+// invalid published port must be refused before it reaches disk.
+func TestSaveConfig_RejectsInvalidPortSpec(t *testing.T) {
+	dir := t.TempDir()
+	cfg := domain.DefaultConfig(dir)
+	cfg.Compose.Ports = []string{"100.102.62.110:2222"}
+
+	if err := domain.SaveConfig(cfg, dir); err == nil {
+		t.Fatal("expected SaveConfig to reject an IP:PORT spec")
+	}
+	if _, err := os.Stat(domain.ConfigPath(dir)); !os.IsNotExist(err) {
+		t.Errorf("config must not be written when invalid, stat err = %v", err)
+	}
+}

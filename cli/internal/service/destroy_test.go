@@ -1,8 +1,10 @@
 package service
 
 import (
+	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -337,5 +339,65 @@ Host ws
 	managed, _ := os.ReadFile(managedSSHConfig(home))
 	if strings.Contains(string(managed), "Host ws") {
 		t.Errorf("migrated block should have been removed from the managed config too:\n%s", managed)
+	}
+}
+
+// composeFileRejectingRunner fails every 'docker compose -f' call, as docker
+// does when the generated compose file no longer parses, and accepts the rest.
+type composeFileRejectingRunner struct{ fakeRunner }
+
+func (r *composeFileRejectingRunner) Run(ctx context.Context, args []string, stdio, cwd string, env map[string]string) (int, string, string) {
+	status, stdout, stderr := r.fakeRunner.Run(ctx, args, stdio, cwd, env)
+	if slices.Contains(args, "compose") && slices.Contains(args, "-f") {
+		return 1, "", "invalid hostPort: 100.102.62.110"
+	}
+	return status, stdout, stderr
+}
+
+// Destroy is the way out of a broken project, so an unparseable compose file
+// must not block it: the stack is brought down by project name instead.
+func TestDestroyFallsBackToProjectNameWhenComposeFileIsInvalid(t *testing.T) {
+	tmp := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", tmp)
+
+	runner := &composeFileRejectingRunner{}
+	restore := useFakeDocker(runner)
+	defer restore()
+
+	projectDir := filepath.Join(tmp, ".dc_ws")
+	composeFile := filepath.Join(projectDir, "build", "docker-compose.yml")
+	configPath := filepath.Join(tmp, "devcontainer.config.json")
+	if err := os.MkdirAll(filepath.Dir(composeFile), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range []string{composeFile, configPath} {
+		if err := os.WriteFile(f, []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	err := DestroyService{Report: nopReporter{}}.Run(DestroyTarget{
+		Workspace:   "ws",
+		ComposeFile: composeFile,
+		ProjectDir:  projectDir,
+		ConfigPath:  configPath,
+		ProjectKey:  tmp,
+	})
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	fallback := runner.callContaining("-p")
+	if fallback == nil {
+		t.Fatalf("expected a 'docker compose -p ws down -v' fallback; calls=%v", runner.calls)
+	}
+	want := []string{"docker", "compose", "-p", "ws", "down", "-v"}
+	if !slices.Equal(fallback[:len(want)], want) {
+		t.Errorf("fallback call = %v, want prefix %v", fallback, want)
+	}
+	if fileExists(projectDir) {
+		t.Error("project dir should have been removed")
+	}
+	if fileExists(configPath) {
+		t.Error("config file should have been removed")
 	}
 }

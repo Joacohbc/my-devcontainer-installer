@@ -3,6 +3,7 @@ package docker_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -321,5 +322,26 @@ func TestDockerCapture_returnsContextErrorWhenCanceled(t *testing.T) {
 	_, _, _, err := docker.DockerCapture([]string{"ps", "-a"})
 	if !errors.Is(err, context.Canceled) {
 		t.Errorf("DockerCapture err = %v, want context.Canceled", err)
+	}
+}
+
+func TestDockerComposeProjectOrThrow_addressesProjectByName(t *testing.T) {
+	mock := &argMockRunner{versionStatus: 0, otherStatus: 0}
+	useRunner(t, mock)
+
+	if err := docker.DockerComposeProjectOrThrow("ws", []string{"down", "-v"}); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	want := []string{"docker", "compose", "-p", "ws", "down", "-v"}
+	if !slices.Equal(mock.lastArgs, want) {
+		t.Errorf("args = %v, want %v", mock.lastArgs, want)
+	}
+}
+
+func TestDockerComposeProjectOrThrow_errorOnNonZeroExit(t *testing.T) {
+	useRunner(t, &argMockRunner{versionStatus: 0, otherStatus: 1})
+
+	if err := docker.DockerComposeProjectOrThrow("ws", []string{"down", "-v"}); err == nil {
+		t.Error("expected error when compose exits non-zero")
 	}
 }

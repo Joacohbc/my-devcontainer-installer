@@ -460,6 +460,9 @@ type composeContext struct {
 }
 
 func GenerateCompose(config *types.DevcontainerConfig) (string, error) {
+	if err := ValidatePortSpecs(config.Compose.Ports); err != nil {
+		return "", fmt.Errorf("compose ports: %w", err)
+	}
 	for _, id := range config.Compose.SharedVolumes {
 		if _, ok := catalog.SharedVolumeByID(id); !ok {
 			return "", fmt.Errorf("unknown shared volume %q (see 'devcontainer-cli config volume list')", id)

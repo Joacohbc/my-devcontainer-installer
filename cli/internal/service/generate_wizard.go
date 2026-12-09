@@ -332,6 +332,9 @@ func (w wizardContext) portsStep() Step {
 			Kind:    FieldInput,
 			Title:   "Ports to publish on the devcontainer (e.g. 8080:80,5432:5432 — bound to 127.0.0.1; empty for none):",
 			Initial: initial,
+			Validate: func(v string) error {
+				return domain.ValidatePortSpecs(parsePortsCSV(v))
+			},
 		}
 	}}
 }

@@ -883,3 +883,20 @@ func TestOnlyAvailableSharedVolumesDropsHiddenIDs(t *testing.T) {
 		t.Errorf("got %v, want [golang] (java is not offered for a golang-only config)", got)
 	}
 }
+
+// An invalid published port is refused while it is typed, before it can reach
+// the saved config and render a compose file docker cannot parse.
+func TestPortsStepValidatesSpecs(t *testing.T) {
+	field := wizardContext{base: &types.DevcontainerConfig{}}.portsStep().Build(NewState())
+	if field.Validate == nil {
+		t.Fatal("ports step should validate its input")
+	}
+	for _, ok := range []string{"", "8080:80, 5432:5432", "100.102.62.110:2222:2222"} {
+		if err := field.Validate(ok); err != nil {
+			t.Errorf("Validate(%q) = %v, want nil", ok, err)
+		}
+	}
+	if err := field.Validate("8080:80,100.102.62.110:2222"); err == nil {
+		t.Error("Validate should reject an IP:PORT spec")
+	}
+}

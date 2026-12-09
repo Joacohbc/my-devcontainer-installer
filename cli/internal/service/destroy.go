@@ -4,7 +4,6 @@ import (
 	"os"
 
 	"github.com/joacohbc/my-devcontainer-installer/cli/internal/domain"
-	"github.com/joacohbc/my-devcontainer-installer/cli/internal/infra/docker"
 	"github.com/joacohbc/my-devcontainer-installer/cli/internal/infra/sshdefaults"
 )
 
@@ -24,17 +23,13 @@ type DestroyTarget struct {
 	ProjectKey  string
 }
 
-// Run brings the stack down (with volumes) when a compose file exists, deletes
-// the project directory and config file, drops the catalog entry, and collects
+// Run brings the stack down (with volumes) when a compose file exists — by
+// project name if the file no longer parses —, deletes the project directory
+// and config file, drops the catalog entry, and collects
 // the project image if no other project uses it.
 func (s DestroyService) Run(t DestroyTarget) error {
-	if fileExists(t.ComposeFile) {
-		s.Report.Warn("Bringing down '%s' (with volumes)...", t.Workspace)
-		if err := docker.DockerComposeOrThrow(t.ComposeFile, []string{"down", "-v"}, nil); err != nil {
-			return err
-		}
-	} else {
-		s.Report.Info("No compose file at %s; skipping 'docker compose down'.", t.ComposeFile)
+	if err := s.bringDown(t); err != nil {
+		return err
 	}
 
 	s.removeIfExists(t.ProjectDir)
@@ -47,6 +42,17 @@ func (s DestroyService) Run(t DestroyTarget) error {
 
 	s.Report.Success("Destroyed.")
 	return nil
+}
+
+// bringDown stops the stack and drops its volumes. Destroy is the way out of a
+// broken project, so it relies on Down falling back to the project name when
+// the compose file no longer parses.
+func (s DestroyService) bringDown(t DestroyTarget) error {
+	if !fileExists(t.ComposeFile) {
+		s.Report.Info("No compose file at %s; skipping 'docker compose down'.", t.ComposeFile)
+		return nil
+	}
+	return LifecycleService{Report: s.Report}.Down(t.ComposeFile, t.Workspace, true)
 }
 
 // removeSSHConfigBlock drops the managed Host block setup-ssh wrote for this

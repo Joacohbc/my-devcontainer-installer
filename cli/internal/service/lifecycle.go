@@ -63,6 +63,10 @@ func (s LifecycleService) Up(composeFile, workspace string, build bool) error {
 }
 
 // Down brings the stack down, optionally removing named volumes (deletes data).
+// A compose file docker can no longer parse (e.g. an invalid port mapping from
+// an older or hand-edited config) must not strand the stack, so on failure it
+// retries by project name: compose then finds the stack's resources by their
+// com.docker.compose.project label instead of reading the file.
 func (s LifecycleService) Down(composeFile, workspace string, removeVolumes bool) error {
 	args := []string{"down"}
 	suffix := ""
@@ -71,7 +75,12 @@ func (s LifecycleService) Down(composeFile, workspace string, removeVolumes bool
 		suffix = " (with volumes)"
 	}
 	s.Report.Warn("\nBringing down '%s'%s...", workspace, suffix)
-	return docker.DockerComposeOrThrow(composeFile, args, nil)
+	err := docker.DockerComposeOrThrow(composeFile, args, nil)
+	if err == nil {
+		return nil
+	}
+	s.Report.Warn("%v; retrying by project name '%s'", err, workspace)
+	return docker.DockerComposeProjectOrThrow(workspace, args)
 }
 
 // StartContainer starts a single named container.

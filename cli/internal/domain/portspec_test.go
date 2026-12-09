@@ -1,6 +1,7 @@
 package domain_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/joacohbc/my-devcontainer-installer/cli/internal/domain"
@@ -30,6 +31,10 @@ func TestValidatePortSpecs(t *testing.T) {
 		{"negative", "-1", true},
 		{"too many fields", "1:2:3:4", true},
 		{"empty container port", "8080:", true},
+		{"ephemeral host port on ip", "127.0.0.1::80", false},
+		{"ip without container port", "100.102.62.110:2222", true},
+		{"hostname instead of ip", "localhost:8080:80", true},
+		{"empty host ip", ":8080:80", true},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -59,5 +64,18 @@ func TestBindLoopbackKeepsBothProfileShapes(t *testing.T) {
 	}
 	if got := domain.BindLoopback("0.0.0.0:3000:3000"); got != "0.0.0.0:3000:3000" {
 		t.Errorf("an explicit host IP must be respected, got %q", got)
+	}
+}
+
+// "IP:PORT" is the shape a person reaches for when publishing on one interface
+// (e.g. a Tailscale IP); compose reads it as HOST:CONTAINER and fails with
+// "invalid hostPort", so the error must point at the IP:HOST:CONTAINER form.
+func TestValidatePortSpecs_ipWithoutContainerPortHintsThreeFieldForm(t *testing.T) {
+	err := domain.ValidatePortSpecs([]string{"100.102.62.110:2222"})
+	if err == nil {
+		t.Fatal("expected an error for IP:PORT")
+	}
+	if !strings.Contains(err.Error(), "100.102.62.110:2222:2222") {
+		t.Errorf("error should suggest the IP:HOST:CONTAINER form, got %q", err)
 	}
 }

@@ -185,6 +185,22 @@ func DockerComposeOrThrow(composeFile string, args []string, opts *ComposeOption
 	return nil
 }
 
+// DockerComposeProjectOrThrow runs a compose command addressed by project name
+// instead of by file. Compose then finds the project's containers, networks and
+// volumes by their com.docker.compose.project label, so it works even when the
+// compose file is missing or no longer parses.
+func DockerComposeProjectOrThrow(project string, args []string) error {
+	fullArgs := append([]string{"compose", "-p", project}, args...)
+	status, err := DockerInherit(fullArgs)
+	if err != nil {
+		return err
+	}
+	if status != 0 {
+		return fmt.Errorf("docker %s failed", strings.Join(fullArgs, " "))
+	}
+	return nil
+}
+
 // mergeEnv layers overrides on top of the process's own environment. A key
 // present in both must resolve to overrides' value: exec.Cmd does not
 // guarantee a later duplicate wins over an earlier one (many getenv

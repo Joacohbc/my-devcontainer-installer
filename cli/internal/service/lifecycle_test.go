@@ -204,3 +204,24 @@ func TestLifecycleStopContainerFails(t *testing.T) {
 		t.Error("expected error on non-zero exit")
 	}
 }
+
+// A compose file docker can no longer parse must not strand a running stack:
+// Down retries by project name, keeping the caller's -v choice.
+func TestLifecycleDownFallsBackToProjectNameWhenComposeFileIsInvalid(t *testing.T) {
+	for _, removeVolumes := range []bool{false, true} {
+		runner := &composeFileRejectingRunner{}
+		restore := useFakeDocker(runner)
+		svc := LifecycleService{Report: nopReporter{}}
+		if err := svc.Down("compose.yml", "ws", removeVolumes); err != nil {
+			t.Fatalf("Down(removeVolumes=%v): %v", removeVolumes, err)
+		}
+		want := []string{"docker", "compose", "-p", "ws", "down"}
+		if removeVolumes {
+			want = append(want, "-v")
+		}
+		if fallback := runner.callContaining("-p"); !slices.Equal(fallback, want) {
+			t.Errorf("fallback call = %v, want %v", fallback, want)
+		}
+		restore()
+	}
+}
