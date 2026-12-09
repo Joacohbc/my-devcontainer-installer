@@ -383,7 +383,8 @@ func (s ImageService) Build(name string) error {
 		return fmt.Errorf("writing Dockerfile: %w", err)
 	}
 
-	code, err := docker.DockerInherit([]string{"build", "-t", targetTag, tmpDir})
+	builder := BuilderService{Report: s.Report}
+	code, err := builder.BuildImage(targetTag, tmpDir, builder.BuildEnv(plan.Dockerfile))
 	if err != nil || code != 0 {
 		return fmt.Errorf("docker build failed with exit code %d: %w", code, err)
 	}

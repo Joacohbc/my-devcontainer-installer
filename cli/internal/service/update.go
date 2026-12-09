@@ -3,6 +3,7 @@ package service
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 
 	"github.com/joacohbc/my-devcontainer-installer/cli/internal/domain"
 	"github.com/joacohbc/my-devcontainer-installer/cli/internal/domain/types"
@@ -43,8 +44,10 @@ func (s UpdateService) UpdateContainer(containerName string) (string, error) {
 	return image, nil
 }
 
-func composeBuild(projectDir, composeFile string, args []string) error {
-	status, err := docker.DockerCompose(composeFile, args, &docker.ComposeOptions{CWD: projectDir})
+func (s UpdateService) composeBuild(projectDir, composeFile string, args []string) error {
+	builder := BuilderService{Report: s.Report}
+	env := builder.BuildEnvForDir(filepath.Dir(composeFile))
+	status, err := builder.Compose(composeFile, args, projectDir, env)
 	if err != nil || status != 0 {
 		return fmt.Errorf("docker compose build failed")
 	}
@@ -80,7 +83,7 @@ func (s UpdateService) UpdateOne(projectDir string, config *types.DevcontainerCo
 	if !rebuild || pull {
 		args = append(args, "--pull")
 	}
-	if err := composeBuild(projectDir, composeFile, args); err != nil {
+	if err := s.composeBuild(projectDir, composeFile, args); err != nil {
 		return config.Image, false
 	}
 	PruneService{Report: s.Report}.CollectProjectImages()

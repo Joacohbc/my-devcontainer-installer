@@ -86,7 +86,7 @@ func (s SshService) ComposeUp(composeFile string) error {
 	if err := EnsureComposeSharedVolumes(composeFile); err != nil {
 		return err
 	}
-	status, err := docker.DockerCompose(composeFile, []string{"up", "-d"}, nil)
+	status, err := BuilderService{Report: s.Report}.ComposeUp(composeFile, false)
 	if err != nil || status != 0 {
 		return fmt.Errorf("docker compose up failed")
 	}

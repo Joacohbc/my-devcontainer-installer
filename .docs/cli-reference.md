@@ -580,6 +580,30 @@ Remove an alias from the CLI config
 | `--no-interactive` |  | bool | `false` | Fail if any value is missing instead of prompting |
 | `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
 
+## `devcontainer-cli config builder`
+
+Inspect the devcontainer-cli BuildKit builder and its build cache
+
+### Banderas
+
+| Bandera | Atajo | Tipo | Por defecto | Descripción |
+|---|---|---|---|---|
+| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
+| `--no-interactive` |  | bool | `false` | Fail if any value is missing instead of prompting |
+| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
+
+## `devcontainer-cli config builder status`
+
+Show the devcontainer-cli builder state and build cache usage
+
+### Banderas
+
+| Bandera | Atajo | Tipo | Por defecto | Descripción |
+|---|---|---|---|---|
+| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
+| `--no-interactive` |  | bool | `false` | Fail if any value is missing instead of prompting |
+| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
+
 ## `devcontainer-cli config clean`
 
 Clean up CLI-managed resources and stale configuration entries
@@ -598,7 +622,7 @@ Clean up CLI-managed resources and stale configuration entries
 
 ## `devcontainer-cli config clean all`
 
-Sweep every category (catalog, containers, images, ssh, networks, volumes)
+Sweep every category (catalog, containers, images, ssh, networks, volumes, build cache)
 
 ### Banderas
 
@@ -609,6 +633,21 @@ Sweep every category (catalog, containers, images, ssh, networks, volumes)
 | `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
 | `--no-interactive` |  | bool | `false` | Non-interactive mode (fail instead of prompting) |
 | `--shared` |  | bool | `false` | Also remove reusable per-module shared volumes (devcontainer-vol-*) |
+| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
+| `--yes` | -y | bool | `false` | Skip confirmation prompts |
+
+## `devcontainer-cli config clean build-cache`
+
+Prune the build cache of the devcontainer-cli BuildKit builder
+
+### Banderas
+
+| Bandera | Atajo | Tipo | Por defecto | Descripción |
+|---|---|---|---|---|
+| `--dry-run` |  | bool | `false` | Show the build cache usage without pruning it |
+| `--include-active` |  | bool | `false` | Also prune internal and frontend cache records (buildx prune --all) |
+| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
+| `--no-interactive` |  | bool | `false` | Non-interactive mode (fail instead of prompting) |
 | `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
 | `--yes` | -y | bool | `false` | Skip confirmation prompts |
 

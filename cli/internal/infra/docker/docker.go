@@ -134,6 +134,17 @@ func DockerInherit(args []string) (int, error) {
 	return status, nil
 }
 
+// Canceled reports whether the process context was cancelled (e.g. Ctrl-C).
+func Canceled() bool {
+	return getContext().Err() != nil
+}
+
+// HostOverrideActive reports whether docker calls target a remote daemon set
+// with SetHostOverride.
+func HostOverrideActive() bool {
+	return currentHostOverride() != ""
+}
+
 // DockerCapture runs a docker command in the background, piping and collecting its standard
 // output and error streams into memory strings. It is used for programmatic checks and queries
 // (such as state check or JSON list processing) and does not write to the user's terminal.

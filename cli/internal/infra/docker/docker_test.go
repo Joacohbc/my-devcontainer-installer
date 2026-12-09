@@ -345,3 +345,27 @@ func TestDockerComposeProjectOrThrow_errorOnNonZeroExit(t *testing.T) {
 		t.Error("expected error when compose exits non-zero")
 	}
 }
+
+func TestHostOverrideActive(t *testing.T) {
+	if docker.HostOverrideActive() {
+		t.Fatal("no override expected by default")
+	}
+	docker.SetHostOverride("me@remote-host")
+	t.Cleanup(docker.ResetHostOverride)
+	if !docker.HostOverrideActive() {
+		t.Error("override must be reported once set")
+	}
+}
+
+func TestCanceled(t *testing.T) {
+	if docker.Canceled() {
+		t.Fatal("background context must not be cancelled")
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	docker.SetContext(ctx)
+	t.Cleanup(func() { docker.SetContext(context.Background()) })
+	cancel()
+	if !docker.Canceled() {
+		t.Error("a cancelled context must be reported")
+	}
+}

@@ -2,6 +2,7 @@ package service
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/joacohbc/my-devcontainer-installer/cli/internal/infra/docker"
 )
@@ -52,8 +53,12 @@ func (s LifecycleService) Up(composeFile, workspace string, build bool) error {
 	if err := EnsureComposeSharedVolumes(composeFile); err != nil {
 		return err
 	}
-	if err := docker.DockerComposeOrThrow(composeFile, args, nil); err != nil {
+	status, err := BuilderService{Report: s.Report}.ComposeUp(composeFile, build)
+	if err != nil {
 		return err
+	}
+	if status != 0 {
+		return fmt.Errorf("docker compose -f %s %s failed", composeFile, strings.Join(args, " "))
 	}
 	if build {
 		// The container now runs the rebuilt image; the one it replaced is unused.

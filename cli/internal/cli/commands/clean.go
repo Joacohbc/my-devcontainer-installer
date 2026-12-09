@@ -21,7 +21,8 @@ Subcommands:
   clean ssh          Prune stale SSH config blocks and the host keys they pinned.
   clean networks     Remove CLI-managed Docker networks.
   clean volumes      Remove CLI-managed Docker volumes (--shared includes reusable module shared volumes).
-  clean all          Sweep every category (catalog, containers, images, ssh, networks, volumes).`,
+  clean build-cache  Prune the build cache of the devcontainer-cli BuildKit builder.
+  clean all          Sweep every category (catalog, containers, images, ssh, networks, volumes, build cache).`,
 		Example: `  # Interactive clean picker
   devcontainer-cli config clean
 
@@ -47,6 +48,7 @@ Subcommands:
 	cmd.AddCommand(newCleanSshCommand())
 	cmd.AddCommand(newCleanNetworksCommand())
 	cmd.AddCommand(newCleanVolumesCommand())
+	cmd.AddCommand(newCleanBuildCacheCommand())
 	cmd.AddCommand(newCleanAllCommand())
 
 	return cmd
@@ -273,10 +275,51 @@ func runCleanVolumes(cmd *cobra.Command, _ []string) error {
 	return err
 }
 
+func newCleanBuildCacheCommand() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "build-cache",
+		Short: "Prune the build cache of the devcontainer-cli BuildKit builder",
+		Long: `devcontainer-cli config clean build-cache — prune the layer cache of the CLI's own
+BuildKit builder (devcontainer-cli, docker-container driver).
+
+Every image the CLI builds runs on that builder, so its cache is isolated from
+Docker's default builder: this command never touches 'docker builder prune'
+territory, and pruning Docker's default builder never touches it. Builds that
+fall back to the default builder (a derived build from a local image, a remote
+docker host) are not covered. --include-active also drops internal and frontend
+records. The next build starts from a cold cache.`,
+		Example: `  # Show what would be pruned
+  devcontainer-cli config clean build-cache --dry-run
+
+  # Prune without prompting
+  devcontainer-cli config clean build-cache --yes`,
+		Args:         cobra.NoArgs,
+		SilenceUsage: true,
+		RunE:         runCleanBuildCache,
+	}
+	cmd.Flags().Bool("include-active", false, "Also prune internal and frontend cache records (buildx prune --all)")
+	addYesFlag(cmd)
+	addInteractiveFlag(cmd)
+	cmd.Flags().Bool("dry-run", false, "Show the build cache usage without pruning it")
+	return cmd
+}
+
+func runCleanBuildCache(cmd *cobra.Command, _ []string) error {
+	dryRun, _ := cmd.Flags().GetBool("dry-run")
+	svc := service.PruneService{Report: console, Prompt: console}
+	_, err := svc.CleanBuildCache(service.CleanOptions{
+		DryRun:      dryRun,
+		All:         cleanIncludeActiveFlag(cmd),
+		Yes:         yesFlag(cmd),
+		Interactive: interactiveFlag(cmd),
+	})
+	return err
+}
+
 func newCleanAllCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "all",
-		Short: "Sweep every category (catalog, containers, images, ssh, networks, volumes)",
+		Short: "Sweep every category (catalog, containers, images, ssh, networks, volumes, build cache)",
 		Long:  `devcontainer-cli config clean all — sweep every cleanup category in one execution.`,
 		Example: `  # Sweep all categories with confirmation
   devcontainer-cli config clean all
