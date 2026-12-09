@@ -135,6 +135,9 @@ func migrateDbclients(modules []types.SelectedModule) []types.SelectedModule {
 }
 
 func SaveConfig(config *types.DevcontainerConfig, cwd string) error {
+	if err := ValidatePortSpecs(config.Compose.Ports); err != nil {
+		return fmt.Errorf("compose ports: %w", err)
+	}
 	data, err := json.MarshalIndent(config, "", "  ")
 	if err != nil {
 		return err

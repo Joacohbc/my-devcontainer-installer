@@ -2,6 +2,7 @@ package domain
 
 import (
 	"fmt"
+	"net"
 	"strconv"
 	"strings"
 )
@@ -9,14 +10,18 @@ import (
 // maxPort is the highest valid TCP/UDP port number.
 const maxPort = 65535
 
-// ValidatePortSpecs checks *published* port specs — the compose grammar — that
-// did not come from a person typing them at a prompt, a profile's say, so a typo
-// surfaces at generate time rather than as a compose error when the stack comes
-// up.
+// ValidatePortSpecs checks *published* port specs — the compose grammar — so a
+// typo surfaces when the config is written or generated rather than as a
+// compose error when the stack comes up.
 //
 // Both shapes a profile may use are accepted: a bare container port ("3000"),
 // which leaves the host port to Docker, and an explicit mapping ("3000:3000" or
 // "0.0.0.0:3000:3000"). A "/tcp" or "/udp" suffix is allowed on the last field.
+//
+// Every published spec passes through here — profiles at generate time, the
+// project config before SaveConfig writes it and again before GenerateCompose
+// renders it — because an invalid one yields a compose file docker refuses to
+// parse, which blocks every later compose command on the project.
 //
 // The tunnels of `port-forward` are a different grammar — their middle field is
 // a compose service name, not a host IP, and they may carry a "reverse:"
@@ -39,10 +44,16 @@ func validatePortSpec(spec string) error {
 	if len(fields) > 3 {
 		return fmt.Errorf("invalid port spec %q: expected PORT, HOST:CONTAINER or IP:HOST:CONTAINER", spec)
 	}
+	if len(fields) == 2 && net.ParseIP(fields[0]) != nil {
+		return fmt.Errorf("invalid port spec %q: %q is a host IP, not a port; to publish on that IP use IP:HOST:CONTAINER (e.g. %q)", spec, fields[0], fmt.Sprintf("%s:%s:%s", fields[0], fields[1], fields[1]))
+	}
 	// Only the last field carries the protocol suffix, and in the three-field
 	// form the first is a host IP rather than a port.
 	portFields := fields
 	if len(fields) == 3 {
+		if net.ParseIP(fields[0]) == nil {
+			return fmt.Errorf("invalid port spec %q: %q is not an IP address", spec, fields[0])
+		}
 		portFields = fields[1:]
 	}
 	for i, field := range portFields {

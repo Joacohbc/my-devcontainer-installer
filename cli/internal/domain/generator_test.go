@@ -1605,3 +1605,15 @@ func TestGenerateCompose_SharedVolumeEnvOnlyWhenMounted(t *testing.T) {
 	}))
 	assertNotContainsStr(t, without, "UV_LINK_MODE", "no python volume, no uv copy mode")
 }
+
+// A hand-edited config with an IP:PORT spec used to be prefixed with 127.0.0.1
+// into "127.0.0.1:100.102.62.110:2222", a compose file docker refuses to parse
+// ("invalid hostPort") — which then blocked even 'workspace destroy'.
+func TestGenerateCompose_RejectsInvalidPortSpec(t *testing.T) {
+	cfg := makeConfig(func(c *types.DevcontainerConfig) {
+		c.Compose.Ports = []string{"100.102.62.110:2222"}
+	})
+	if _, err := domain.GenerateCompose(cfg); err == nil {
+		t.Fatal("expected GenerateCompose to reject an IP:PORT spec")
+	}
+}
