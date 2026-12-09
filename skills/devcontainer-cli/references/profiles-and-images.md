@@ -59,7 +59,8 @@ Use it:
 
 `profile create` is an interactive picker — **do not run it from an agent**.
 Write the directory yourself (copy one from `../examples/profiles/`), or start
-from an existing one with `devcontainer-cli profile copy <src> <new-id>`.
+from an existing one with `devcontainer-cli profile copy <src> <new-id>` (every
+setting and script carries over; the copy is never `remote`).
 Check it with `devcontainer-cli profile info <id>`.
 
 ## image.yml

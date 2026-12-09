@@ -250,7 +250,7 @@ devcontainer-cli access forward reverse:5432
    devcontainer-cli config alias set dcu "devcontainer-cli workspace up"
    devcontainer-cli config volume sync aliases
    ```
-   *Los alias se guardan en el volumen `devcontainer-vol-aliases` y se aplican inmediatamente en la próxima shell de los contenedores que monten `aliases` sin necesidad de recompilar imágenes.*
+   *Los alias se guardan en el volumen `devcontainer-vol-aliases` y se aplican inmediatamente en la próxima shell de los contenedores que monten `aliases` sin necesidad de recompilar imágenes. `sync` siempre reescribe el `alias.sh` del volumen con los alias de `config alias`.*
 
 ---
 

@@ -451,7 +451,10 @@ volumes`; removing them requires `config volume clean --dry-run` + `--yes` (or
 `config clean volumes --shared` / `config clean all --shared`) with explicit
 user confirmation. `config volume sync` copies host credentials into volumes —
 only run it when the user asks for it, and never as a side effect of another
-task.
+task (cache volumes such as `java` may also copy `~/.m2/settings.xml` or
+`~/.gradle/gradle.properties`). It only fills empty entries unless
+`--force --yes` is passed; the aliases volume's `alias.sh` is always rewritten
+from `config alias`.
 
 Targeted cleanup across the machine, one category at a time:
 
