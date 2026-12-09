@@ -65,7 +65,6 @@ only those pointing at a remote image, and the rest every definition.`,
 	cmd.AddCommand(newImagePullCommand())
 	cmd.AddCommand(newImageExportCommand())
 	cmd.AddCommand(newImageRemoveCommand())
-	cmd.AddCommand(newUpdateCommand())
 
 	return cmd
 }

@@ -96,7 +96,7 @@ Create one without prompts, then build it:
   a registry parent is pulled. Only modules the parent lacks are installed.
 - Rebuild after editing the definition or its scripts: `image build <name>`.
   A project derived from it sees the new parent in its fingerprint and rebuilds
-  on its next `devcontainer-cli image update`.
+  on its next `devcontainer-cli workspace update`.
 
 ## Before you build
 

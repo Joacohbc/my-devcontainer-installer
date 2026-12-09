@@ -8,7 +8,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func newConfigExportCommand() *cobra.Command {
+func newWorkspaceExportCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "export",
 		Short: "Export the current project's config as YAML",
@@ -24,13 +24,13 @@ stdout by default, or to a file with -o.`,
   # Save it to a file
   devcontainer-cli workspace export -o devcontainer.yml`,
 		SilenceUsage: true,
-		RunE:         runConfigExport,
+		RunE:         runWorkspaceExport,
 	}
 	cmd.Flags().StringP("output", "o", "", "Output file (default stdout)")
 	return cmd
 }
 
-func runConfigExport(cmd *cobra.Command, _ []string) error {
+func runWorkspaceExport(cmd *cobra.Command, _ []string) error {
 	cwd, err := currentDir()
 	if err != nil {
 		return err

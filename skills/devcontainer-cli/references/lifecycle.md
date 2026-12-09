@@ -10,7 +10,7 @@ you whether a change needs `start`, `up`, a rebuild, or nothing.
    (Dockerfile, compose file, staged scripts). Never edit `.dc_<workspace>/`:
    re-run `agent create` with other flags instead.
 2. **Build** (part of `agent create`, or `workspace up --build`,
-   `image update --rebuild`): `docker build` runs the modules, then the `build` scripts as
+   `workspace update --rebuild`): `docker build` runs the modules, then the `build` scripts as
    `devuser`. No project, no volumes, no services exist yet.
 3. **Create + start** (`workspace up`): compose creates the containers. The dev
    container mounts the project at `/workspaces/<workspace>` (alias
@@ -61,6 +61,6 @@ Consequences:
 ## Recreate vs rebuild
 
 `workspace up` recreates the container only when its compose definition changed
-and rebuilds only with `--build` (or `image update`). The image is tagged by a
+and rebuilds only with `--build` (or `workspace update`). The image is tagged by a
 fingerprint of everything that goes into it (modules, options, scripts, parent
 image), so an unchanged project reuses its image.
