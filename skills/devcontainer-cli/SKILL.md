@@ -243,7 +243,7 @@ with their versions and the reachable services. That is where the answers to
 "which Python is in here", "how do I reach postgres", "is pnpm installed" are,
 so you stop guessing and stop probing with throwaway `agent exec` calls.
 
-Read it again after any `agent create` re-run or `image update --rebuild`: both can
+Read it again after any `agent create` re-run or `workspace update --rebuild`: both can
 change what is inside.
 
 ## Run commands inside
@@ -286,7 +286,7 @@ session, so switching versions works as usual.
 The exception is **an image built before this was in place**, which carries the
 PATH only in its rc files. If a tool you know is installed comes back as
 `executable file not found in $PATH`, re-run it wrapped in `bash -lc` and
-rebuild with `devcontainer-cli image update --rebuild`.
+rebuild with `devcontainer-cli workspace update --rebuild`.
 
 Other notes that matter:
 
@@ -352,8 +352,8 @@ Why, and the exceptions: `references/package-managers.md`.
     devcontainer-cli workspace down              # remove containers + network, keep volumes
     devcontainer-cli workspace down -v --yes     # also delete the named volumes (data loss)
 
-    devcontainer-cli image update                # rebuild (mode=custom) or pull (mode=profiles)
-    devcontainer-cli image update --rebuild      # force a rebuild
+    devcontainer-cli workspace update                # rebuild (mode=custom) or pull (mode=profiles)
+    devcontainer-cli workspace update --rebuild      # force a rebuild
 
 `container start`/`stop`/`restart` accept `[container]` or `-c <container>` to act on one container (defaulting to the current project stack when omitted); `container destroy` requires `<container>` or `-c <container>`.
 
@@ -531,7 +531,7 @@ show the user what would go, and wait for explicit confirmation before passing `
   container's `pip`/`npm` indirections — not to find a binary, which the image
   PATH already handles. `command not found` from `agent exec` on an image built
   before that was in place means the PATH lives only in the rc files: re-run it
-  wrapped, check with `inspect context`, and rebuild with `image update --rebuild`.
+  wrapped, check with `inspect context`, and rebuild with `workspace update --rebuild`.
 - **Install packages with the container's package manager**, and with the right
   one for the job: `uv add` for a project dependency, `uv tool install` for a
   CLI, `uv pip install` for something importable container-wide, `pnpm` for

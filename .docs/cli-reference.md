@@ -1186,22 +1186,6 @@ Remove an image definition
 | `--no-interactive` |  | bool | `false` | Fail if any value is missing instead of prompting |
 | `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
 
-## `devcontainer-cli image update`
-
-Update (pull or rebuild) a project's container images
-
-### Banderas
-
-| Bandera | Atajo | Tipo | Por defecto | Descripción |
-|---|---|---|---|---|
-| `--all` |  | bool | `false` | Update images for every project tracked in images.json |
-| `--container` | -c | string | - | Explicit target container name (managed by devcontainer-cli) |
-| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
-| `--no-interactive` |  | bool | `false` | Fail if any value is missing instead of prompting |
-| `--pull` |  | bool | `false` | Always pull (no-op for mode=custom without rebuild) |
-| `--rebuild` |  | bool | `false` | Always rebuild (no-op for mode=profiles) |
-| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
-
 ## `devcontainer-cli inspect`
 
 Inspect container status, logs, files, and context
@@ -1501,5 +1485,21 @@ Create and start the project's containers
 | `--build` |  | bool | `false` | Build images before starting (docker compose up -d --build); use after changing the Dockerfile or modules |
 | `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
 | `--no-interactive` |  | bool | `false` | Fail if any value is missing instead of prompting |
+| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
+
+## `devcontainer-cli workspace update`
+
+Update (pull or rebuild) a project's container images
+
+### Banderas
+
+| Bandera | Atajo | Tipo | Por defecto | Descripción |
+|---|---|---|---|---|
+| `--all` |  | bool | `false` | Update images for every project tracked in images.json |
+| `--container` | -c | string | - | Explicit target container name (managed by devcontainer-cli) |
+| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
+| `--no-interactive` |  | bool | `false` | Fail if any value is missing instead of prompting |
+| `--pull` |  | bool | `false` | Always pull (no-op for mode=custom without rebuild) |
+| `--rebuild` |  | bool | `false` | Always rebuild (no-op for mode=profiles) |
 | `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
 

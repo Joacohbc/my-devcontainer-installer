@@ -11,7 +11,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func newConfigImportCommand() *cobra.Command {
+func newWorkspaceImportCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "import <file.yml>",
 		Short: "Import a YAML config into devcontainer.config.json",
@@ -30,14 +30,14 @@ to skip the prompt).`,
   devcontainer-cli workspace import devcontainer.yml --force`,
 		Args:         cobra.ExactArgs(1),
 		SilenceUsage: true,
-		RunE:         runConfigImport,
+		RunE:         runWorkspaceImport,
 	}
 	addInteractiveFlag(cmd)
 	cmd.Flags().Bool("force", false, "Overwrite existing devcontainer.config.json without prompt")
 	return cmd
 }
 
-func runConfigImport(cmd *cobra.Command, args []string) error {
+func runWorkspaceImport(cmd *cobra.Command, args []string) error {
 	data, err := os.ReadFile(args[0])
 	if err != nil {
 		return err

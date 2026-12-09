@@ -40,7 +40,7 @@ bash -lc "...".
 
 The exception is an image built before that declaration existed, which carries
 the PATH only in devuser's rc files; there a login bash is also how a toolchain
-is found, and 'image update --rebuild' fixes it for good.
+is found, and 'workspace update --rebuild' fixes it for good.
 
 Nothing in these images declares a WORKDIR, so a command lands in '/' and an
 interactive shell in devuser's home — never in the project. Pass -w to run in

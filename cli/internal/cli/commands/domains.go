@@ -16,7 +16,8 @@ func newWorkspaceCommand() *cobra.Command {
 		Long: `devcontainer-cli workspace — manage the complete lifecycle of project devcontainers.
 
 Provides subcommands to initialize (init, auto-init), up, down, destroy, compose
-passthrough, and import or export configurations for the current project workspace.`,
+passthrough, update the project's image (update), and import or export
+configurations for the current project workspace.`,
 		Example: `  # Create a workspace configuration with the interactive wizard
   devcontainer-cli workspace init
 
@@ -41,8 +42,9 @@ passthrough, and import or export configurations for the current project workspa
 		newDownCommand(),
 		newDestroyCommand(),
 		newComposeCommand(),
-		newConfigExportCommand(),
-		newConfigImportCommand(),
+		newWorkspaceUpdateCommand(),
+		newWorkspaceExportCommand(),
+		newWorkspaceImportCommand(),
 	)
 
 	return cmd

@@ -1922,7 +1922,7 @@ func TestAllCommands_HaveContainerFlag(t *testing.T) {
 	root := NewRootCommand("test")
 	accessCmd := findSubcommand(root, "access")
 	containerCmd := findSubcommand(root, "container")
-	imageCmd := findSubcommand(root, "image")
+	workspaceCmd := findSubcommand(root, "workspace")
 	inspectCmd := findSubcommand(root, "inspect")
 
 	type lookup struct {
@@ -1931,7 +1931,7 @@ func TestAllCommands_HaveContainerFlag(t *testing.T) {
 	}
 	cmds := []lookup{
 		{accessCmd, "copy"},
-		{imageCmd, "update"},
+		{workspaceCmd, "update"},
 		{inspectCmd, "ls"},
 		{inspectCmd, "logs"},
 		{inspectCmd, "status"},
@@ -3089,7 +3089,7 @@ func TestImageCommand_StructureAndFlags(t *testing.T) {
 		t.Fatal("image command not registered")
 	}
 
-	subWant := []string{"list", "info", "create", "build", "pull", "export", "remove", "update"}
+	subWant := []string{"list", "info", "create", "build", "pull", "export", "remove"}
 	subHave := map[string]bool{}
 	for _, c := range imageCmd.Commands() {
 		subHave[c.Name()] = true
@@ -3527,5 +3527,17 @@ func TestInitAndConfigureRefusesABrokenConfig(t *testing.T) {
 	data, _ := os.ReadFile(filepath.Join(dir, types.ConfigFile))
 	if string(data) != string(broken) {
 		t.Error("the broken config must be left untouched")
+	}
+}
+
+// 'update' refreshes a project's image, so it belongs to workspace, not to the
+// project-independent image domain (D37).
+func TestUpdateLivesUnderWorkspace(t *testing.T) {
+	root := NewRootCommand("test")
+	if findSubcommand(findSubcommand(root, "workspace"), "update") == nil {
+		t.Error("workspace update is not registered")
+	}
+	if findSubcommand(findSubcommand(root, "image"), "update") != nil {
+		t.Error("image update must not come back; it updates project images")
 	}
 }
