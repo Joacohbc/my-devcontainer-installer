@@ -510,3 +510,54 @@ func TestNeedsNoTTY(t *testing.T) {
 		}
 	}
 }
+
+func TestAgentDestroy_ContainerDryRunRemovesNothing(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	cmd := findCommand(t, agentCommand(t), "destroy")
+	for flag, value := range map[string]string{"container": "dc-scratch", "dry-run": "true", "yes": "true"} {
+		if err := cmd.Flags().Set(flag, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	runner := &buildStatusRunner{}
+	docker.SetRunner(runner)
+	docker.ResetDockerCache()
+	t.Cleanup(func() {
+		docker.ResetRunner()
+		docker.ResetDockerCache()
+	})
+
+	if err := cmd.RunE(cmd, nil); err != nil {
+		t.Fatalf("agent destroy --container --dry-run: %v", err)
+	}
+	for _, call := range runner.calls {
+		if slices.Contains(call, "stop") || slices.Contains(call, "rm") {
+			t.Errorf("dry run ran a destructive docker call: %v", call)
+		}
+	}
+}
+
+func TestAgentDestroy_ContainerDryRunAllowedWithoutYes(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	cmd := findCommand(t, agentCommand(t), "destroy")
+	for flag, value := range map[string]string{"container": "dc-scratch", "dry-run": "true", flagNoInteractive: "true"} {
+		if err := cmd.Flags().Set(flag, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	runner := &buildStatusRunner{}
+	docker.SetRunner(runner)
+	docker.ResetDockerCache()
+	t.Cleanup(func() {
+		docker.ResetRunner()
+		docker.ResetDockerCache()
+	})
+
+	if err := cmd.RunE(cmd, nil); err != nil {
+		t.Fatalf("expected a dry run without --yes to succeed, got: %v", err)
+	}
+}

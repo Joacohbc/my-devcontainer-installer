@@ -517,6 +517,9 @@ Because it is irreversible it requires --yes. Preview with --dry-run first.`,
 func runAgentDestroy(cmd *cobra.Command, _ []string) error {
 	if cmd.Flags().Changed("container") {
 		container, _ := cmd.Flags().GetString("container")
+		if dryRun, _ := cmd.Flags().GetBool("dry-run"); dryRun {
+			return service.AgentService{Report: console}.PreviewContainerDestroy(container)
+		}
 		return runDestroyContainer(cmd, console, container)
 	}
 
