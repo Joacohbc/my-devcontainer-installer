@@ -28,9 +28,9 @@ flowchart TD
 | Capa | Paquete | Propósito y Reglas Estrictas |
 |---|---|---|
 | **Punto de Entrada** | `cmd/devcontainer-cli` | Enrutamiento de señal SIGINT/SIGTERM (código de salida 130), inyección de versión por ldflags, inicialización del comando raíz y mapeo de errores a códigos de salida. Cero lógica de negocio. |
-| **Interacción** | `internal/cli` | Definición de comandos Cobra (`cli/commands`), prompts interactivos (`cli/ui`), selector de contenedores (`cli/pick`). Parsea banderas y delega toda la lógica a `internal/service`. **Tiene prohibido importar `infra/docker` u `os/exec`.** |
-| **Servicio** | `internal/service` | Orquesta los casos de uso coordinando llamadas a `domain` e `infra`. Emite mensajes y solicita entradas únicamente a través de las interfaces `Reporter` y `Prompter`. **Puede importar `domain` e `infra`; tiene prohibido importar `cli`.** |
-| **Dominio** | `internal/domain` | Reglas puras de generación de Dockerfile y Compose, resolución de dependencias entre módulos, validaciones, cálculo de huella digital, cálculo de subredes y tipos del sistema. **Tiene prohibido importar `infra` o `cli`.** |
+| **Interacción** | `internal/cli` | Definición de comandos Cobra (`cli/commands`), prompts interactivos (`cli/ui`), selector de contenedores (`cli/pick`). Parsea banderas, conduce prompts y menús, y delega validación, escritura de archivos y trabajo con Docker en `internal/service` (D34). **Tiene prohibido importar `infra/docker`, `infra/git` u `os/exec`.** |
+| **Servicio** | `internal/service` | Orquesta los casos de uso coordinando llamadas a `domain` e `infra`. Emite mensajes y solicita entradas únicamente a través de las interfaces `Reporter` y `Prompter`. **Puede importar `domain` e `infra`; tiene prohibido importar `cli`.** Ejecuta Docker mediante `infra/docker`; solo las sesiones interactivas del cliente SSH del anfitrión (`ssh.go`, `portforward.go`) y la autocomprobación del binario (`update_check.go`) usan `os/exec` directamente. |
+| **Dominio** | `internal/domain` | Reglas puras de generación de Dockerfile y Compose, resolución de dependencias entre módulos, validaciones, cálculo de huella digital, cálculo de subredes y tipos del sistema. Lee y escribe los archivos de definición propios de la CLI (`devcontainer.config.json`, `images.json`, perfiles, `image.yml`, configuración global), pero nunca ejecuta procesos ni accede a la red. **Tiene prohibido importar `infra`, `service`, `cli`, `os/exec` o `net/http`.** |
 | **Infraestructura** | `internal/infra` | Ejecución de procesos Docker (`infra/docker`), comandos Git (`infra/git`), extracción de assets embebidos (`infra/assets`), valores por defecto SSH (`infra/sshdefaults`) y resolución de rutas de proyecto (`infra/project`). **Tiene prohibido importar `domain` o `cli`.** |
 
 ---
@@ -113,7 +113,7 @@ El orden es estricto: `stage_workspace` determina el UID/GID de devuser; `stage_
 ### D4: Inyección Funcional de Consultas en Dominio (`CaptureFunc`)
 - **Contexto**: La capa de dominio requería inspeccionar recursos existentes en Docker (como subredes utilizadas) sin violar la regla de no importar infraestructura.
 - **Decisión**: Pasar clausuras `CaptureFunc` a las funciones de dominio que requieren datos de Docker.
-- **Consecuencias**: Capa de dominio 100% pura y verificable con tablas de pruebas sin tocar el sistema de archivos ni la red.
+- **Consecuencias**: Capa de dominio verificable con tablas de pruebas sin Docker ni red; el acceso a archivos de definición se prueba con directorios temporales (`XDG_CONFIG_HOME`).
 
 ### D5: Declaración de Variables de Entorno como Datos
 - **Contexto**: Definir variables de entorno en scripts de shell como `.bashrc` impedía que procesos ejecutados sin shell (`docker exec` directo o runners desatendidos) encontraran binarios instalados por los módulos.
@@ -349,3 +349,11 @@ El orden es estricto: `stage_workspace` determina el UID/GID de devuser; `stage_
   3. En `auto-init`, `--profile` con `--mode profiles` nombra la imagen a descargar y se valida como en el asistente; sin ese modo, un perfil desconocido es un error.
   4. Un `devcontainer.config.json` que no se puede leer detiene la generación sin tocarlo.
 - **Consecuencias**: Los cuatro puntos de entrada aplican las mismas reglas. `auto-init` no recupera `--force`, que perdió al separarse del asistente: ante un Dockerfile escrito a mano la pista pide eliminarlo y volver a ejecutar.
+
+### D35: Reglas de Capas Verificadas por Pruebas y Descritas como Son
+- **Contexto**: Solo `TestCommandsDoNotImportProcessOrInfraAdapters` protegía una regla de capas; `infra/sshdefaults` importaba `domain/types` sin que nada lo detectara, y la documentación afirmaba un dominio "100% puro" que en realidad lee y escribe los archivos de definición de la CLI.
+- **Decisión**:
+  1. `TestLayersOnlyImportDownward` (`cli/internal/layering_test.go`) recorre `domain`, `infra` y `service` con `go/parser` y falla ante importaciones prohibidas: `domain` no importa `infra`, `service`, `cli`, `os/exec` ni `net/http`; `infra` no importa `domain`, `service` ni `cli`; `service` no importa `cli` y solo usa `os/exec` en `ssh.go`, `portforward.go` y `update_check.go`.
+  2. `infra/sshdefaults` mantiene copias propias de `KeyName` y `DevUserHome`; `TestSSHDefaultsMatchTheDomainContract` las iguala a `types.SSHKeyName` y `types.DevUserHome`.
+  3. La documentación describe la regla real del dominio: sin procesos ni red, con acceso a sus archivos de definición.
+- **Consecuencias**: Una violación de capas falla en CI. Ampliar la lista de excepciones de `os/exec` en `service` exige editar la prueba, lo que hace visible la decisión.
