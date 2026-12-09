@@ -30,7 +30,7 @@ Goal: Safely create or modify a composable Dockerfile module while respecting co
 
 ## 3. Mandatory Verification & Tests
 
-1. **Catalog Resolution**: Verify module is found by ID (`TestCatalogModulesResolvable`).
+1. **Catalog Resolution**: Verify module is found by ID (`TestModuleIDsMatchCatalog` in `domain/catalog/ids_test.go`).
 2. **Generated Output**: Verify emitted Dockerfile contains expected `RUN`, `ENV`, and package fragments (`domain/generator_test.go`).
 3. **Dependencies & Conflicts**: Add cases in `domain/resolver_test.go`.
 4. **Apt Recommendations**: Verify `TestAptInstallsSkipRecommends` passes.
