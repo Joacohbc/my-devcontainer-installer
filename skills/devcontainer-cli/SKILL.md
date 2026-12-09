@@ -21,8 +21,7 @@ Every command that deletes something (`agent destroy`, `workspace down -v`,
 acts only on the **local Docker engine** and only on resources this CLI created
 (they carry its managed label). `agent destroy`, `workspace down -v`,
 `workspace destroy` and `container destroy` are limited to the **current
-project** (or the named container); only `agent destroy --all` goes wider,
-and only when the user explicitly asks for it;
+project** (or the named container); nothing in the `agent` facade goes wider;
 `config clean` and `config volume clean` sweep the CLI's managed resources
 across this machine, and shared `devcontainer-vol-*` volumes only with
 `--shared`. None of them reach a remote Docker host: the `via` commands only
@@ -46,10 +45,9 @@ you waiting on a prompt you cannot answer.
 | `agent cli-info` | Print the catalogue: modules, services, profiles, skills, scripts, paths |
 | `agent create` | Generate + build + start an environment for the current directory |
 | `agent run --profile <id>` | Run a standalone or temporal throwaway container from a profile |
-| `agent exec [-w] -- <cmd>` | Run a command inside the container (use `-w` to run from the workspace directory) |
+| `agent exec -- <cmd>` | Run a command inside the project's devcontainer, as `devuser`, from the workspace directory (`--workdir=false` for `/`; off with `-c`) |
 | `agent ssh [--ephemeral]` | Open an SSH session into the container (ephemeral by default, bypassing ~/.ssh/config) |
 | `agent forward <ports>` | Tunnel a container port to 127.0.0.1 (or a leading bind IP, e.g. `100.x.y.z:8000:8000`) via direct SSH tunnel (ephemeral by default); `reverse:<port>` tunnels the other way, exposing a host port inside the container |
-| `agent list [path]` | List a directory inside the container (--json and -a supported) |
 | `agent destroy [--yes]` | Tear down the project stack, remove volumes and configuration, and remove built images |
 
 Use these first. Commands like file copying (`access copy`), context inspection
@@ -63,7 +61,7 @@ You must **NEVER** use `docker`, `docker compose`, `docker-compose`, or `docker 
 You must **NEVER** manually edit the generated `docker-compose.yml` or `Dockerfile` located in `.dc_<workspace>`.
 
 Instead, you must always use the CLI commands provided:
-- To run commands inside: `devcontainer-cli agent exec -w -- <cmd>`
+- To run commands inside: `devcontainer-cli agent exec -- <cmd>`
 - To port-forward: `devcontainer-cli agent forward <ports>`
 - To SSH: `devcontainer-cli agent ssh -- <cmd>`
 - To run temporal tasks: `devcontainer-cli agent run --profile <id>`
@@ -252,7 +250,7 @@ change what is inside.
 
     devcontainer-cli agent exec -- go test ./...        # exit code propagated
     devcontainer-cli agent exec -- uv pip install requests
-    devcontainer-cli agent exec -w -- pnpm install
+    devcontainer-cli agent exec -- pnpm install
     devcontainer-cli agent exec -c myapp-postgres --user postgres -T -- pg_dump devdb > dump.sql
 
 `agent exec` is a `docker exec` wrapper and **always the first choice when the
@@ -304,16 +302,16 @@ Other notes that matter:
 The project is mounted at `/workspaces/<workspace>` inside the container (short
 alias `/workspace/<workspace>`). Never assume a bare `/workspace`.
 
-**You do not start there.** Nothing in the image declares a `WORKDIR`, so a
-command lands in `/` and an interactive shell in `/home/devuser`. Pass `-w` to
-run in the project instead — that is what a build or a test almost always means,
-and it is why most commands do not need a `bash -lc 'cd … && …'` wrapper:
+`agent exec` runs there by default against the project's devcontainer — that is
+what a build or a test almost always means, and it is why most commands do not
+need a `bash -lc 'cd … && …'` wrapper (`--workdir=false` lands in `/`; an
+interactive `access shell` lands in `/home/devuser`):
 
-    devcontainer-cli agent exec -w -- go test ./...
-    devcontainer-cli agent exec -w -- bash -lc 'pnpm install && pnpm build'
+    devcontainer-cli agent exec -- go test ./...
+    devcontainer-cli agent exec -- bash -lc 'pnpm install && pnpm build'
 
-`-w` targets the project's own mount, so leave it off for a database container,
-which has no such directory.
+With `-c` (a database container, which has no such directory) the workspace
+default is off automatically.
 
 ### Long-lived interactive or TUI processes in the background (Zellij)
 
@@ -324,8 +322,8 @@ to give the process a persistent PTY independent of your shell session and PID 1
 (`sshd`):
 
     # Create a detached background session and run the command inside it
-    devcontainer-cli agent exec -w -- zellij attach --create-background <session>
-    devcontainer-cli agent exec -w -- zellij --session <session> run -- <command>
+    devcontainer-cli agent exec -- zellij attach --create-background <session>
+    devcontainer-cli agent exec -- zellij --session <session> run -- <command>
 
     # Check active sessions or reattach later (detach with Ctrl+O, then D)
     devcontainer-cli agent exec -- zellij list-sessions
@@ -389,11 +387,11 @@ For remote private access, also load:
 ## Inspect
 
     devcontainer-cli inspect context       # what is installed inside; --json for parsing
-    devcontainer-cli inspect status        # compact table (state, ports, image)
+    devcontainer-cli inspect status        # compact table (state, ports, image); --json for parsing
     devcontainer-cli inspect info          # ports, mounts, IPs, timestamps
     devcontainer-cli inspect logs -f
     devcontainer-cli inspect logs postgres --tail 100
-    devcontainer-cli agent list /home/devuser --json
+    devcontainer-cli inspect ls /home/devuser --json
 
 `inspect context` is the one to read before planning work inside a container: it prints
 the container's own `~/CONTEXT.md` plus the live tool inventory with versions,
@@ -417,9 +415,9 @@ prunes the project's SSH host block, and removes the image built for it. An
 image pulled from a registry is left alone — other projects share it.
 
 Always run `--dry-run`, show the output, and get explicit user confirmation
-before running `agent destroy --yes`, and never pass `--all` unless the user
-explicitly asks to sweep every managed container, image, network, and volume on
-the machine (it also prunes the CLI builder's build cache).
+before running `agent destroy --yes`. Sweeping every managed resource on the
+machine is not an agent operation: if the user asks for it, point them to the
+human command `config clean all`.
 
 ## Beyond the agent group
 

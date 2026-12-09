@@ -92,7 +92,7 @@ La CLI estructura todas sus operaciones en 7 dominios canónicos orientados a re
 7. **`config`**: Parámetros globales y mantenimiento (`registry`, `git-init`, `db-user`, `db-password`, `ssh-key`, `ssh-config-file`, `alias`, `volume`, `skill`, `builder` (`status`), `clean` (incluido `build-cache`), `upgrade-cli`).
 
 **Fachada `agent`**:
-- Contiene exclusivamente comandos que presentan valores predeterminados y semántica inherentemente desatendida para agentes de IA: `exec`, `ssh`, `forward`, `create`, `run`, `destroy`, `list`, `cli-info`.
+- Contiene exclusivamente comandos que presentan valores predeterminados y semántica inherentemente desatendida para agentes de IA: `exec`, `ssh`, `forward`, `create`, `run`, `destroy`, `cli-info`. Cada uno difiere del comando humano en sus valores predeterminados: sin prompts siempre; `exec` además corre como `devuser` en el workspace; `ssh` es la ruta para lo que exige SSH real y `forward` fija el modo efímero; `destroy` nunca sale del proyecto (D36).
 - Se prohíbe crear clones 1:1 de comandos humanos en la fachada `agent`.
 - Se prohíbe mantener alias retrocompatibles que dupliquen rutas de invocación entre dominios.
 

@@ -34,4 +34,4 @@ wrong one. Run `devcontainer-cli inspect context` to see which of these the imag
 
       devcontainer-cli agent exec -- uv pip install requests
       devcontainer-cli agent exec -- pnpm add -D vitest
-      devcontainer-cli agent exec -w -- uv add rich
+      devcontainer-cli agent exec -- uv add rich

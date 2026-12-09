@@ -527,7 +527,7 @@ devcontainer-cli agent create --profile node-python --services postgres
    - Workspace montado.
 3. El agente lee el documento de orientación en el contenedor:
    ```bash
-   devcontainer-cli agent exec -w -- cat ~/CONTEXT.md
+   devcontainer-cli agent exec -- cat ~/CONTEXT.md
    ```
 
 ---
@@ -538,13 +538,13 @@ devcontainer-cli agent create --profile node-python --services postgres
 
 **Comando estándar**:
 ```bash
-devcontainer-cli agent exec -w -- pnpm test
+devcontainer-cli agent exec -- pnpm test
 ```
-*El parámetro `-w` sitúa la ejecución automáticamente en el directorio de trabajo del workspace (`/workspaces/<workspace>`).*
+*`agent exec` sitúa la ejecución por defecto en el directorio del workspace (`/workspaces/<workspace>`); `--workdir=false` la desactiva y con `-c` queda desactivada.*
 
 **Comandos encadenados o con variables de entorno**:
 ```bash
-devcontainer-cli agent exec -w -- bash -lc 'uv pip install -e . && pytest -v'
+devcontainer-cli agent exec -- bash -lc 'uv pip install -e . && pytest -v'
 ```
 
 **Ventajas operativas**:

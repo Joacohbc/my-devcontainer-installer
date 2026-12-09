@@ -321,10 +321,6 @@ func moduleIDStrings(ids []types.ModuleID) []string {
 
 // AgentCleanOptions selects how far 'agent clean' reaches.
 type AgentCleanOptions struct {
-	// All widens the sweep past this project to every managed resource on the
-	// machine — other projects' containers, images, networks and volumes
-	// included.
-	All    bool
 	DryRun bool
 	Yes    bool
 	// Interactive allows the confirmation prompt. False (the agent default)
@@ -348,7 +344,6 @@ func (s AgentService) Clean(target DestroyTarget, image string, opts AgentCleanO
 
 	cleanOpts := CleanOptions{
 		DryRun:      opts.DryRun,
-		All:         opts.All,
 		Yes:         opts.Yes,
 		Interactive: opts.Interactive,
 	}
@@ -374,10 +369,6 @@ func (s AgentService) Clean(target DestroyTarget, image string, opts AgentCleanO
 		if _, err := prune.CleanImages([]string{projectImage}, cleanOpts); err != nil {
 			return err
 		}
-	}
-
-	if opts.All {
-		return prune.CleanAll(cleanOpts)
 	}
 	return nil
 }

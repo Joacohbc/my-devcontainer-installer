@@ -76,7 +76,7 @@ devcontainer-cli container run --profile python
 
 ```bash
 devcontainer-cli agent create --mode profiles --profile node-python --services postgres
-devcontainer-cli agent exec -w -- go test ./...
+devcontainer-cli agent exec -- go test ./...
 devcontainer-cli agent forward 3000
 devcontainer-cli agent destroy --yes
 ```

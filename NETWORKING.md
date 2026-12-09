@@ -33,7 +33,7 @@ flowchart LR
 
 | Necesidad | Comando | Nota clave |
 | :--- | :--- | :--- |
-| Abrir terminal o comando rápido local | `devcontainer-cli access shell` | Usa `docker exec`; para scripts/agentes usa `agent exec -w -- <cmd>` (corre como `devuser`) |
+| Abrir terminal o comando rápido local | `devcontainer-cli access shell` | Usa `docker exec`; para scripts/agentes usa `agent exec -- <cmd>` (corre como `devuser`) |
 | Conectar VS Code, Cursor o `ssh <workspace>` | `devcontainer-cli access ssh --setup` | Registra bloque `Host` aislado en `~/.ssh/devcontainer-cli.config` (`--ephemeral=false` también usa modo guardado) |
 | SSH puntual sin modificar `~/.ssh/` | `devcontainer-cli access ssh` | Predeterminado en `access ssh` y `agent ssh`; cero archivos escritos en `~/.ssh/` |
 | Exponer un puerto (app o DB) en `127.0.0.1` | `devcontainer-cli access forward <spec>` | Corre en primer plano hasta `Ctrl+C` (ej. `5432 --service postgres`) |

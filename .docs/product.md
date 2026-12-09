@@ -13,7 +13,7 @@
 
 ### Actor 2: Agente Autónomo de Inteligencia Artificial (Antigravity, Claude Code, Codex, Copilot)
 - **Objetivo**: Ejecutar compilaciones, pruebas, formateo y diagnósticos de forma desatendida dentro del contenedor, sin tocar el sistema de archivos del anfitrión ni arriesgar la estabilidad del host.
-- **Canal de Interacción**: Fachada `devcontainer-cli agent` (`agent create`, `agent run`, `agent exec`, `agent forward`, `agent list`, `agent destroy`) y lectura del inventario dinámico en `~/CONTEXT.md` / `devcontainer-cli inspect context --json`.
+- **Canal de Interacción**: Fachada `devcontainer-cli agent` (`agent create`, `agent run`, `agent exec`, `agent forward`, `agent destroy`) y lectura del inventario dinámico en `~/CONTEXT.md` / `devcontainer-cli inspect context --json`, con estado y archivos legibles por máquina (`inspect status --json`, `inspect ls --json`).
 - **Expectativa**: Comportamiento determinista, salida limpia, ejecución obligatoria como usuario regular `devuser` (para no dejar archivos propiedad de `root` en el workspace), fallos inmediatos y explícitos en modo no interactivo (sin bloqueos por confirmaciones pendientes), e instrucciones precisas de recuperación.
 
 ---
