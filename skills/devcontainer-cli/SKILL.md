@@ -30,8 +30,8 @@ exec, SSH and forward, so never use them to delete anything on another machine.
 Your source code is never deleted; `agent destroy` removes only the generated
 `.dc_<workspace>/` and `devcontainer.config.json`. Before you pass `--yes` to any of them,
 tell the user exactly what will be deleted and get their explicit confirmation.
-Where a preview exists, show it: `agent destroy --dry-run` (project mode only;
-it is not honoured with `--container`),
+Where a preview exists, show it: `agent destroy --dry-run` (also with
+`--container`),
 `config clean --dry-run` (covers every `config clean` category) and
 `config volume clean --dry-run`.
 
@@ -434,7 +434,7 @@ A throwaway container with no project to configure:
 
     devcontainer-cli agent run --profile nodejs --name scratch
     devcontainer-cli agent run --profile go --name go-task --shared-volumes golang
-    devcontainer-cli agent destroy --container scratch --yes   # only after user confirmation (no preview for --container)
+    devcontainer-cli agent destroy --container scratch --dry-run   # preview, then --yes after user confirmation
 
 `agent run --profile` only accepts a `[remote]`-tagged id (`base` for no
 language), since it always pulls.
