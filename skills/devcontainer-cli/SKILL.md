@@ -46,7 +46,6 @@ you waiting on a prompt you cannot answer.
 | `agent create` | Generate + build + start an environment for the current directory |
 | `agent run --profile <id>` | Run a standalone or temporal throwaway container from a profile |
 | `agent exec -- <cmd>` | Run a command inside the project's devcontainer, as `devuser`, from the workspace directory (`--workdir=false` for `/`; off with `-c`) |
-| `agent ssh [--ephemeral]` | Open an SSH session into the container (ephemeral by default, bypassing ~/.ssh/config) |
 | `agent forward <ports>` | Tunnel a container port to 127.0.0.1 (or a leading bind IP, e.g. `100.x.y.z:8000:8000`) via direct SSH tunnel (ephemeral by default); `reverse:<port>` tunnels the other way, exposing a host port inside the container |
 | `agent destroy [--yes]` | Tear down the project stack, remove volumes and configuration, and remove built images |
 
@@ -63,7 +62,7 @@ You must **NEVER** manually edit the generated `docker-compose.yml` or `Dockerfi
 Instead, you must always use the CLI commands provided:
 - To run commands inside: `devcontainer-cli agent exec -- <cmd>`
 - To port-forward: `devcontainer-cli agent forward <ports>`
-- To SSH: `devcontainer-cli agent ssh -- <cmd>`
+- To SSH: `devcontainer-cli access ssh --no-interactive -- <cmd>`
 - To run temporal tasks: `devcontainer-cli agent run --profile <id>`
 - To tear down a workspace (always preview with `--dry-run` and get user confirmation first): `devcontainer-cli agent destroy --dry-run`
 
@@ -255,10 +254,10 @@ change what is inside.
 
 `agent exec` is a `docker exec` wrapper and **always the first choice when the
 container is local**: it avoids SSH overhead, runs immediately without `sshd`,
-and enforces `devuser`. Only reach for `agent ssh` on a local container when the
+and enforces `devuser`. Only reach for `access ssh --no-interactive` on a local container when the
 task specifically requires SSH (`ssh-agent` forwarding, a real SSH PTY, or a tool
 that shells out to `ssh`). When the container lives on a **remote Docker host**,
-flip that priority and use `agent ssh via <user@host> <container> -- <cmd>`
+flip that priority and use `access ssh via <user@host> <container> --no-interactive -- <cmd>`
 first. `agent exec` requires a command — there is no interactive mode to fall into.
 
 It runs as **devuser**, who owns the workspace files. That matters more than it
@@ -372,7 +371,7 @@ project for good.
     devcontainer-cli agent forward reverse:5432         # container:5432 -> a service on THIS machine
     devcontainer-cli access route add 3000              # http://<workspace>-3000.devcli.localhost (foreground; Ctrl+C removes)
     devcontainer-cli access network connect other-app --alias billing  # attach another stack container
-    devcontainer-cli agent ssh -- go version            # only locally if SSH semantics are needed
+    devcontainer-cli access ssh --no-interactive -- go version  # only locally if SSH semantics are needed
 
 Inside the container, sibling services are reached by compose service name
 (`postgres`, `redis`, `mongo`), never `localhost`. Both `agent forward` and
@@ -438,9 +437,9 @@ A throwaway container with no project to configure:
 language), since it always pulls.
 
 A container on a **different Docker host**, through an existing SSH connection
-to it — **prefer `agent ssh via`** (ephemeral, runs as `devuser`, never prompts):
+to it — **prefer `access ssh via` with `--no-interactive`** (ephemeral, runs as `devuser`, never prompts):
 
-    devcontainer-cli agent ssh via me@docker-host dc-base -- uname -a
+    devcontainer-cli access ssh via me@docker-host dc-base --no-interactive -- uname -a
     devcontainer-cli agent exec via me@docker-host dc-base -- uname -a  # docker -H ssh:// alternative when target has no sshd
     devcontainer-cli agent forward via me@docker-host dc-base 3000       # forward remote container port to 127.0.0.1:3000
     devcontainer-cli access shell via me@docker-host dc-base --user devuser -- uname -a  # interactive/explicit-user fallback
@@ -546,13 +545,13 @@ show the user what would go, and wait for explicit confirmation before passing `
   `apt-get install` inside the container.
 - Run every command from the project directory; the CLI resolves the workspace
   from the current directory unless `--workspace` says otherwise.
-- **Local = `agent exec` first; Remote (`via`) = `agent ssh via` first.** Use
+- **Local = `agent exec` first; Remote (`via`) = `access ssh via` first.** Use
   `agent exec` on local containers unless SSH-specific features are needed. On
-  remote Docker hosts (`via`), prioritize `agent ssh via <user@host> <ctr> -- <cmd>`
+  remote Docker hosts (`via`), prioritize `access ssh via <user@host> <ctr> --no-interactive -- <cmd>`
   (ephemeral and non-interactive), falling back to `access shell via <user@host> <ctr> --user devuser -- <cmd>`
   only if the container runs no `sshd`.
 - Long-running commands (`inspect logs -f`, `agent forward`, `access route add`,
-  `agent ssh` without a command) do not return. Give them a command, a `--tail`,
+  `access ssh` without a command) do not return. Give them a command, a `--tail`,
   or run them in the background.
 - `--help` on any command is authoritative and current; check it before
   inventing a flag.

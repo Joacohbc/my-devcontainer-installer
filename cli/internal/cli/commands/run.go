@@ -294,10 +294,7 @@ func resolveRunProfile(cmd *cobra.Command, p service.Prompter) (string, error) {
 	if profile == "" {
 		return promptVariant(p)
 	}
-	if len(splitCSV(profile)) > 1 {
-		return "", fmt.Errorf("'container run' accepts exactly one profile, got %q (container run pulls a prebuilt image; multiple profiles can only be combined with mode=custom)", profile)
-	}
-	if err := service.CheckRemoteVariant(profile); err != nil {
+	if err := service.ValidatePullProfile(profile); err != nil {
 		return "", err
 	}
 	return profile, nil

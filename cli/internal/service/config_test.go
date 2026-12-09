@@ -200,6 +200,11 @@ func TestConfigParseYAMLValidation(t *testing.T) {
 	if _, err := svc.ParseConfigYAML([]byte("workspace: \"bad name!!\"\n")); err == nil {
 		t.Error("expected invalid workspace name to be rejected")
 	}
+	// The import gate matches generation: a bad port spec is refused at parse
+	// time, not when the config is later rendered.
+	if _, err := svc.ParseConfigYAML([]byte("workspace: myws\ncompose:\n  ports: [\"127.0.0.1:3000\"]\n")); err == nil {
+		t.Error("expected an invalid port spec to be rejected")
+	}
 	if _, err := svc.ParseConfigYAML([]byte("::: not yaml :::")); err == nil {
 		t.Error("expected invalid yaml to be rejected")
 	}

@@ -9,6 +9,7 @@ import (
 
 	"github.com/joacohbc/my-devcontainer-installer/cli/internal/domain"
 	"github.com/joacohbc/my-devcontainer-installer/cli/internal/infra/docker"
+	"github.com/joacohbc/my-devcontainer-installer/cli/internal/service"
 	"github.com/spf13/cobra"
 )
 
@@ -117,9 +118,9 @@ func TestExtractContainerPorts(t *testing.T) {
 
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			got := extractContainerPorts(c.ports)
+			got := service.ExtractContainerPorts(c.ports)
 			if !slices.Equal(got, c.want) {
-				t.Errorf("extractContainerPorts(%q) = %v, want %v", c.ports, got, c.want)
+				t.Errorf("service.ExtractContainerPorts(%q) = %v, want %v", c.ports, got, c.want)
 			}
 		})
 	}
@@ -264,5 +265,23 @@ func TestCompleteForwardArgs_MergesContainerAndConfigPorts(t *testing.T) {
 	}
 	if !runner.hasDeadline {
 		t.Error("expected completion timeout deadline to be applied")
+	}
+}
+
+// The forward target lookup must see the aliases 'access ssh --setup' writes,
+// which live in the CLI-managed config file, not in ~/.ssh/config.
+func TestKnownSSHAliases_IncludesTheManagedConfig(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+	if err := os.MkdirAll(filepath.Join(home, ".ssh"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	managed := domain.ResolveSSHConfigPath("")
+	if err := os.WriteFile(managed, []byte("Host myws\n    HostName 172.20.0.2\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(knownSSHAliases(), "myws") {
+		t.Errorf("knownSSHAliases() = %v, want it to include the managed alias myws", knownSSHAliases())
 	}
 }

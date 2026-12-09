@@ -46,7 +46,6 @@ container, 'config' for global settings.`,
 		newAgentCLIInfoCommand(),
 		newAgentCreateCommand(),
 		newAgentRunCommand(),
-		newAgentSshCommand(),
 		newAgentExecCommand(),
 		newAgentForwardCommand(),
 		newAgentDestroyCommand(),
@@ -74,74 +73,6 @@ func agentDefaults(cmd *cobra.Command, values map[string]string) error {
 // agent-facing change is that they never prompt.
 func agentNonInteractive(cmd *cobra.Command, _ []string) error {
 	return agentDefaults(cmd, map[string]string{flagNoInteractive: "true"})
-}
-
-func newAgentSshCommand() *cobra.Command {
-	cmd := &cobra.Command{
-		Use:   "ssh [flags] [-- command args...]",
-		Short: "Open an SSH session into the project's devcontainer",
-		Long: `devcontainer-cli agent ssh — connect to the project's devcontainer over
-SSH.
-
-Same as 'access ssh', with prompting off and ephemeral mode on by default (bypassing
-~/.ssh/config Host block modifications). Give it a command after '--': without
-one it opens an interactive session that never returns, which is of no use to
-an agent — 'agent exec' is the better tool for running a command anyway, and
-this one is for when the task genuinely needs the SSH path (agent forwarding,
-a real tty, a tool that shells out to ssh).`,
-		Example: `  # Run a command over SSH
-  devcontainer-cli agent ssh -- go version
-
-  # Reach the container on another Docker host
-  devcontainer-cli agent ssh via me@docker-host mycontainer -- uname -a`,
-		SilenceUsage: true,
-		PreRunE:      agentSshDefaults,
-		RunE:         runSsh,
-	}
-	addAgentSshFlags(cmd)
-	cmd.AddCommand(newAgentSshViaCommand())
-	return cmd
-}
-
-func newAgentSshViaCommand() *cobra.Command {
-	cmd := &cobra.Command{
-		Use:   "via <host> <container> [-- command args...]",
-		Short: "Open an SSH session into a container on a remote Docker host",
-		Long: `devcontainer-cli agent ssh via — connect to a container on a remote Docker host
-over SSH with prompting off and ephemeral mode on by default.`,
-		Example: `  # Run a command over SSH on a remote Docker host
-  devcontainer-cli agent ssh via me@docker-host mycontainer -- uname -a`,
-		Args:              cobra.MinimumNArgs(2),
-		ValidArgsFunction: completeViaArgs,
-		SilenceUsage:      true,
-		PreRunE:           agentSshDefaults,
-		RunE: func(cmd *cobra.Command, args []string) error {
-			return runSshWithTarget(cmd, args[0], args[1], true, args[2:])
-		},
-	}
-	addAgentSshSessionFlags(cmd)
-	return cmd
-}
-
-func agentSshDefaults(cmd *cobra.Command, _ []string) error {
-	return agentDefaults(cmd, map[string]string{
-		flagNoInteractive: "true",
-		"ephemeral":       "true",
-	})
-}
-
-func addAgentSshSessionFlags(cmd *cobra.Command) {
-	addInteractiveFlag(cmd)
-	cmd.Flags().Bool("ephemeral", true, "Connect directly via SSH without modifying ~/.ssh/config or relying on existing Host blocks (--ephemeral=false opts into ~/.ssh/devcontainer-cli.config)")
-	cmd.Flags().String("key", "", "Private key path (default: the shared managed key under the CLI config dir)")
-	cmd.Flags().String("user", sshdefaults.User, "SSH user inside the container")
-	_ = cmd.MarkFlagFilename("key")
-	registerViaUserCompletion(cmd)
-}
-
-func addAgentSshFlags(cmd *cobra.Command) {
-	addContainerFlag(cmd)
-	addAgentSshSessionFlags(cmd)
 }
 
 func newAgentExecCommand() *cobra.Command {

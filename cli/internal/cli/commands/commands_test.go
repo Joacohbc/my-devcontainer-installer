@@ -1089,25 +1089,25 @@ func TestParsePortMapping(t *testing.T) {
 		{in: "myhost:8000:8000", wantErr: true},
 	}
 	for _, c := range cases {
-		got, err := parsePortMapping(c.in, c.service, c.defaultReverse)
+		got, err := service.ParseTunnelSpec(c.in, c.service, c.defaultReverse)
 		if c.wantErr {
 			if err == nil {
-				t.Errorf("parsePortMapping(%q,%q,%v): expected error", c.in, c.service, c.defaultReverse)
+				t.Errorf("service.ParseTunnelSpec(%q,%q,%v): expected error", c.in, c.service, c.defaultReverse)
 			}
 			continue
 		}
 		if err != nil {
-			t.Errorf("parsePortMapping(%q,%q,%v): unexpected error %v", c.in, c.service, c.defaultReverse, err)
+			t.Errorf("service.ParseTunnelSpec(%q,%q,%v): unexpected error %v", c.in, c.service, c.defaultReverse, err)
 			continue
 		}
-		if got.bindAddress != c.bind || got.localPort != c.local || got.targetHost != c.host || got.containerPort != c.container || got.reverse != c.reverse {
-			t.Errorf("parsePortMapping(%q,%q,%v) = %+v, want bind=%q local=%d host=%s container=%d reverse=%v", c.in, c.service, c.defaultReverse, got, c.bind, c.local, c.host, c.container, c.reverse)
+		if got.BindAddress != c.bind || got.LocalPort != c.local || got.TargetHost != c.host || got.ContainerPort != c.container || got.Reverse != c.reverse {
+			t.Errorf("service.ParseTunnelSpec(%q,%q,%v) = %+v, want bind=%q local=%d host=%s container=%d reverse=%v", c.in, c.service, c.defaultReverse, got, c.bind, c.local, c.host, c.container, c.reverse)
 		}
 	}
 }
 
 func TestParsePortMapping_ConflictingService(t *testing.T) {
-	if _, err := parsePortMapping("5432:postgres:5432", "redis", false); err == nil {
+	if _, err := service.ParseTunnelSpec("5432:postgres:5432", "redis", false); err == nil {
 		t.Error("expected conflicting target host error")
 	}
 }
@@ -1213,7 +1213,6 @@ func TestViaSubcommands_ArgsCompletionAndFlags(t *testing.T) {
 	}{
 		{"access ssh via", findSubcommand(findSubcommand(accessCmd, "ssh"), "via"), 2},
 		{"access shell via", findSubcommand(findSubcommand(accessCmd, "shell"), "via"), 2},
-		{"agent ssh via", findSubcommand(findSubcommand(agentCmd, "ssh"), "via"), 2},
 		{"agent exec via", findSubcommand(findSubcommand(agentCmd, "exec"), "via"), 3},
 	}
 
@@ -1289,20 +1288,20 @@ func TestDestroyCommandRegistered(t *testing.T) {
 }
 
 func TestParsePortsList(t *testing.T) {
-	pairs, err := parsePortsList("3000, 8080:80", false)
+	pairs, err := service.ParseTunnelSpecs("3000, 8080:80", false)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	if len(pairs) != 2 {
 		t.Fatalf("expected 2 pairs, got %d", len(pairs))
 	}
-	if pairs[0].localPort != 3000 || pairs[0].containerPort != 3000 {
+	if pairs[0].LocalPort != 3000 || pairs[0].ContainerPort != 3000 {
 		t.Errorf("pair 0 = %+v", pairs[0])
 	}
-	if pairs[1].localPort != 8080 || pairs[1].containerPort != 80 {
+	if pairs[1].LocalPort != 8080 || pairs[1].ContainerPort != 80 {
 		t.Errorf("pair 1 = %+v", pairs[1])
 	}
-	if _, err := parsePortsList("", false); err == nil {
+	if _, err := service.ParseTunnelSpecs("", false); err == nil {
 		t.Error("expected error for empty ports list")
 	}
 }
@@ -1328,21 +1327,21 @@ func TestParsePortsList_BindAddressAndTargetHost(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			got, err := parsePortsList(c.in, c.defaultReverse)
+			got, err := service.ParseTunnelSpecs(c.in, c.defaultReverse)
 			if c.wantErr {
 				if err == nil {
-					t.Errorf("parsePortsList(%q, %v): expected error", c.in, c.defaultReverse)
+					t.Errorf("service.ParseTunnelSpecs(%q, %v): expected error", c.in, c.defaultReverse)
 				}
 				return
 			}
 			if err != nil {
-				t.Fatalf("parsePortsList(%q, %v): unexpected error: %v", c.in, c.defaultReverse, err)
+				t.Fatalf("service.ParseTunnelSpecs(%q, %v): unexpected error: %v", c.in, c.defaultReverse, err)
 			}
 			if len(got) != 1 {
-				t.Fatalf("parsePortsList(%q, %v): expected 1 mapping, got %d", c.in, c.defaultReverse, len(got))
+				t.Fatalf("service.ParseTunnelSpecs(%q, %v): expected 1 mapping, got %d", c.in, c.defaultReverse, len(got))
 			}
 			m := got[0]
-			if m.bindAddress != c.bind || m.localPort != c.local || m.targetHost != c.host || m.containerPort != c.container || m.reverse != c.reverse {
+			if m.BindAddress != c.bind || m.LocalPort != c.local || m.TargetHost != c.host || m.ContainerPort != c.container || m.Reverse != c.reverse {
 				t.Errorf("got %+v, want bind=%q local=%d host=%q container=%d reverse=%v", m, c.bind, c.local, c.host, c.container, c.reverse)
 			}
 		})
@@ -1369,14 +1368,14 @@ func TestNeedsPrivilegedBind(t *testing.T) {
 }
 
 func TestParsePortsList_MixedDirections(t *testing.T) {
-	mappings, err := parsePortsList("3000, reverse:5432, r:8080:80", false)
+	mappings, err := service.ParseTunnelSpecs("3000, reverse:5432, r:8080:80", false)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	want := []parsedMapping{
-		{localPort: 3000, targetHost: "localhost", containerPort: 3000},
-		{localPort: 5432, targetHost: "localhost", containerPort: 5432, reverse: true},
-		{localPort: 8080, targetHost: "localhost", containerPort: 80, reverse: true},
+	want := []service.TunnelSpec{
+		{LocalPort: 3000, TargetHost: "localhost", ContainerPort: 3000},
+		{LocalPort: 5432, TargetHost: "localhost", ContainerPort: 5432, Reverse: true},
+		{LocalPort: 8080, TargetHost: "localhost", ContainerPort: 80, Reverse: true},
 	}
 	if len(mappings) != len(want) {
 		t.Fatalf("expected %d mappings, got %d", len(want), len(mappings))
@@ -1388,12 +1387,12 @@ func TestParsePortsList_MixedDirections(t *testing.T) {
 	}
 
 	// The flag flips only the specs that did not say it themselves.
-	all, err := parsePortsList("3000, 8080:80", true)
+	all, err := service.ParseTunnelSpecs("3000, 8080:80", true)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	for i, m := range all {
-		if !m.reverse {
+		if !m.Reverse {
 			t.Errorf("mapping %d = %+v, want reverse under a reverse default", i, m)
 		}
 	}
@@ -1407,7 +1406,7 @@ Host gamma
     User x
 Host *.wildcard
 `
-	hosts := parseSSHConfigContent(content)
+	hosts := service.ConfigHostAliases(content)
 	want := []string{"alpha", "beta", "gamma"}
 	if len(hosts) != len(want) {
 		t.Fatalf("got %v, want %v", hosts, want)
@@ -1494,90 +1493,6 @@ Host *.wildcard
 	}
 }
 
-// The remote config block builds purely from the alias, remote host and
-// container — with an empty installResult — proving no key generation or
-// installation needs to have happened first.
-func TestBuildConfigBlock_RemoteNeedsNoKeyInstall(t *testing.T) {
-	f := &setupSshFlags{
-		alias:     "myws",
-		user:      "devuser",
-		key:       "~/.ssh/id_myws",
-		remote:    "user@host",
-		container: "myws-devcontainer-ssh",
-	}
-	block, err := buildConfigBlock(sshdefaults.ModeRemote, f, installResult{}, sshdefaults.KindWorkspace, "myws")
-	if err != nil {
-		t.Fatalf("buildConfigBlock(remote): %v", err)
-	}
-	for _, want := range []string{"# devcontainer-cli:managed v=1 kind=workspace ref=myws alias=myws", "Host myws", "ProxyCommand ssh user@host", "myws-devcontainer-ssh"} {
-		if !strings.Contains(block, want) {
-			t.Errorf("remote block missing %q:\n%s", want, block)
-		}
-	}
-}
-
-// emitRemoteConfig hands over the shared managed key: it renders the export
-// snippet (embedding the private+public key bytes) plus a config block whose
-// IdentityFile uses the ~/.ssh form, never this host's absolute home path.
-func TestEmitRemoteConfig_ExportsSharedKey(t *testing.T) {
-	dir := t.TempDir()
-	keyPath := filepath.Join(dir, "id_devcontainer")
-	if err := os.WriteFile(keyPath, []byte("PRIV-KEY"), 0o600); err != nil {
-		t.Fatalf("write key: %v", err)
-	}
-	if err := os.WriteFile(keyPath+".pub", []byte("ssh-ed25519 PUB"), 0o644); err != nil {
-		t.Fatalf("write pub: %v", err)
-	}
-
-	f := &setupSshFlags{
-		alias:     "myws",
-		user:      "devuser",
-		key:       keyPath,
-		remote:    "user@host",
-		container: "myws-devcontainer-ssh",
-	}
-	ssh := service.SshService{Report: console}
-
-	orig := os.Stdout
-	r, w, err := os.Pipe()
-	if err != nil {
-		t.Fatalf("os.Pipe: %v", err)
-	}
-	os.Stdout = w
-	emitErr := emitRemoteConfig(ssh, f, sshdefaults.KindWorkspace, "myws")
-	_ = w.Close()
-	os.Stdout = orig
-	if emitErr != nil {
-		t.Fatalf("emitRemoteConfig: %v", emitErr)
-	}
-	out, err := io.ReadAll(r)
-	if err != nil {
-		t.Fatalf("read captured stdout: %v", err)
-	}
-	got := string(out)
-
-	if !strings.Contains(got, "IdentityFile ~/.ssh/"+sshdefaults.KeyName) {
-		t.Errorf("remote block should render IdentityFile with ~/.ssh, got:\n%s", got)
-	}
-	for _, frag := range []string{"PRIV-KEY", "ssh-ed25519 PUB", "ProxyCommand ssh user@host"} {
-		if !strings.Contains(got, frag) {
-			t.Errorf("export output missing %q:\n%s", frag, got)
-		}
-	}
-	// The container already has the shared key in authorized_keys from the host
-	// run, so remote output must not include a container-install one-liner.
-	if strings.Contains(got, "docker exec") || strings.Contains(got, "authorized_keys") {
-		t.Errorf("remote output must not install into the container, got:\n%s", got)
-	}
-	if strings.Contains(got, dir) {
-		t.Errorf("remote output must not leak this host's absolute key path, got:\n%s", got)
-	}
-	// f itself must stay untouched — the tilde rewrite is local to the render.
-	if f.key != keyPath {
-		t.Errorf("emitRemoteConfig mutated f.key to %q", f.key)
-	}
-}
-
 // -c is the shorthand for --container on 'ssh', matching every other command
 // that targets a container.
 func TestSshCommand_ContainerShorthand(t *testing.T) {
@@ -1590,10 +1505,10 @@ func TestSshCommand_ContainerShorthand(t *testing.T) {
 	if err != nil {
 		t.Fatalf("collectSetupSshFlags: %v", err)
 	}
-	if f.container != "my-container" {
-		t.Errorf("container = %q, want %q", f.container, "my-container")
+	if f.Container != "my-container" {
+		t.Errorf("container = %q, want %q", f.Container, "my-container")
 	}
-	if !f.containerExplicit {
+	if !f.ContainerExplicit {
 		t.Error("containerExplicit = false, want true when -c is passed")
 	}
 }
@@ -1659,26 +1574,8 @@ func TestCollectSetupSshFlags_DefaultsToManagedKey(t *testing.T) {
 	if err != nil {
 		t.Fatalf("collectSetupSshFlags: %v", err)
 	}
-	if f.key != domain.DefaultManagedSSHKeyPath() {
-		t.Errorf("default key = %q, want managed default %q", f.key, domain.DefaultManagedSSHKeyPath())
-	}
-}
-
-// The shared key is reused by every workspace: applyWorkspaceDefaults rewrites
-// the alias/container but must NOT rewrite the key per workspace.
-func TestApplyWorkspaceDefaults_KeepsSharedKey(t *testing.T) {
-	managed := domain.DefaultManagedSSHKeyPath()
-	f := &setupSshFlags{
-		alias:     sshdefaults.Alias,
-		key:       managed,
-		container: sshdefaults.ServiceName,
-	}
-	applyWorkspaceDefaults(f, "myws")
-	if f.key != managed {
-		t.Errorf("applyWorkspaceDefaults rewrote f.key to %q; the shared key must be left untouched", f.key)
-	}
-	if f.alias != "myws" {
-		t.Errorf("expected alias defaulted to workspace, got %q", f.alias)
+	if f.Key != domain.DefaultManagedSSHKeyPath() {
+		t.Errorf("default key = %q, want managed default %q", f.Key, domain.DefaultManagedSSHKeyPath())
 	}
 }
 
@@ -2868,115 +2765,6 @@ func TestProfileRemove_UnknownFails(t *testing.T) {
 	}
 }
 
-// scriptedAliasPrompter is a fake aliasPrompter: it returns a canned Select
-// choice and, for the rename branch, a canned alias from AskDefault.
-type scriptedAliasPrompter struct {
-	selectValue string
-	renameTo    string
-	selectErr   error
-}
-
-func (p scriptedAliasPrompter) Select(_ string, _ []service.Option, initial service.Option) (service.Option, error) {
-	if p.selectErr != nil {
-		return service.Option{}, p.selectErr
-	}
-	return service.Option{Value: p.selectValue}, nil
-}
-
-func (p scriptedAliasPrompter) AskDefault(_ string, initial string, validate func(string) error) (string, error) {
-	val := p.renameTo
-	if val == "" {
-		val = initial
-	}
-	if validate != nil {
-		if err := validate(val); err != nil {
-			return "", err
-		}
-	}
-	return val, nil
-}
-
-// In assume-yes mode an existing alias is overwritten without prompting,
-// preserving the previous non-interactive default.
-func TestResolveAliasConflict_AssumeYesOverwrites(t *testing.T) {
-	f := &setupSshFlags{alias: "myws", assumeYes: true}
-	// A prompter that would explode if consulted proves assume-yes short-circuits.
-	got, err := resolveAliasConflict(scriptedAliasPrompter{selectErr: errProbe}, f)
-	if err != nil {
-		t.Fatalf("resolveAliasConflict: %v", err)
-	}
-	if got != aliasOverwrite {
-		t.Errorf("assume-yes action = %v, want aliasOverwrite", got)
-	}
-	if f.alias != "myws" {
-		t.Errorf("assume-yes must not rename alias, got %q", f.alias)
-	}
-}
-
-var errProbe = fmtError("prompter should not be consulted")
-
-type fmtError string
-
-func (e fmtError) Error() string { return string(e) }
-
-func TestResolveAliasConflict_Overwrite(t *testing.T) {
-	f := &setupSshFlags{alias: "myws"}
-	got, err := resolveAliasConflict(scriptedAliasPrompter{selectValue: "overwrite"}, f)
-	if err != nil {
-		t.Fatalf("resolveAliasConflict: %v", err)
-	}
-	if got != aliasOverwrite {
-		t.Errorf("action = %v, want aliasOverwrite", got)
-	}
-	if f.alias != "myws" {
-		t.Errorf("overwrite must keep alias, got %q", f.alias)
-	}
-}
-
-func TestResolveAliasConflict_Skip(t *testing.T) {
-	f := &setupSshFlags{alias: "myws"}
-	got, err := resolveAliasConflict(scriptedAliasPrompter{selectValue: "skip"}, f)
-	if err != nil {
-		t.Fatalf("resolveAliasConflict: %v", err)
-	}
-	if got != aliasSkip {
-		t.Errorf("action = %v, want aliasSkip", got)
-	}
-}
-
-// Choosing "rename" prompts for a new alias and updates f.alias so the caller
-// rebuilds (and re-checks) the block under the new name.
-func TestResolveAliasConflict_RenameUpdatesAlias(t *testing.T) {
-	f := &setupSshFlags{alias: "myws"}
-	got, err := resolveAliasConflict(scriptedAliasPrompter{selectValue: "rename", renameTo: "myws-2"}, f)
-	if err != nil {
-		t.Fatalf("resolveAliasConflict: %v", err)
-	}
-	if got != aliasRename {
-		t.Errorf("action = %v, want aliasRename", got)
-	}
-	if f.alias != "myws-2" {
-		t.Errorf("rename should set alias to %q, got %q", "myws-2", f.alias)
-	}
-}
-
-func TestValidateAliasName(t *testing.T) {
-	cases := []struct {
-		in      string
-		wantErr bool
-	}{
-		{"myws", false},
-		{"", true},
-		{"   ", true},
-	}
-	for _, c := range cases {
-		err := validateAliasName(c.in)
-		if (err != nil) != c.wantErr {
-			t.Errorf("validateAliasName(%q) err=%v, wantErr=%v", c.in, err, c.wantErr)
-		}
-	}
-}
-
 // The generated local block must scope host-key verification to the CLI-managed
 // known_hosts: a devcontainer regenerates its host keys on every image rebuild
 // while keeping the same IP, which otherwise makes ssh abort with "REMOTE HOST
@@ -2988,12 +2776,12 @@ func TestBuildConfigBlock_LocalPinsManagedKnownHosts(t *testing.T) {
 	if err != nil {
 		t.Fatalf("collectSetupSshFlags: %v", err)
 	}
-	if f.knownHosts != domain.ManagedKnownHostsPath() {
-		t.Errorf("knownHosts = %q, want the managed path %q", f.knownHosts, domain.ManagedKnownHostsPath())
+	if f.KnownHosts != domain.ManagedKnownHostsPath() {
+		t.Errorf("knownHosts = %q, want the managed path %q", f.KnownHosts, domain.ManagedKnownHostsPath())
 	}
-	f.alias, f.user = "myws", "devuser"
+	f.Alias, f.User = "myws", "devuser"
 
-	block, err := buildConfigBlock(sshdefaults.ModeLocal, f, installResult{hostname: "172.25.1.30"}, sshdefaults.KindWorkspace, "myws")
+	block, err := service.BuildConfigBlock(sshdefaults.ModeLocal, *f, "172.25.1.30", sshdefaults.KindWorkspace, "myws")
 	if err != nil {
 		t.Fatalf("buildConfigBlock(local): %v", err)
 	}
@@ -3005,57 +2793,6 @@ func TestBuildConfigBlock_LocalPinsManagedKnownHosts(t *testing.T) {
 		if !strings.Contains(block, want) {
 			t.Errorf("local block missing %q:\n%s", want, block)
 		}
-	}
-}
-
-// The exported remote block lands in another machine's ~/.ssh/config, so — like
-// IdentityFile — its known_hosts path must be ~-relative, never this host's.
-func TestEmitRemoteConfig_KnownHostsIsTildeRelative(t *testing.T) {
-	dir := t.TempDir()
-	keyPath := filepath.Join(dir, "id_devcontainer")
-	if err := os.WriteFile(keyPath, []byte("PRIV-KEY"), 0o600); err != nil {
-		t.Fatalf("write key: %v", err)
-	}
-	if err := os.WriteFile(keyPath+".pub", []byte("ssh-ed25519 PUB"), 0o644); err != nil {
-		t.Fatalf("write pub: %v", err)
-	}
-
-	f := &setupSshFlags{
-		alias:      "myws",
-		user:       "devuser",
-		key:        keyPath,
-		knownHosts: filepath.Join(dir, "known_hosts"),
-		remote:     "user@host",
-		container:  "myws-devcontainer-ssh",
-	}
-
-	orig := os.Stdout
-	r, w, err := os.Pipe()
-	if err != nil {
-		t.Fatalf("os.Pipe: %v", err)
-	}
-	os.Stdout = w
-	emitErr := emitRemoteConfig(service.SshService{Report: console}, f, sshdefaults.KindWorkspace, "myws")
-	_ = w.Close()
-	os.Stdout = orig
-	if emitErr != nil {
-		t.Fatalf("emitRemoteConfig: %v", emitErr)
-	}
-	out, err := io.ReadAll(r)
-	if err != nil {
-		t.Fatalf("read captured stdout: %v", err)
-	}
-	got := string(out)
-
-	if !strings.Contains(got, "UserKnownHostsFile "+sshdefaults.RemoteKnownHostsPath) {
-		t.Errorf("remote block should point at %s:\n%s", sshdefaults.RemoteKnownHostsPath, got)
-	}
-	if strings.Contains(got, dir) {
-		t.Errorf("remote output must not leak this host's absolute paths:\n%s", got)
-	}
-	// The rewrite is local to the render; f keeps this host's managed path.
-	if f.knownHosts == sshdefaults.RemoteKnownHostsPath {
-		t.Error("emitRemoteConfig mutated f.knownHosts")
 	}
 }
 
@@ -3130,8 +2867,6 @@ func TestSSHAndForwardCommandsRegisterFlagCompletions(t *testing.T) {
 		{path: []string{"access", "ssh", "via"}, flags: []string{"user"}},
 		{path: []string{"access", "forward"}, flags: []string{"user", "alias", "container"}},
 		{path: []string{"access", "forward", "via"}, flags: []string{"user", "alias"}},
-		{path: []string{"agent", "ssh"}, flags: []string{"user", "container"}},
-		{path: []string{"agent", "ssh", "via"}, flags: []string{"user"}},
 		{path: []string{"agent", "forward"}, flags: []string{"user", "alias", "container"}},
 		{path: []string{"agent", "forward", "via"}, flags: []string{"user", "alias"}},
 	}

@@ -206,20 +206,15 @@ func (s ConfigService) ExportConfigYAML(cwd string) ([]byte, error) {
 	return yaml.Marshal(cfg)
 }
 
-// ParseConfigYAML unmarshals and validates raw YAML into a config.
+// ParseConfigYAML unmarshals raw YAML into a config and runs the same field
+// checks as generation (domain.ValidateConfigFields).
 func (s ConfigService) ParseConfigYAML(data []byte) (*types.DevcontainerConfig, error) {
 	var cfg types.DevcontainerConfig
 	if err := yaml.Unmarshal(data, &cfg); err != nil {
 		return nil, fmt.Errorf("invalid yaml: %w", err)
 	}
-	if !domain.IsValidDockerName(cfg.Workspace) {
-		return nil, fmt.Errorf("invalid workspace name: %s", cfg.Workspace)
-	}
-	if cfg.Image != "" && !domain.IsValidImageName(cfg.Image) {
-		return nil, fmt.Errorf("invalid image name: %s", cfg.Image)
-	}
-	if cfg.Compose.Subnet != "" && !domain.IsValidCidr(cfg.Compose.Subnet) {
-		return nil, fmt.Errorf("invalid CIDR: %s", cfg.Compose.Subnet)
+	if err := domain.ValidateConfigFields(&cfg); err != nil {
+		return nil, err
 	}
 	return &cfg, nil
 }

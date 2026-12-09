@@ -2,12 +2,12 @@
 
 Every project runs on a private `/28` bridge network (`<workspace>-network`) with **zero host ports published by default** (including internal SSH on port `22`). A tunnel works in both directions: from `127.0.0.1` here into the container (the common case) and from the container's loopback back to something running on this machine.
 
-## Command execution priority: `agent exec` vs `agent ssh`
+## Command execution priority: `agent exec` vs `access ssh`
 
-- **Container is local -> prioritize `agent exec -- <cmd>`**: uses `docker exec`, needs no `sshd`, runs directly as `devuser`, and has zero SSH overhead. Use `agent ssh -- <cmd>` locally only when you genuinely need SSH features (`ssh-agent` forwarding, SSH PTY semantics, `scp`, or a tool calling `ssh`).
-- **Container is on a remote Docker host (`via`) -> prioritize `agent ssh via <user@host> <container> -- <cmd>`**: runs ephemerally as `devuser` without touching `~/.ssh/` (`access shell via <user@host> <container> --user devuser -- <cmd>` is the fallback when the target container has no `sshd`). If the user wants another machine set up with the managed key, point them to `devcontainer-cli config ssh-key --export <user@host>`.
+- **Container is local -> prioritize `agent exec -- <cmd>`**: uses `docker exec`, needs no `sshd`, runs directly as `devuser`, and has zero SSH overhead. Use `access ssh --no-interactive -- <cmd>` locally only when you genuinely need SSH features (`ssh-agent` forwarding, SSH PTY semantics, `scp`, or a tool calling `ssh`).
+- **Container is on a remote Docker host (`via`) -> prioritize `access ssh via <user@host> <container> --no-interactive -- <cmd>`**: runs ephemerally as `devuser` without touching `~/.ssh/` (`access shell via <user@host> <container> --user devuser -- <cmd>` is the fallback when the target container has no `sshd`). If the user wants another machine set up with the managed key, point them to `devcontainer-cli config ssh-key --export <user@host>`.
 
-Note: `agent ssh` and `agent forward` run `--ephemeral` by default — they automatically inject the shared managed public key (`id_devcontainer`) into the container and dial port `22` without reading or mutating `~/.ssh/config` or `known_hosts`.
+Note: `access ssh` and `agent forward` run `--ephemeral` by default — they automatically inject the shared managed public key (`id_devcontainer`) into the container and dial port `22` without reading or mutating `~/.ssh/config` or `known_hosts`.
 
 ## From here into the container
 

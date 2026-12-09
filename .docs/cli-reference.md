@@ -473,37 +473,6 @@ Spin up an ephemeral container from a prebuilt or named image (no project files)
 | `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
 | `--volumes` |  | stringSlice | `[]` | Volume mounts (e.g. myvol:/workspace); repeatable or comma-separated |
 
-## `devcontainer-cli agent ssh`
-
-Open an SSH session into the project's devcontainer
-
-### Banderas
-
-| Bandera | Atajo | Tipo | Por defecto | Descripción |
-|---|---|---|---|---|
-| `--container` | -c | string | - | Explicit target container name (managed by devcontainer-cli) |
-| `--ephemeral` |  | bool | `true` | Connect directly via SSH without modifying ~/.ssh/config or relying on existing Host blocks (--ephemeral=false opts into ~/.ssh/devcontainer-cli.config) |
-| `--key` |  | string | - | Private key path (default: the shared managed key under the CLI config dir) |
-| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
-| `--no-interactive` |  | bool | `false` | Non-interactive mode (fail instead of prompting) |
-| `--user` |  | string | `devuser` | SSH user inside the container |
-| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
-
-## `devcontainer-cli agent ssh via`
-
-Open an SSH session into a container on a remote Docker host
-
-### Banderas
-
-| Bandera | Atajo | Tipo | Por defecto | Descripción |
-|---|---|---|---|---|
-| `--ephemeral` |  | bool | `true` | Connect directly via SSH without modifying ~/.ssh/config or relying on existing Host blocks (--ephemeral=false opts into ~/.ssh/devcontainer-cli.config) |
-| `--key` |  | string | - | Private key path (default: the shared managed key under the CLI config dir) |
-| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
-| `--no-interactive` |  | bool | `false` | Non-interactive mode (fail instead of prompting) |
-| `--user` |  | string | `devuser` | SSH user inside the container |
-| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
-
 ## `devcontainer-cli config`
 
 Manage global CLI settings, skills, shared volumes, and maintenance

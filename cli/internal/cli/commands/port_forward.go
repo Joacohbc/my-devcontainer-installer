@@ -2,12 +2,7 @@ package commands
 
 import (
 	"fmt"
-	"net"
-	"os"
-	"path/filepath"
-	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/joacohbc/my-devcontainer-installer/cli/internal/cli/pick"
@@ -144,53 +139,11 @@ func addForwardViaFlags(cmd *cobra.Command) {
 	registerViaUserCompletion(cmd)
 }
 
-// extractContainerPorts parses Docker `ps` `.Ports` entries (such as
-// "22/tcp, 3000/tcp, 127.0.0.1:8080->80/tcp") into unique container-side TCP
-// port strings, excluding sshdefaults.Port and invalid/non-TCP entries.
-func extractContainerPorts(portsField string) []string {
-	var ports []string
-	seen := make(map[string]bool)
-	for _, token := range strings.Split(portsField, ",") {
-		entry := strings.TrimSpace(token)
-		if entry == "" {
-			continue
-		}
-		if _, afterArrow, hasArrow := strings.Cut(entry, "->"); hasArrow {
-			entry = afterArrow
-		}
-		portProto, found := strings.CutSuffix(entry, "/tcp")
-		if !found {
-			continue
-		}
-		n, err := strconv.Atoi(strings.TrimSpace(portProto))
-		if err != nil || n <= 0 || n > 65535 {
-			continue
-		}
-		p := strconv.Itoa(n)
-		if p == sshdefaults.Port || seen[p] {
-			continue
-		}
-		seen[p] = true
-		ports = append(ports, p)
-	}
-	return ports
-}
-
-func hasReversePrefix(spec string) bool {
-	trimmed := strings.TrimSpace(spec)
-	for _, p := range reversePrefixes {
-		if len(trimmed) >= len(p) && strings.EqualFold(trimmed[:len(p)], p) {
-			return true
-		}
-	}
-	return false
-}
-
 // filterPortSuggestions filters port candidates against toComplete, preserving
 // any leading "reverse:" or "r:" direction prefix typed by the user.
 func filterPortSuggestions(ports []string, toComplete string) []string {
 	prefix := ""
-	for _, candidatePrefix := range reversePrefixes {
+	for _, candidatePrefix := range service.ReversePrefixes {
 		if len(toComplete) >= len(candidatePrefix) && strings.EqualFold(toComplete[:len(candidatePrefix)], candidatePrefix) {
 			prefix = toComplete[:len(candidatePrefix)]
 			break
@@ -199,7 +152,7 @@ func filterPortSuggestions(ports []string, toComplete string) []string {
 	var suggestions []string
 	for _, p := range ports {
 		candidate := p
-		if prefix != "" && !hasReversePrefix(p) {
+		if prefix != "" && !service.HasReversePrefix(p) {
 			candidate = prefix + p
 		}
 		if strings.HasPrefix(candidate, toComplete) {
@@ -212,7 +165,7 @@ func filterPortSuggestions(ports []string, toComplete string) []string {
 func containerPortsFor(host, containerName string) []string {
 	for _, c := range listAllContainersForCompletion(host) {
 		if c.Name == containerName {
-			return extractContainerPorts(c.Ports)
+			return service.ExtractContainerPorts(c.Ports)
 		}
 	}
 	return nil
@@ -265,198 +218,6 @@ func completeForwardArgs(cmd *cobra.Command, args []string, toComplete string) (
 	}
 
 	return filterPortSuggestions(ports, toComplete), cobra.ShellCompDirectiveNoFileComp
-}
-
-type parsedMapping struct {
-	// bindAddress is where the tunnel listens on this machine; empty keeps the
-	// loopback default.
-	bindAddress   string
-	localPort     int
-	targetHost    string
-	containerPort int
-	reverse       bool
-}
-
-// reversePrefixes mark a single spec as a host→container tunnel, whatever
-// --reverse says. Having the direction inside the spec is what lets one
-// comma-separated list ('3000,reverse:5432') mix both, and what lets a profile
-// or a project's forward_ports declare a reverse tunnel at all — those are
-// plain strings with nowhere to put a flag.
-var reversePrefixes = []string{"reverse:", "r:"}
-
-// splitDirection strips an optional direction prefix, returning the remaining
-// mapping and whether the tunnel is reverse. Without a prefix the caller's
-// default (the --reverse flag) decides.
-func splitDirection(spec string, defaultReverse bool) (string, bool) {
-	trimmed := strings.TrimSpace(spec)
-	for _, prefix := range reversePrefixes {
-		if len(trimmed) >= len(prefix) && strings.EqualFold(trimmed[:len(prefix)], prefix) {
-			return strings.TrimSpace(trimmed[len(prefix):]), true
-		}
-	}
-	return trimmed, defaultReverse
-}
-
-func parsePort(value, label string) (int, error) {
-	n, err := strconv.Atoi(strings.TrimSpace(value))
-	if err != nil || n <= 0 || n > 65535 {
-		return 0, fmt.Errorf("invalid %s: %s", label, value)
-	}
-	return n, nil
-}
-
-// parsePortMapping resolves one tunnel spec. The port fields keep the same
-// meaning in both directions — the first is always this machine's port and the
-// last always the container's — so only the arrow flips: 'reverse:8080:80'
-// makes the container reach this machine's 8080 on its own port 80.
-func parsePortMapping(mapping, defaultService string, defaultReverse bool) (parsedMapping, error) {
-	mapping, reverse := splitDirection(mapping, defaultReverse)
-	if reverse && defaultService != "" {
-		return parsedMapping{}, fmt.Errorf("the target service names a compose service inside the container network, which a reverse tunnel never dials; use the 'reverse:LOCAL:HOST:CONTAINER' form to name a host reachable from this machine")
-	}
-	bind, mapping := splitBindAddress(mapping)
-	if bind != "" && reverse {
-		return parsedMapping{}, fmt.Errorf("a bind address (%s) cannot be used with a reverse tunnel: the container side is bound by its SSH server, which only listens on its own loopback (GatewayPorts=no); drop the address, or forward without 'reverse:'", bind)
-	}
-	parsed, err := parsePortFields(mapping, defaultService, reverse)
-	if err != nil {
-		return parsedMapping{}, err
-	}
-	parsed.bindAddress = bind
-	return parsed, nil
-}
-
-// splitBindAddress strips a leading listen address from a forward spec, the
-// way ssh -L takes one: '0.0.0.0:8000:8000' listens on every interface here,
-// '100.64.0.1:8000:8000' on that address only. It is recognised only as an IP
-// literal (an IPv6 one in brackets), which is what keeps it from colliding with
-// 'LOCAL:HOST:CONTAINER': a local port is never an IP, and a leading host name
-// is not accepted here at all.
-func splitBindAddress(mapping string) (string, string) {
-	if strings.HasPrefix(mapping, "[") {
-		end := strings.Index(mapping, "]:")
-		if end < 0 {
-			return "", mapping
-		}
-		if ip := net.ParseIP(mapping[1:end]); ip == nil || ip.To4() != nil {
-			return "", mapping
-		}
-		return mapping[:end+1], mapping[end+2:]
-	}
-	first, rest, found := strings.Cut(mapping, ":")
-	if !found {
-		return "", mapping
-	}
-	first = strings.TrimSpace(first)
-	if ip := net.ParseIP(first); ip == nil || ip.To4() == nil {
-		return "", mapping
-	}
-	return first, rest
-}
-
-// parsePortFields resolves the port fields of a spec once its direction prefix
-// and bind address are gone.
-func parsePortFields(mapping, defaultService string, reverse bool) (parsedMapping, error) {
-	parts := strings.Split(mapping, ":")
-	for i := range parts {
-		parts[i] = strings.TrimSpace(parts[i])
-	}
-	switch len(parts) {
-	case 1:
-		port, err := parsePort(parts[0], "port")
-		if err != nil {
-			return parsedMapping{}, err
-		}
-		host := defaultService
-		if host == "" {
-			host = "localhost"
-		}
-		return parsedMapping{localPort: port, targetHost: host, containerPort: port, reverse: reverse}, nil
-	case 2:
-		local, err := parsePort(parts[0], "local port")
-		if err != nil {
-			return parsedMapping{}, err
-		}
-		container, err := parsePort(parts[1], "container port")
-		if err != nil {
-			return parsedMapping{}, err
-		}
-		host := defaultService
-		if host == "" {
-			host = "localhost"
-		}
-		return parsedMapping{localPort: local, targetHost: host, containerPort: container, reverse: reverse}, nil
-	case 3:
-		local, err := parsePort(parts[0], "local port")
-		if err != nil {
-			return parsedMapping{}, err
-		}
-		targetHost := parts[1]
-		if targetHost == "" {
-			return parsedMapping{}, fmt.Errorf("invalid target host: empty string")
-		}
-		container, err := parsePort(parts[2], "container port")
-		if err != nil {
-			return parsedMapping{}, err
-		}
-		if defaultService != "" && defaultService != targetHost {
-			return parsedMapping{}, fmt.Errorf("conflicting target hosts: mapping specifies '%s' but service target is '%s'", targetHost, defaultService)
-		}
-		return parsedMapping{localPort: local, targetHost: targetHost, containerPort: container, reverse: reverse}, nil
-	default:
-		return parsedMapping{}, fmt.Errorf("invalid port mapping format: %s", mapping)
-	}
-}
-
-func parsePortsList(value string, defaultReverse bool) ([]parsedMapping, error) {
-	var mappings []parsedMapping
-	for _, item := range strings.Split(value, ",") {
-		if t := strings.TrimSpace(item); t != "" {
-			m, err := parsePortMapping(t, "", defaultReverse)
-			if err != nil {
-				return nil, err
-			}
-			mappings = append(mappings, m)
-		}
-	}
-	if len(mappings) == 0 {
-		return nil, fmt.Errorf("no ports specified")
-	}
-	return mappings, nil
-}
-
-var hostLineRe = regexp.MustCompile(`(?i)^[ \t]*host[ \t]+([^#]+)`)
-
-func parseSSHConfigContent(content string) []string {
-	var hosts []string
-	seen := map[string]bool{}
-	for _, line := range strings.Split(content, "\n") {
-		trimmed := strings.TrimSpace(line)
-		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
-			continue
-		}
-		m := hostLineRe.FindStringSubmatch(line)
-		if m == nil {
-			continue
-		}
-		for _, p := range strings.Fields(strings.TrimSpace(m[1])) {
-			if p != "" && !strings.Contains(p, "*") && !strings.Contains(p, "?") && !seen[p] {
-				seen[p] = true
-				hosts = append(hosts, p)
-			}
-		}
-	}
-	return hosts
-}
-
-func getSSHAliases() []string {
-	home, _ := os.UserHomeDir()
-	p := filepath.Join(home, ".ssh", "config")
-	data, err := os.ReadFile(p)
-	if err != nil {
-		return nil
-	}
-	return parseSSHConfigContent(string(data))
 }
 
 func ownSSHAlias(containerName string, aliases []string) string {
@@ -574,7 +335,7 @@ func buildTunnelsInteractive(opts forwardOptions) ([]service.Tunnel, error) {
 	}
 	var aliases []string
 	if !opts.ephemeral {
-		aliases = getSSHAliases()
+		aliases = knownSSHAliases()
 	}
 	var tunnels []service.Tunnel
 	jumpHost := opts.alias
@@ -597,31 +358,31 @@ func buildTunnelsInteractive(opts forwardOptions) ([]service.Tunnel, error) {
 		}
 
 		portsStr, ierr := console.AskDefault(fmt.Sprintf("Ports to forward from '%s' (e.g. 3000, 8080:80, 100.64.0.1:8080:80, reverse:5432):", container.Name), "", func(v string) error {
-			_, e := parsePortsList(v, opts.reverse)
+			_, e := service.ParseTunnelSpecs(v, opts.reverse)
 			return e
 		})
 		if ierr != nil {
 			return nil, ierr
 		}
-		mappings, _ := parsePortsList(portsStr, opts.reverse)
+		mappings, _ := service.ParseTunnelSpecs(portsStr, opts.reverse)
 		for _, mapping := range mappings {
 			// A reverse tunnel is opened by the SSH server, so it can only ever
 			// listen inside the container the alias connects to. Reaching
 			// another container through it as a jump host works one way only.
-			if mapping.reverse && targetHost != "localhost" {
+			if mapping.Reverse && targetHost != "localhost" {
 				return nil, fmt.Errorf("cannot open a reverse tunnel into '%s': it is reached through the jump host '%s', and a reverse tunnel listens inside the container it connects to. Select a devcontainer with its own SSH alias instead", container.Name, alias)
 			}
 			tunnelTargetHost := targetHost
 			if targetHost == "localhost" {
-				tunnelTargetHost = mapping.targetHost
-			} else if mapping.targetHost != "localhost" && mapping.targetHost != targetHost {
-				return nil, fmt.Errorf("conflicting target hosts: mapping specifies '%s' but selected container target is '%s'", mapping.targetHost, targetHost)
+				tunnelTargetHost = mapping.TargetHost
+			} else if mapping.TargetHost != "localhost" && mapping.TargetHost != targetHost {
+				return nil, fmt.Errorf("conflicting target hosts: mapping specifies '%s' but selected container target is '%s'", mapping.TargetHost, targetHost)
 			}
 			tunnel := service.Tunnel{
-				BindAddress:    mapping.bindAddress,
-				LocalPort:      mapping.localPort,
-				ContainerPort:  mapping.containerPort,
-				Reverse:        mapping.reverse,
+				BindAddress:    mapping.BindAddress,
+				LocalPort:      mapping.LocalPort,
+				ContainerPort:  mapping.ContainerPort,
+				Reverse:        mapping.Reverse,
 				TargetHost:     tunnelTargetHost,
 				Alias:          alias,
 				ContainerName:  container.Name,
@@ -779,7 +540,7 @@ func openInteractiveTunnels(opts forwardOptions) error {
 }
 
 func openSingleTunnel(opts forwardOptions, portMapping string) error {
-	mapping, err := parsePortMapping(portMapping, opts.serviceFlag, opts.reverse)
+	mapping, err := service.ParseTunnelSpec(portMapping, opts.serviceFlag, opts.reverse)
 	if err != nil {
 		return err
 	}
@@ -792,27 +553,27 @@ func openSingleTunnel(opts forwardOptions, portMapping string) error {
 			return cerr
 		}
 		tunnel, err = pfSvc.BuildEphemeralTunnel(service.Tunnel{
-			BindAddress:   mapping.bindAddress,
-			LocalPort:     mapping.localPort,
-			ContainerPort: mapping.containerPort,
-			Reverse:       mapping.reverse,
-			TargetHost:    mapping.targetHost,
+			BindAddress:   mapping.BindAddress,
+			LocalPort:     mapping.LocalPort,
+			ContainerPort: mapping.ContainerPort,
+			Reverse:       mapping.Reverse,
+			TargetHost:    mapping.TargetHost,
 			ContainerName: containerName,
 		}, opts.user, opts.keyPath)
 		if err != nil {
 			return err
 		}
 	} else {
-		alias, containerName, terr := resolveTunnelTarget(opts.alias, mapping.targetHost, opts.interactive)
+		alias, containerName, terr := resolveTunnelTarget(opts.alias, mapping.TargetHost, opts.interactive)
 		if terr != nil {
 			return terr
 		}
 		tunnel = service.Tunnel{
-			BindAddress:    mapping.bindAddress,
-			LocalPort:      mapping.localPort,
-			ContainerPort:  mapping.containerPort,
-			Reverse:        mapping.reverse,
-			TargetHost:     mapping.targetHost,
+			BindAddress:    mapping.BindAddress,
+			LocalPort:      mapping.LocalPort,
+			ContainerPort:  mapping.ContainerPort,
+			Reverse:        mapping.Reverse,
+			TargetHost:     mapping.TargetHost,
 			Alias:          alias,
 			ContainerName:  containerName,
 			IsDevcontainer: true,
@@ -846,7 +607,7 @@ func runPortForwardVia(cmd *cobra.Command, args []string) error {
 			if strings.TrimSpace(v) == "" {
 				return fmt.Errorf("port mapping is required")
 			}
-			_, perr := parsePortMapping(v, "", reverse)
+			_, perr := service.ParseTunnelSpec(v, "", reverse)
 			return perr
 		})
 		if err != nil {
@@ -854,7 +615,7 @@ func runPortForwardVia(cmd *cobra.Command, args []string) error {
 		}
 	}
 
-	mapping, err := parsePortMapping(portMapping, "", reverse)
+	mapping, err := service.ParseTunnelSpec(portMapping, "", reverse)
 	if err != nil {
 		return err
 	}
@@ -864,11 +625,11 @@ func runPortForwardVia(cmd *cobra.Command, args []string) error {
 		user, _ := cmd.Flags().GetString("user")
 		svc := service.PortForwardService{Report: console}
 		tunnel, err := svc.BuildEphemeralTunnelVia(service.Tunnel{
-			BindAddress:   mapping.bindAddress,
-			LocalPort:     mapping.localPort,
-			ContainerPort: mapping.containerPort,
-			Reverse:       mapping.reverse,
-			TargetHost:    mapping.targetHost,
+			BindAddress:   mapping.BindAddress,
+			LocalPort:     mapping.LocalPort,
+			ContainerPort: mapping.ContainerPort,
+			Reverse:       mapping.Reverse,
+			TargetHost:    mapping.TargetHost,
 			ContainerName: containerName,
 		}, user, keyPath, viaHost)
 		if err != nil {
@@ -887,11 +648,11 @@ func runPortForwardVia(cmd *cobra.Command, args []string) error {
 	}
 
 	tunnel := service.Tunnel{
-		BindAddress:    mapping.bindAddress,
-		LocalPort:      mapping.localPort,
-		ContainerPort:  mapping.containerPort,
-		Reverse:        mapping.reverse,
-		TargetHost:     mapping.targetHost,
+		BindAddress:    mapping.BindAddress,
+		LocalPort:      mapping.LocalPort,
+		ContainerPort:  mapping.ContainerPort,
+		Reverse:        mapping.Reverse,
+		TargetHost:     mapping.TargetHost,
 		Alias:          alias,
 		ContainerName:  containerName,
 		IsDevcontainer: true,
@@ -914,9 +675,9 @@ func forwardConfiguredPorts(opts forwardOptions) (bool, error) {
 		return false, nil
 	}
 
-	mappings := make([]parsedMapping, 0, len(config.ForwardPorts))
+	mappings := make([]service.TunnelSpec, 0, len(config.ForwardPorts))
 	for _, spec := range config.ForwardPorts {
-		mapping, perr := parsePortMapping(spec, opts.serviceFlag, opts.reverse)
+		mapping, perr := service.ParseTunnelSpec(spec, opts.serviceFlag, opts.reverse)
 		if perr != nil {
 			return false, fmt.Errorf("configured forward port %q: %w", spec, perr)
 		}
@@ -932,11 +693,11 @@ func forwardConfiguredPorts(opts forwardOptions) (bool, error) {
 		}
 		for _, mapping := range mappings {
 			built, berr := pfSvc.BuildEphemeralTunnel(service.Tunnel{
-				BindAddress:   mapping.bindAddress,
-				LocalPort:     mapping.localPort,
-				ContainerPort: mapping.containerPort,
-				Reverse:       mapping.reverse,
-				TargetHost:    mapping.targetHost,
+				BindAddress:   mapping.BindAddress,
+				LocalPort:     mapping.LocalPort,
+				ContainerPort: mapping.ContainerPort,
+				Reverse:       mapping.Reverse,
+				TargetHost:    mapping.TargetHost,
 				ContainerName: containerName,
 			}, opts.user, opts.keyPath)
 			if berr != nil {
@@ -945,17 +706,17 @@ func forwardConfiguredPorts(opts forwardOptions) (bool, error) {
 			tunnels = append(tunnels, built)
 		}
 	} else {
-		alias, containerName, terr := resolveTunnelTarget(opts.alias, mappings[0].targetHost, opts.interactive)
+		alias, containerName, terr := resolveTunnelTarget(opts.alias, mappings[0].TargetHost, opts.interactive)
 		if terr != nil {
 			return false, terr
 		}
 		for _, mapping := range mappings {
 			tunnels = append(tunnels, service.Tunnel{
-				BindAddress:    mapping.bindAddress,
-				LocalPort:      mapping.localPort,
-				ContainerPort:  mapping.containerPort,
-				Reverse:        mapping.reverse,
-				TargetHost:     mapping.targetHost,
+				BindAddress:    mapping.BindAddress,
+				LocalPort:      mapping.LocalPort,
+				ContainerPort:  mapping.ContainerPort,
+				Reverse:        mapping.Reverse,
+				TargetHost:     mapping.TargetHost,
 				Alias:          alias,
 				ContainerName:  containerName,
 				IsDevcontainer: true,
@@ -988,7 +749,7 @@ func resolveTunnelTarget(alias, fallbackContainer string, interactive bool) (str
 		candidate = container.Name
 	}
 
-	aliases := getSSHAliases()
+	aliases := knownSSHAliases()
 	switch {
 	case slices.Contains(aliases, candidate):
 		return candidate, containerName, nil
@@ -1023,4 +784,10 @@ func resolveTunnelTarget(alias, fallbackContainer string, interactive bool) (str
 		}
 		return chosen.Value, containerName, nil
 	}
+}
+
+// knownSSHAliases lists the Host aliases of both the CLI-managed SSH config
+// and the user's ~/.ssh/config, where the managed blocks are not.
+func knownSSHAliases() []string {
+	return service.SshService{Report: console}.ConfigHostAliasesFromDisk()
 }
