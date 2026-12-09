@@ -412,6 +412,7 @@ Any compose verb the wrappers do not cover, scoped to this project:
 A throwaway container with no project to configure:
 
     devcontainer-cli agent run --profile nodejs --name scratch
+    devcontainer-cli agent run --profile go --name go-task --shared-volumes golang
     devcontainer-cli agent destroy --container scratch --yes
 
 `agent run --profile` only accepts a `[remote]`-tagged id (`base` for no
@@ -436,26 +437,35 @@ Global config, profiles and shared logins:
     devcontainer-cli config skill add <id> --ref owner/repo   # define your own
     devcontainer-cli config alias set ll "ls -la" # aliases for containers mounting aliases volume
     devcontainer-cli config volume list           # list reusable module shared volumes and status
-    devcontainer-cli config volume create <ids>   # create shared volumes (or --all)
+    devcontainer-cli config volume create <ids>   # create shared volumes (pass IDs or --all with --no-interactive)
     devcontainer-cli config volume clean <ids>    # remove shared volumes (--dry-run, --yes, --all)
-    devcontainer-cli config volume sync           # sync host tool logins (.claude, .config/gh, ...) into shared volumes
+    devcontainer-cli config volume sync           # sync host tool logins (.claude, .config/gh, ...) into shared volumes (--force --yes to overwrite)
     devcontainer-cli config volume backup         # back up shared volumes to a zip file
     devcontainer-cli config volume restore <zip>  # restore shared volumes from a backup zip
 
-`config volume sync` seeds reusable per-module shared Docker volumes from this
-machine's tool configs (`~/.claude`, `~/.config/gh`, …) so logins persist across
-opted-in containers. It copies credentials into volumes — only run it when the
-user asks for it, and never as a side effect of another task.
+Reusable per-module shared volumes (`devcontainer-vol-<id>`) are **opt-in by
+default**: none are mounted unless requested via `--shared-volumes <ids|all>`
+(or `shared_volumes:` in `profile.yml`; `--shared-volumes none` clears them).
+They survive `workspace down -v`, `agent destroy`, and plain `config clean
+volumes`; removing them requires `config volume clean --dry-run` + `--yes` (or
+`config clean volumes --shared` / `config clean all --shared`) with explicit
+user confirmation. `config volume sync` copies host credentials into volumes —
+only run it when the user asks for it, and never as a side effect of another
+task.
 
 Targeted cleanup across the machine, one category at a time:
 
     devcontainer-cli config clean --dry-run           # preview across all categories
-    devcontainer-cli config clean containers --dry-run
-    devcontainer-cli config clean images --dry-run
+    devcontainer-cli config clean all --dry-run       # preview every category (add --shared for devcontainer-vol-*)
+    devcontainer-cli config clean catalog --dry-run   # preview stale catalog entries
+    devcontainer-cli config clean containers --no-interactive --yes  # only after preview + user confirmation
+    devcontainer-cli config clean images --no-interactive --yes      # only after preview + user confirmation
+    devcontainer-cli config clean volumes --no-interactive --yes     # project volumes only (add --shared for devcontainer-vol-*)
 
 Every `config clean` subcommand touches only resources this CLI created (they carry a
-managed label). Always run `--dry-run` first, show the user what would go, and
-wait for explicit confirmation before passing `--yes` (especially for `all`).
+managed label). Always preview with `config clean --dry-run` (or `config clean all --dry-run`),
+show the user what would go, and wait for explicit confirmation before passing `--yes`
+(especially for `all` or `--shared`).
 
 ## Rules
 
@@ -472,6 +482,10 @@ wait for explicit confirmation before passing `--yes` (especially for `all`).
   The container's `localhost` is its own; nothing on this machine answers there
   by default. Open the reverse tunnel instead of editing the project to publish
   a port, and never assume a host database is reachable because it runs.
+- **Per-module shared volumes are opt-in by default.** Never mount or sync them
+  unsolicited. Always get explicit user confirmation before running
+  `config volume clean --yes` (preview with `--dry-run` first),
+  `config volume sync` (copies host credentials), or `config clean --shared`.
 - **Require explicit user approval before installing third-party skills.**
   Only pass `--skills`, run `config skill install <id...>`, or enable
   `--skills-mode auto` when the user explicitly requests or approves those
@@ -496,7 +510,7 @@ wait for explicit confirmation before passing `--yes` (especially for `all`).
   Node. An error telling you to create a venv, pass `--break-system-packages` or
   `apt install python3-xyz` means you used the wrong tool — switch, don't force
   it; the image already sets what `uv pip` needs.
-- **Nothing outside the workspace mount and `/home/devuser` survives** a
+- **Nothing outside the workspace mount and opted-in shared volumes survives** a
   recreate. Install-and-forget inside the container is fine for a one-off; a
   toolchain that must persist belongs in `--modules` and a re-run of `agent create`.
 - **Changing the image is a host-side action.** Adding a module, a service or a
