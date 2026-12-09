@@ -257,7 +257,7 @@ func (s SshSetupService) ensureStack(req *SshSetupRequest) error {
 	s.UI.Warn("Container '%s' not running.", req.Container)
 
 	if req.ContainerExplicit || req.ComposeFile == "" {
-		return fmt.Errorf("container '%s' is not running. Start it with 'devcontainer-cli container start %s'", req.Container, req.Container)
+		return containerNotRunningError(*req)
 	}
 	composePath := filepath.Join(req.Cwd, req.ComposeFile)
 	if _, err := os.Stat(composePath); err != nil {
@@ -282,6 +282,16 @@ func (s SshSetupService) ensureStack(req *SshSetupRequest) error {
 		return fmt.Errorf("container failed to start")
 	}
 	return nil
+}
+
+// containerNotRunningError names the command that starts the container, but
+// only for the local daemon: 'container start' has no via form, so a remote
+// container is pointed at its own host instead.
+func containerNotRunningError(req SshSetupRequest) error {
+	if req.Via != "" {
+		return fmt.Errorf("container '%s' is not running on %s. Start it on that Docker host first", req.Container, req.Via)
+	}
+	return fmt.Errorf("container '%s' is not running. Start it with 'devcontainer-cli container start %s'", req.Container, req.Container)
 }
 
 func (s SshSetupService) ensureKey(keyPath string) error {
@@ -551,11 +561,11 @@ func (s SshSetupService) EmitRemoteConfig(req SshSetupRequest, kind sshdefaults.
 	}
 	priv, err := ssh.PrivateKey(req.Key)
 	if err != nil {
-		return err
+		return fmt.Errorf("could not read private key: %w", err)
 	}
 	pub, err := ssh.PublicKey(req.Key)
 	if err != nil {
-		return err
+		return fmt.Errorf("could not read public key: %w", err)
 	}
 	script := sshdefaults.RemoteExportScript(sshdefaults.RemoteExportOptions{PrivateKey: priv, PublicKey: pub, ConfigBlock: block})
 

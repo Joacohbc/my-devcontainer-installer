@@ -41,6 +41,7 @@ func ExtractContainerPorts(portsField string) []string {
 	return ports
 }
 
+// HasReversePrefix reports whether spec starts with a reverse direction prefix.
 func HasReversePrefix(spec string) bool {
 	trimmed := strings.TrimSpace(spec)
 	for _, p := range ReversePrefixes {
@@ -64,10 +65,10 @@ type TunnelSpec struct {
 
 // ReversePrefixes mark a single spec as a host→container tunnel, whatever
 // --reverse says. Having the direction inside the spec is what lets one
-// comma-separated list ('3000,Reverse:5432') mix both, and what lets a profile
+// comma-separated list ('3000,reverse:5432') mix both, and what lets a profile
 // or a project's forward_ports declare a reverse tunnel at all — those are
 // plain strings with nowhere to put a flag.
-var ReversePrefixes = []string{"Reverse:", "r:"}
+var ReversePrefixes = []string{"reverse:", "r:"}
 
 // splitTunnelDirection strips an optional direction prefix, returning the remaining
 // mapping and whether the tunnel is reverse. Without a prefix the caller's
@@ -93,16 +94,16 @@ func parseTunnelPort(value, label string) (int, error) {
 // ParseTunnelSpec resolves one port-forward tunnel spec (the grammar of
 // 'access forward', 'access ssh --ports' and forward_ports). The port fields keep the same
 // meaning in both directions — the first is always this machine's port and the
-// last always the container's — so only the arrow flips: 'Reverse:8080:80'
+// last always the container's — so only the arrow flips: 'reverse:8080:80'
 // makes the container reach this machine's 8080 on its own port 80.
 func ParseTunnelSpec(mapping, defaultService string, defaultReverse bool) (TunnelSpec, error) {
 	mapping, reverse := splitTunnelDirection(mapping, defaultReverse)
 	if reverse && defaultService != "" {
-		return TunnelSpec{}, fmt.Errorf("the target service names a compose service inside the container network, which a reverse tunnel never dials; use the 'Reverse:LOCAL:HOST:CONTAINER' form to name a host reachable from this machine")
+		return TunnelSpec{}, fmt.Errorf("the target service names a compose service inside the container network, which a reverse tunnel never dials; use the 'reverse:LOCAL:HOST:CONTAINER' form to name a host reachable from this machine")
 	}
 	bind, mapping := splitTunnelBindAddress(mapping)
 	if bind != "" && reverse {
-		return TunnelSpec{}, fmt.Errorf("a bind address (%s) cannot be used with a reverse tunnel: the container side is bound by its SSH server, which only listens on its own loopback (GatewayPorts=no); drop the address, or forward without 'Reverse:'", bind)
+		return TunnelSpec{}, fmt.Errorf("a bind address (%s) cannot be used with a reverse tunnel: the container side is bound by its SSH server, which only listens on its own loopback (GatewayPorts=no); drop the address, or forward without 'reverse:'", bind)
 	}
 	parsed, err := parseTunnelPortFields(mapping, defaultService, reverse)
 	if err != nil {
@@ -194,6 +195,7 @@ func parseTunnelPortFields(mapping, defaultService string, reverse bool) (Tunnel
 	}
 }
 
+// ParseTunnelSpecs parses a comma-separated list of tunnel specs.
 func ParseTunnelSpecs(value string, defaultReverse bool) ([]TunnelSpec, error) {
 	var mappings []TunnelSpec
 	for _, item := range strings.Split(value, ",") {

@@ -79,7 +79,7 @@ func TestBuildConfigBlock_RemoteNeedsNoKeyInstall(t *testing.T) {
 	}
 }
 
-// emitRemoteConfig hands over the shared managed key: it renders the export
+// EmitRemoteConfig hands over the shared managed key: it renders the export
 // snippet (embedding the private+public key bytes) plus a config block whose
 // IdentityFile uses the ~/.ssh form, never this host's absolute home path.
 func TestEmitRemoteConfig_ExportsSharedKey(t *testing.T) {
@@ -110,7 +110,7 @@ func TestEmitRemoteConfig_ExportsSharedKey(t *testing.T) {
 	_ = w.Close()
 	os.Stdout = orig
 	if emitErr != nil {
-		t.Fatalf("emitRemoteConfig: %v", emitErr)
+		t.Fatalf("EmitRemoteConfig: %v", emitErr)
 	}
 	out, err := io.ReadAll(r)
 	if err != nil {
@@ -136,7 +136,7 @@ func TestEmitRemoteConfig_ExportsSharedKey(t *testing.T) {
 	}
 	// f itself must stay untouched — the tilde rewrite is local to the render.
 	if f.Key != keyPath {
-		t.Errorf("emitRemoteConfig mutated f.Key to %q", f.Key)
+		t.Errorf("EmitRemoteConfig mutated req.Key to %q", f.Key)
 	}
 }
 
@@ -165,7 +165,7 @@ func TestResolveAliasConflict_AssumeYesOverwrites(t *testing.T) {
 	// A prompter that would explode if consulted proves assume-yes short-circuits.
 	got, err := ResolveAliasConflict(scriptedAliasPrompter{selectErr: errProbe}, f)
 	if err != nil {
-		t.Fatalf("resolveAliasConflict: %v", err)
+		t.Fatalf("ResolveAliasConflict: %v", err)
 	}
 	if got != AliasOverwrite {
 		t.Errorf("assume-yes action = %v, want AliasOverwrite", got)
@@ -179,7 +179,7 @@ func TestResolveAliasConflict_Overwrite(t *testing.T) {
 	f := &SshSetupRequest{Alias: "myws"}
 	got, err := ResolveAliasConflict(scriptedAliasPrompter{selectValue: "overwrite"}, f)
 	if err != nil {
-		t.Fatalf("resolveAliasConflict: %v", err)
+		t.Fatalf("ResolveAliasConflict: %v", err)
 	}
 	if got != AliasOverwrite {
 		t.Errorf("action = %v, want AliasOverwrite", got)
@@ -193,7 +193,7 @@ func TestResolveAliasConflict_Skip(t *testing.T) {
 	f := &SshSetupRequest{Alias: "myws"}
 	got, err := ResolveAliasConflict(scriptedAliasPrompter{selectValue: "skip"}, f)
 	if err != nil {
-		t.Fatalf("resolveAliasConflict: %v", err)
+		t.Fatalf("ResolveAliasConflict: %v", err)
 	}
 	if got != AliasSkip {
 		t.Errorf("action = %v, want AliasSkip", got)
@@ -206,7 +206,7 @@ func TestResolveAliasConflict_RenameUpdatesAlias(t *testing.T) {
 	f := &SshSetupRequest{Alias: "myws"}
 	got, err := ResolveAliasConflict(scriptedAliasPrompter{selectValue: "rename", renameTo: "myws-2"}, f)
 	if err != nil {
-		t.Fatalf("resolveAliasConflict: %v", err)
+		t.Fatalf("ResolveAliasConflict: %v", err)
 	}
 	if got != AliasRename {
 		t.Errorf("action = %v, want AliasRename", got)
@@ -264,7 +264,7 @@ func TestEmitRemoteConfig_KnownHostsIsTildeRelative(t *testing.T) {
 	_ = w.Close()
 	os.Stdout = orig
 	if emitErr != nil {
-		t.Fatalf("emitRemoteConfig: %v", emitErr)
+		t.Fatalf("EmitRemoteConfig: %v", emitErr)
 	}
 	out, err := io.ReadAll(r)
 	if err != nil {
@@ -280,7 +280,7 @@ func TestEmitRemoteConfig_KnownHostsIsTildeRelative(t *testing.T) {
 	}
 	// The rewrite is local to the render; f keeps this host's managed path.
 	if f.KnownHosts == sshdefaults.RemoteKnownHostsPath {
-		t.Error("emitRemoteConfig mutated f.KnownHosts")
+		t.Error("EmitRemoteConfig mutated req.KnownHosts")
 	}
 }
 
@@ -332,5 +332,58 @@ func TestResolveTarget_NoComposeUsesThePicker(t *testing.T) {
 	}
 	if req.Container != filepath.Base(dir)+"-"+sshdefaults.ServiceName && req.Container != domain.SanitizeDockerName(filepath.Base(dir), "devcontainer")+"-"+sshdefaults.ServiceName {
 		t.Errorf("container = %q, want the workspace devcontainer", req.Container)
+	}
+}
+
+// 'container start' only reaches the local daemon, so the hint must not name
+// it for a container behind 'access ssh via'.
+func TestContainerNotRunningError_NamesStartOnlyLocally(t *testing.T) {
+	local := containerNotRunningError(SshSetupRequest{Container: "box"}).Error()
+	if !strings.Contains(local, "devcontainer-cli container start box") {
+		t.Errorf("local hint = %q, want 'container start box'", local)
+	}
+	remote := containerNotRunningError(SshSetupRequest{Container: "box", Via: "me@host"}).Error()
+	if strings.Contains(remote, "container start") || !strings.Contains(remote, "me@host") {
+		t.Errorf("via hint = %q, want the remote host and no 'container start'", remote)
+	}
+}
+
+func TestReversePrefixesAreLowercase(t *testing.T) {
+	_, err := ParseTunnelSpec("reverse:0.0.0.0:8080:80", "", false)
+	if err == nil || !strings.Contains(err.Error(), "'reverse:'") {
+		t.Errorf("err = %v, want the documented lowercase 'reverse:' wording", err)
+	}
+	for _, p := range ReversePrefixes {
+		if p != strings.ToLower(p) {
+			t.Errorf("prefix %q is not lowercase", p)
+		}
+	}
+}
+
+func TestValidatePullProfile(t *testing.T) {
+	if err := RequireSingleProfile("nodejs"); err != nil {
+		t.Errorf("single profile rejected: %v", err)
+	}
+	if err := ValidatePullProfile("nodejs,go"); err == nil || !strings.Contains(err.Error(), "accepts exactly one profile") {
+		t.Errorf("err = %v, want the single-profile error", err)
+	}
+	if err := ValidatePullProfile("definitely-not-a-profile"); err == nil {
+		t.Error("unknown profile accepted")
+	}
+}
+
+func TestKeyExistsNeedsBothHalves(t *testing.T) {
+	key := filepath.Join(t.TempDir(), "id")
+	if err := os.WriteFile(key, []byte("k"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if (SshService{}).KeyExists(key) {
+		t.Error("KeyExists true without the .pub half")
+	}
+	if err := os.WriteFile(key+".pub", []byte("p"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if !(SshService{}).KeyExists(key) {
+		t.Error("KeyExists false with both halves")
 	}
 }
