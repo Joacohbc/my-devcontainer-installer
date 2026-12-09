@@ -391,7 +391,7 @@ func resolveSshTunnels(cmd *cobra.Command, alias, containerName string, interact
 		}
 		var err error
 		portsFlag, err = console.AskDefault("Ports to forward (e.g. 3000, 8080:80, 100.64.0.1:8080:80, reverse:5432):", "", func(v string) error {
-			_, e := parsePortsList(v, false)
+			_, e := service.ParseTunnelSpecs(v, false)
 			return e
 		})
 		if err != nil {
@@ -407,21 +407,21 @@ func resolveSshTunnels(cmd *cobra.Command, alias, containerName string, interact
 // goes the other way — the container reaches this machine's port — which is
 // why the direction lives in the spec rather than in a flag of its own here.
 func buildSshTunnels(portsFlag, alias, containerName string) ([]service.Tunnel, error) {
-	mappings, err := parsePortsList(portsFlag, false)
+	mappings, err := service.ParseTunnelSpecs(portsFlag, false)
 	if err != nil {
 		return nil, err
 	}
 	tunnels := make([]service.Tunnel, len(mappings))
 	for i, m := range mappings {
-		targetHost := m.targetHost
+		targetHost := m.TargetHost
 		if targetHost == "" {
 			targetHost = "localhost"
 		}
 		tunnels[i] = service.Tunnel{
-			BindAddress:    m.bindAddress,
-			LocalPort:      m.localPort,
-			ContainerPort:  m.containerPort,
-			Reverse:        m.reverse,
+			BindAddress:    m.BindAddress,
+			LocalPort:      m.LocalPort,
+			ContainerPort:  m.ContainerPort,
+			Reverse:        m.Reverse,
 			TargetHost:     targetHost,
 			Alias:          alias,
 			ContainerName:  containerName,

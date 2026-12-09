@@ -39,6 +39,18 @@ const (
 )
 
 func addGenerateFlags(cmd *cobra.Command) {
+	addConfigFlags(cmd)
+	f := cmd.Flags()
+	addInteractiveFlag(cmd)
+	f.Bool(flagForcePrompt, false, "Prompt even if config file exists")
+	f.Bool(flagForce, false, "Overwrite existing files without prompting")
+	addBuildFlag(cmd, false, "Run 'docker compose build/pull' after generating")
+	f.Bool(flagVersion, false, "Print the CLI version")
+}
+
+// addConfigFlags declares the flags that describe a project config, shared by
+// 'workspace init' and 'agent create' so the two cannot drift.
+func addConfigFlags(cmd *cobra.Command) {
 	f := cmd.Flags()
 	f.String(flagMode, "", "Build mode: custom (default, full local build), profiles (pull a prebuilt image), or image (use a reusable image)")
 	f.String(flagRegistry, "", "Container registry prefix for remote images (overrides global)")
@@ -54,11 +66,6 @@ func addGenerateFlags(cmd *cobra.Command) {
 	f.StringArray(flagScript, nil, "Custom script to add, as <path>[:build|start|service|manual] (default build); repeatable. build bakes it into the image, start runs once per container, service runs as background service on every start, manual only copies it to ~/post-script/")
 	f.String(flagSkills, "", "Comma-separated agent skills installed into the project workspace; implies the nodejs module. See 'config skill list' (built-in + your own)")
 	f.String(flagSkillsMode, "", "How the project's agent skills get installed: manual (default — you run 'install-skills') or auto (on every container start, writing into the workspace unprompted)")
-	addInteractiveFlag(cmd)
-	f.Bool(flagForcePrompt, false, "Prompt even if config file exists")
-	f.Bool(flagForce, false, "Overwrite existing files without prompting")
-	addBuildFlag(cmd, false, "Run 'docker compose build/pull' after generating")
-	f.Bool(flagVersion, false, "Print the CLI version")
 
 	completeProfileFunc := func(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
 		return completeCSV(toComplete, profileIDs(false)), cobra.ShellCompDirectiveNoFileComp
@@ -175,7 +182,7 @@ func parsePortsFlag(get func(string) (string, error)) []string {
 // a "reverse:" direction prefix, which compose knows nothing about.
 func validateForwardPorts(specs []string) error {
 	for _, spec := range specs {
-		if _, err := parsePortMapping(spec, "", false); err != nil {
+		if _, err := service.ParseTunnelSpec(spec, "", false); err != nil {
 			return fmt.Errorf("invalid forward port %q: %w", spec, err)
 		}
 	}
@@ -186,10 +193,12 @@ func populateProfileFlags(g *genFlags) error {
 	if g.profile == "" {
 		return nil
 	}
-	names := splitCSV(g.profile)
-	if g.mode == string(types.BuildModeProfiles) && len(names) > 1 {
-		return fmt.Errorf("mode=profiles accepts exactly one profile, got %q (multiple profiles can only be combined with mode=custom)", g.profile)
+	if g.mode == string(types.BuildModeProfiles) {
+		if err := service.RequireSingleProfile(g.profile); err != nil {
+			return err
+		}
 	}
+	names := splitCSV(g.profile)
 	p, err := catalog.ResolveComposed(names, domain.ProfileDirs()...)
 	if err != nil {
 		return err

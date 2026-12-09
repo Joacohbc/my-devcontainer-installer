@@ -490,7 +490,7 @@ Los agentes de IA que operan en proyectos bajo `devcontainer-cli` deben observar
 1. **Nunca tocar Docker directamente**: Queda terminantemente prohibido invocar `docker`, `docker compose` o `docker exec` desnudos. Toda interacción se realiza a través de `devcontainer-cli agent <verbo>`.
 2. **Ejecución obligatoria como usuario regular (`devuser`)**: La fachada `agent exec` fuerza la ejecución como `devuser`, evitando que se creen archivos propiedad de `root` en el checkout del host.
 3. **Cero prompts interactivos**: Los comandos del grupo `agent` tienen desactivada la interacción. Si falta un parámetro, fallan ruidosamente de inmediato en lugar de bloquear el proceso.
-4. **Modo Efímero por Defecto en SSH y Puertos**: Las operaciones `agent ssh` y `agent forward` activan `--ephemeral=true` por defecto, conectando directamente por IP y clave privada sin crear bloques `Host` ni modificar `~/.ssh/config` ni `~/.ssh/devcontainer-cli.config`, garantizando cero polución en el host.
+4. **Modo Efímero por Defecto en SSH y Puertos**: Las operaciones `access ssh` y `agent forward` activan `--ephemeral=true` por defecto, conectando directamente por IP y clave privada sin crear bloques `Host` ni modificar `~/.ssh/config` ni `~/.ssh/devcontainer-cli.config`, garantizando cero polución en el host.
 
 ---
 
@@ -569,14 +569,14 @@ devcontainer-cli config skill install agent-browser
 
 ---
 
-### Caso 2.5: Sesión SSH y Reenvío de Puertos Efímeros (`agent ssh` / `agent forward`)
+### Caso 2.5: Sesión SSH y Reenvío de Puertos Efímeros (`access ssh` / `agent forward`)
 
 **Escenario**: El agente requiere abrir una sesión SSH desatendida para herramientas que dependen de SSH, o necesita exponer un puerto web (ej. `8080`) para que una herramienta externa en el host (Playwright, Chrome DevTools) interactúe con la aplicación.
 
 **Comandos**:
 ```bash
 # Sesión SSH desatendida efímera ejecutando un comando (cero polución en ~/.ssh/config)
-devcontainer-cli agent ssh -- go version
+devcontainer-cli access ssh --no-interactive -- go version
 
 # Reenvío de puerto directo a 127.0.0.1:8080 en el host
 devcontainer-cli agent forward 8080

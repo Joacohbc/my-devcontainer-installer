@@ -36,11 +36,11 @@ func (s GenerateService) Validate(cwd string, config *types.DevcontainerConfig, 
 		return err
 	}
 	if !opts.Interactive {
-		if !domain.IsValidImageName(config.Image) {
+		if config.Image == "" {
 			return fmt.Errorf("invalid image name: %s", config.Image)
 		}
-		if config.Compose.Subnet != "" && !domain.IsValidCidr(config.Compose.Subnet) {
-			return fmt.Errorf("invalid CIDR: %s", config.Compose.Subnet)
+		if err := domain.ValidateConfigFields(config); err != nil {
+			return err
 		}
 	}
 	if err := s.validateSubnet(config, opts.Interactive); err != nil {
@@ -125,13 +125,23 @@ func validateProfilesMode(config *types.DevcontainerConfig, opts ValidateOptions
 	return nil
 }
 
-// RequireSingleProfile rejects a comma-separated profile list under
-// mode=profiles, where --profile names the single image to pull.
+// RequireSingleProfile rejects a comma-separated profile list wherever
+// --profile names the single prebuilt image to pull (mode=profiles and
+// 'container run').
 func RequireSingleProfile(arg string) error {
 	if len(splitProfileList(arg)) <= 1 {
 		return nil
 	}
-	return fmt.Errorf("mode=profiles accepts exactly one profile, got %q (multiple profiles can only be combined with mode=custom)", arg)
+	return fmt.Errorf("--profile accepts exactly one profile when it pulls a prebuilt image (mode=profiles, container run), got %q; multiple profiles can only be combined with mode=custom", arg)
+}
+
+// ValidatePullProfile accepts a --profile that names exactly one profile with a
+// published image.
+func ValidatePullProfile(arg string) error {
+	if err := RequireSingleProfile(arg); err != nil {
+		return err
+	}
+	return CheckRemoteVariant(arg)
 }
 
 // CheckRemoteVariant accepts a profile id only when it has a published image:

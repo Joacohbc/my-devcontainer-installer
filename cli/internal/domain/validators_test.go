@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/joacohbc/my-devcontainer-installer/cli/internal/domain"
+	"github.com/joacohbc/my-devcontainer-installer/cli/internal/domain/types"
 )
 
 func TestIsValidImageName(t *testing.T) {
@@ -100,6 +101,28 @@ func TestSanitizeDockerName(t *testing.T) {
 		got := domain.SanitizeDockerName(tc.raw, tc.fallback)
 		if got != tc.want {
 			t.Errorf("SanitizeDockerName(%q, %q) = %q, want %q", tc.raw, tc.fallback, got, tc.want)
+		}
+	}
+}
+
+func TestValidateConfigFields(t *testing.T) {
+	valid := func() *types.DevcontainerConfig {
+		return &types.DevcontainerConfig{Workspace: "myws", Compose: types.ComposeConfig{Subnet: "172.25.0.0/28", Ports: []string{"3000:3000"}}}
+	}
+	if err := domain.ValidateConfigFields(valid()); err != nil {
+		t.Fatalf("valid config rejected: %v", err)
+	}
+	cases := map[string]func(*types.DevcontainerConfig){
+		"workspace": func(c *types.DevcontainerConfig) { c.Workspace = "bad name!!" },
+		"image":     func(c *types.DevcontainerConfig) { c.Image = "Bad Image" },
+		"subnet":    func(c *types.DevcontainerConfig) { c.Compose.Subnet = "not-a-cidr" },
+		"ports":     func(c *types.DevcontainerConfig) { c.Compose.Ports = []string{"127.0.0.1:3000"} },
+	}
+	for name, mutate := range cases {
+		cfg := valid()
+		mutate(cfg)
+		if err := domain.ValidateConfigFields(cfg); err == nil {
+			t.Errorf("%s: invalid config accepted", name)
 		}
 	}
 }

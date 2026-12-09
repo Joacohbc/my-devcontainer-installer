@@ -2,7 +2,6 @@ package commands
 
 import (
 	"fmt"
-	"path/filepath"
 	"strings"
 
 	"github.com/joacohbc/my-devcontainer-installer/cli/internal/domain"
@@ -154,62 +153,18 @@ func runConfigSSHKey(cmd *cobra.Command, args []string) error {
 	}
 
 	if exportHost != "" {
-		if _, kerr := ssh.EnsureKey(keyPath); kerr != nil {
-			return kerr
-		}
-		priv, perr := ssh.PrivateKey(keyPath)
-		if perr != nil {
-			return fmt.Errorf("could not read private key: %w", perr)
-		}
-		pub, perr := ssh.PublicKey(keyPath)
-		if perr != nil {
-			return fmt.Errorf("could not read public key: %w", perr)
-		}
-
 		cwd, cerr := currentDir()
 		if cerr != nil {
 			return cerr
 		}
-		alias := domain.SanitizeDockerName(filepath.Base(cwd), "devcontainer")
-		if cfg, _ := domain.LoadConfig(cwd); cfg != nil && cfg.Workspace != "" {
-			alias = cfg.Workspace
-		}
-		container := alias + "-" + sshdefaults.ServiceName
-
-		displayKey := "~/.ssh/" + sshdefaults.KeyName
-		block, berr := sshdefaults.BuildConfigBlock(sshdefaults.ConfigBlockOptions{
-			Mode:           sshdefaults.ModeRemote,
-			Alias:          alias,
-			User:           sshdefaults.User,
-			KeyPath:        displayKey,
-			Remote:         exportHost,
-			Container:      container,
-			KnownHostsFile: sshdefaults.RemoteKnownHostsPath,
-			Kind:           sshdefaults.KindWorkspace,
-			Ref:            alias,
-		})
-		if berr != nil {
-			return berr
-		}
-
-		exportScript := sshdefaults.RemoteExportScript(sshdefaults.RemoteExportOptions{
-			PrivateKey:  priv,
-			PublicKey:   pub,
-			ConfigBlock: block,
-		})
-
-		console.NewLine()
-		console.Log("Remote setup — run these steps on the machine you'll connect FROM:")
-		console.NewLine()
-		console.Warn("The snippet below contains a PRIVATE key — treat it as a secret.")
-		console.NewLine()
-
-		console.Info("Install the shared key + ssh config (paste on the connecting machine):")
-		console.Print(exportScript + "\n")
-		console.NewLine()
-
-		console.Success("Then connect with:  ssh %s", alias)
-		return nil
+		alias := service.DeriveSetupWorkspace(cwd)
+		return service.SshSetupService{UI: console}.EmitRemoteConfig(service.SshSetupRequest{
+			Alias:     alias,
+			User:      sshdefaults.User,
+			Key:       keyPath,
+			Remote:    exportHost,
+			Container: alias + "-" + sshdefaults.ServiceName,
+		}, sshdefaults.KindWorkspace, alias)
 	}
 
 	if public {
@@ -235,7 +190,7 @@ func runConfigSSHKey(cmd *cobra.Command, args []string) error {
 	}
 
 	console.Info("%s", keyPath)
-	if fileExists(keyPath) && fileExists(keyPath+".pub") {
+	if ssh.KeyExists(keyPath) {
 		console.Ok("Key exists.")
 	} else {
 		console.Warn("Key not created yet (run: config ssh-key --generate).")

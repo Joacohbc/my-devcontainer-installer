@@ -26,7 +26,7 @@ const maxPort = 65535
 // The tunnels of `port-forward` are a different grammar — their middle field is
 // a compose service name, not a host IP, and they may carry a "reverse:"
 // direction prefix — and are checked by the parser that opens them,
-// parsePortMapping.
+// service.ParseTunnelSpec.
 func ValidatePortSpecs(specs []string) error {
 	for _, spec := range specs {
 		if err := validatePortSpec(spec); err != nil {

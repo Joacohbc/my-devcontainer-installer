@@ -25,7 +25,7 @@ func resolveWorkspace(cwd string) string {
 
 // relativeComposeFile returns the project-relative compose path for a workspace.
 func relativeComposeFile(workspace string) string {
-	return fmt.Sprintf(".dc_%s/build/docker-compose.yml", workspace)
+	return service.RelativeComposeFile(workspace)
 }
 
 // defaultComposeFile is the relative compose path for the workspace inferred from

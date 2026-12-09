@@ -110,13 +110,18 @@ func (s SshService) GenerateKey(keyPath string) error {
 // returns created=false (and no error) when both keyPath and keyPath+".pub"
 // already exist; otherwise it generates the pair and returns created=true.
 func (s SshService) EnsureKey(keyPath string) (created bool, err error) {
-	if fileExists(keyPath) && fileExists(keyPath+".pub") {
+	if s.KeyExists(keyPath) {
 		return false, nil
 	}
 	if err := s.GenerateKey(keyPath); err != nil {
 		return false, err
 	}
 	return true, nil
+}
+
+// KeyExists reports whether both halves of the key pair at keyPath exist.
+func (s SshService) KeyExists(keyPath string) bool {
+	return fileExists(keyPath) && fileExists(keyPath+".pub")
 }
 
 // PublicKey reads the public half of the key pair at keyPath (keyPath+".pub").

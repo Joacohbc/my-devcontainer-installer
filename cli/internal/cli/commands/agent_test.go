@@ -17,7 +17,7 @@ import (
 // Renaming one breaks every skill and script that drives this CLI, so the set
 // is pinned here.
 var agentSubcommands = []string{
-	"cli-info", "create", "run", "ssh", "exec", "forward", "destroy",
+	"cli-info", "create", "run", "exec", "forward", "destroy",
 }
 
 func findCommand(t *testing.T, parent *cobra.Command, name string) *cobra.Command {
@@ -99,7 +99,7 @@ func TestAgentSubcommands_DefaultToNonInteractive(t *testing.T) {
 
 // ssh and forward must default to ephemeral mode so they never touch ~/.ssh/config.
 func TestAgentSubcommands_DefaultToEphemeral(t *testing.T) {
-	for _, name := range []string{"ssh", "forward"} {
+	for _, name := range []string{"forward"} {
 		t.Run(name, func(t *testing.T) {
 			cmd := findCommand(t, agentCommand(t), name)
 			if err := cmd.PreRunE(cmd, nil); err != nil {
@@ -117,7 +117,7 @@ func TestAgentSubcommands_DefaultToEphemeral(t *testing.T) {
 }
 
 func TestAgentEphemeral_ExplicitFalseWins(t *testing.T) {
-	for _, name := range []string{"ssh", "forward"} {
+	for _, name := range []string{"forward"} {
 		t.Run(name, func(t *testing.T) {
 			cmd := findCommand(t, agentCommand(t), name)
 			if err := cmd.Flags().Set("ephemeral", "false"); err != nil {
@@ -342,10 +342,16 @@ func TestJSONFlags(t *testing.T) {
 
 // 'agent list' was a clone of 'inspect ls' with --json; the facade keeps only
 // commands whose defaults differ from the human ones.
-func TestAgentHasNoListClone(t *testing.T) {
+// The facade keeps only commands whose agent defaults change behaviour; a
+// clone that differs by --no-interactive alone is noise (D36).
+func TestAgentHasNoClones(t *testing.T) {
+	replacements := map[string]string{
+		"list": "inspect ls --json",
+		"ssh":  "access ssh --no-interactive",
+	}
 	for _, c := range agentCommand(t).Commands() {
-		if c.Name() == "list" {
-			t.Fatal("agent list must not come back; use 'inspect ls --json'")
+		if use, ok := replacements[c.Name()]; ok {
+			t.Errorf("agent %s must not come back; use '%s'", c.Name(), use)
 		}
 	}
 }
@@ -441,7 +447,6 @@ func TestAgentPrunedFlags_AreNotRegistered(t *testing.T) {
 		command string
 		pruned  []string
 	}{
-		{"ssh", []string{"setup", "forward", "yes", "ports"}},
 		{"exec", []string{"type"}},
 		{"forward", []string{"non-interactive"}},
 	}
