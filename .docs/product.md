@@ -54,6 +54,6 @@
 
 ### Flujo 4: Limpieza y Eliminación Segura
 
-1. **Detención**: `devcontainer-cli workspace down` detiene y remueve los contenedores y redes del proyecto actual.
+1. **Detención**: `devcontainer-cli workspace down` detiene y remueve los contenedores y redes del proyecto actual. Si el `docker-compose.yml` generado ya no es válido para Docker (por ejemplo, un puerto mal escrito en una configuración antigua o editada a mano), reintenta con `docker compose -p <workspace> down`, que localiza los recursos por la etiqueta del proyecto sin leer el archivo. `workspace destroy` usa el mismo mecanismo, de modo que un proyecto roto siempre puede detenerse o destruirse.
 2. **Destrucción Completa**: `devcontainer-cli workspace destroy` detiene el stack, remueve volúmenes asociados, elimina el bloque de alias en la configuración SSH de la CLI, desasigna claves en `known_hosts` y borra el directorio `.dc_<workspace>/`.
 3. **Recolección de Basura Global**: `devcontainer-cli config clean` ofrece subcomandos especializados para limpiar imágenes huérfanas, contenedores detenidos, redes en desuso y bloques SSH obsoletos.
