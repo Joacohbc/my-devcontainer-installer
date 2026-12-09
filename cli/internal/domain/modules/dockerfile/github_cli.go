@@ -11,7 +11,7 @@ var GithubCliModule = &ModuleSpec{
 	Label:      "GitHub CLI (gh)",
 	Category:   types.CategoryInfra,
 	UICategory: types.UICategoryDevTools,
-	SharedVolume: func(opts map[string]any) *types.SharedVolumeSpec {
+	SharedVolume: func() *types.SharedVolumeSpec {
 		return &types.SharedVolumeSpec{
 			ID:       "github-cli",
 			Label:    "GitHub CLI auth & config (~/.config/gh)",

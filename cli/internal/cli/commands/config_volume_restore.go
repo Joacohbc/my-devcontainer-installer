@@ -10,7 +10,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func newRestoreConfigCommand() *cobra.Command {
+func newVolumeRestoreCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "restore <zip-file> [volume...]",
 		Short: "Restore shared volumes from a zip backup",
@@ -29,7 +29,7 @@ Known volumes: ` + strings.Join(catalog.SharedVolumeIDs(), ", ") + `.`,
   devcontainer-cli config volume restore shared-volumes-backup.zip claude-code github-cli --force --yes`,
 		Args:         cobra.MinimumNArgs(1),
 		SilenceUsage: true,
-		RunE:         runRestoreConfig,
+		RunE:         runVolumeRestore,
 		ValidArgsFunction: func(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
 			if len(args) == 0 {
 				return nil, cobra.ShellCompDirectiveDefault
@@ -43,7 +43,7 @@ Known volumes: ` + strings.Join(catalog.SharedVolumeIDs(), ", ") + `.`,
 	return cmd
 }
 
-func runRestoreConfig(cmd *cobra.Command, args []string) error {
+func runVolumeRestore(cmd *cobra.Command, args []string) error {
 	zipPath := args[0]
 	if _, statErr := os.Stat(zipPath); statErr != nil {
 		return fmt.Errorf("zip file not found: %s", zipPath)

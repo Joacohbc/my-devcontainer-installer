@@ -35,6 +35,18 @@ type SharedVolumeSpec struct {
 	Label    string               // human-readable description for wizards & list
 	Category SharedVolumeCategory // config or cache
 	Entries  []SharedVolumeEntry  // paths projected into DevUserHome
+	// Env holds "NAME=value" container variables a tool needs once its data
+	// lives on the volume (another filesystem), set only when it is mounted.
+	Env []string
+}
+
+// SharedVolumesEnv returns the Env of every spec, in order.
+func SharedVolumesEnv(specs []SharedVolumeSpec) []string {
+	var env []string
+	for _, spec := range specs {
+		env = append(env, spec.Env...)
+	}
+	return env
 }
 
 const (

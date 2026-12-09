@@ -856,7 +856,7 @@ func TestConfigVolumeCommand_Exists(t *testing.T) {
 }
 
 func TestSyncConfigCommand_ForceNonInteractiveFailsBeforeMutatingAliases(t *testing.T) {
-	sync := newSyncConfigCommand()
+	sync := newVolumeSyncCommand()
 	if err := sync.Flags().Set("force", "true"); err != nil {
 		t.Fatal(err)
 	}
@@ -865,7 +865,7 @@ func TestSyncConfigCommand_ForceNonInteractiveFailsBeforeMutatingAliases(t *test
 	}
 	// If it reached SyncAliases first, EnsureDocker/DockerCapture would run;
 	// failing at the --force --yes gate returns the exact confirmation error.
-	err := runSyncConfig(sync, []string{"aliases"})
+	err := runVolumeSync(sync, []string{"aliases"})
 	if err == nil || !strings.Contains(err.Error(), "--yes") {
 		t.Errorf("expected --yes confirmation error before mutating aliases, got %v", err)
 	}
@@ -3537,5 +3537,23 @@ func TestCompleteViaArgs_PrewarmsUsersOnContainerStep(t *testing.T) {
 		if !slices.Equal(refreshed[i].args, wantArgs) {
 			t.Errorf("refreshed[%d].args = %v, want %v", i, refreshed[i].args, wantArgs)
 		}
+	}
+}
+
+func TestVolumeRestoreCommand_ForceNonInteractiveRequiresYes(t *testing.T) {
+	zipPath := filepath.Join(t.TempDir(), "backup.zip")
+	if err := os.WriteFile(zipPath, []byte("PK"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	restore := newVolumeRestoreCommand()
+	if err := restore.Flags().Set("force", "true"); err != nil {
+		t.Fatal(err)
+	}
+	if err := restore.Flags().Set(flagNoInteractive, "true"); err != nil {
+		t.Fatal(err)
+	}
+	err := runVolumeRestore(restore, []string{zipPath})
+	if err == nil || !strings.Contains(err.Error(), "--yes") {
+		t.Errorf("expected --yes confirmation error before touching volumes, got %v", err)
 	}
 }

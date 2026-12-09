@@ -49,6 +49,9 @@ func (s LifecycleService) Up(composeFile, workspace string, build bool) error {
 		args = append(args, "--build")
 	}
 	s.Report.Warn("\nBringing up '%s'...", workspace)
+	if err := EnsureComposeSharedVolumes(composeFile); err != nil {
+		return err
+	}
 	if err := docker.DockerComposeOrThrow(composeFile, args, nil); err != nil {
 		return err
 	}

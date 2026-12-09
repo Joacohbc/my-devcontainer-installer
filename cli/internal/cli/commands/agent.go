@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/joacohbc/my-devcontainer-installer/cli/internal/domain/catalog"
 	"github.com/joacohbc/my-devcontainer-installer/cli/internal/infra/sshdefaults"
 	"github.com/joacohbc/my-devcontainer-installer/cli/internal/service"
 	"github.com/spf13/cobra"
@@ -458,16 +457,13 @@ applies to --profile.`,
 	cmd.Flags().StringSlice("volumes", nil, "Volume mounts (e.g. myvol:/workspace); repeatable or comma-separated")
 	cmd.Flags().StringSlice("ports", nil, "Port mappings (e.g. 2222:22); bound to 127.0.0.1 unless --expose-all; repeatable or comma-separated")
 	cmd.Flags().Bool("expose-all", false, "Publish ports on all interfaces (0.0.0.0) instead of binding to 127.0.0.1")
-	cmd.Flags().String(flagSharedVolumes, "", "Comma-separated reusable module shared volumes to mount (e.g. java,claude-code, or all); see 'config volume list'")
+	addSharedVolumesFlag(cmd)
 	cmd.Flags().String("registry", "", "Registry prefix override for --profile")
 	addInteractiveFlag(cmd)
 	addRunImageFlag(cmd)
 
 	_ = cmd.RegisterFlagCompletionFunc("profile", func(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
 		return profileIDs(true), cobra.ShellCompDirectiveNoFileComp
-	})
-	_ = cmd.RegisterFlagCompletionFunc(flagSharedVolumes, func(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
-		return completeCSV(toComplete, append([]string{"all"}, catalog.SharedVolumeIDs()...)), cobra.ShellCompDirectiveNoFileComp
 	})
 
 	return cmd

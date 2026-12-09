@@ -86,16 +86,14 @@ RUN install -m 0755 -d /etc/apt/keyrings && \
 	},
 }
 
-func javaSharedVolume(opts map[string]any) *types.SharedVolumeSpec {
-	entries := make([]types.SharedVolumeEntry, 0, 2)
-	if types.BoolOpt(opts, "maven", true) {
-		entries = append(entries, types.SharedVolumeEntry{ID: "m2", Target: ".m2", Kind: types.SharedVolumeDir})
-	}
-	entries = append(entries, types.SharedVolumeEntry{ID: "gradle", Target: ".gradle", Kind: types.SharedVolumeDir})
+func javaSharedVolume() *types.SharedVolumeSpec {
 	return &types.SharedVolumeSpec{
 		ID:       "java",
 		Label:    "Java Maven & Gradle caches (~/.m2, ~/.gradle)",
 		Category: types.SharedVolumeCache,
-		Entries:  entries,
+		Entries: []types.SharedVolumeEntry{
+			{ID: "m2", Target: ".m2", Kind: types.SharedVolumeDir},
+			{ID: "gradle", Target: ".gradle", Kind: types.SharedVolumeDir},
+		},
 	}
 }

@@ -61,6 +61,19 @@ type Profile struct {
 	Dir string `yaml:"-"`
 }
 
+// CopyAs returns p as a new user profile named id: every setting carries over,
+// scripts are replaced by their resolved copies so the copy stands on its own,
+// and Remote is dropped because no published image exists for the new id.
+func (p Profile) CopyAs(id, label string, scripts []types.CustomScript) Profile {
+	p.ID = id
+	p.Label = label
+	p.Scripts = scripts
+	p.Remote = false
+	p.Source = ""
+	p.Dir = ""
+	return p
+}
+
 // BuiltinProfiles is every profile the CLI ships: the plain module bundles below.
 var BuiltinProfiles = plainBuiltinProfiles
 

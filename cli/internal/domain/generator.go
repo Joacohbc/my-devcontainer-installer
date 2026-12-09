@@ -598,6 +598,7 @@ func (c composeContext) renderContext(svc *compose.ServiceSpec, isDevcontainer b
 		rc.ModuleEnv = append(devcontainerModuleEnv(c.config), SkillsEnv(c.config.Skills)...)
 		rc.WorkspaceDir = types.WorkspaceDir(c.workspace)
 		rc.SharedVolumes, rc.SharedVolumeMounts = resolveConfiguredSharedVolumes(c.config)
+		rc.ModuleEnv = append(rc.ModuleEnv, types.SharedVolumesEnv(rc.SharedVolumes)...)
 	}
 	return rc
 }
@@ -665,10 +666,35 @@ func (c composeContext) volumes() map[string]*compose.VolumeDef {
 	}
 	// Module shared volumes are daemon-level (reused across projects), so they
 	// are declared external (never prefixed, never removed by compose down -v).
-	for _, id := range c.config.Compose.SharedVolumes {
-		volumes[types.SharedVolumeName(id)] = &compose.VolumeDef{External: true}
+	// Declarations come from the same resolved specs as the mounts, so an
+	// unknown id never yields an external volume that nothing mounts.
+	specs, _ := resolveConfiguredSharedVolumes(c.config)
+	for _, spec := range specs {
+		volumes[types.SharedVolumeName(spec.ID)] = &compose.VolumeDef{External: true}
 	}
 	return volumes
+}
+
+// ComposeSharedVolumeIDs returns the shared volume ids a rendered compose file
+// declares as external devcontainer-vol-<id> volumes, so callers can create them
+// before 'compose up' (compose refuses to start with a missing external volume).
+func ComposeSharedVolumeIDs(composeYAML []byte) ([]string, error) {
+	var doc struct {
+		Volumes map[string]struct {
+			External bool `yaml:"external"`
+		} `yaml:"volumes"`
+	}
+	if err := yaml.Unmarshal(composeYAML, &doc); err != nil {
+		return nil, fmt.Errorf("parse compose file: %w", err)
+	}
+	var ids []string
+	for name, def := range doc.Volumes {
+		if def.External && types.IsSharedVolumeName(name) {
+			ids = append(ids, strings.TrimPrefix(name, types.SharedVolumePrefix))
+		}
+	}
+	sort.Strings(ids)
+	return ids, nil
 }
 
 func resolveConfiguredSharedVolumes(config *types.DevcontainerConfig) ([]types.SharedVolumeSpec, []string) {
@@ -723,6 +749,29 @@ func AvailableSharedVolumes(config *types.DevcontainerConfig) []types.SharedVolu
 		}
 	}
 	return catalog.AllSharedVolumes()
+}
+
+// QuickRunSharedVolumes returns the shared volumes a quick-run container can
+// mount: those of profileID's modules, or the whole catalogue for an image
+// definition (empty profileID), whose modules are not known statically.
+func QuickRunSharedVolumes(profileID string) []types.SharedVolumeSpec {
+	return AvailableSharedVolumes(quickRunConfig(profileID))
+}
+
+// ResolveQuickRunSharedVolumes validates a quick-run --shared-volumes request
+// against QuickRunSharedVolumes(profileID), expanding "all".
+func ResolveQuickRunSharedVolumes(profileID string, requested []string) ([]string, error) {
+	return ResolveSharedVolumeSelection(quickRunConfig(profileID), requested)
+}
+
+func quickRunConfig(profileID string) *types.DevcontainerConfig {
+	if profileID == "" {
+		return nil
+	}
+	return &types.DevcontainerConfig{
+		Mode:   types.BuildModeProfiles,
+		Remote: &types.RemoteConfig{Variant: profileID},
+	}
 }
 
 // ResolveSharedVolumeSelection validates requested shared volume IDs (expanding

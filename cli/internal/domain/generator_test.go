@@ -817,7 +817,7 @@ func TestGenerateCompose_SharedVolumesDeduplicatesIDs(t *testing.T) {
 	}
 }
 
-func TestGenerateContext_SharedVolumesHonorModuleOptions(t *testing.T) {
+func TestGenerateContext_SharedVolumesListEveryLinkedEntry(t *testing.T) {
 	cfg := makeConfig(func(c *types.DevcontainerConfig) {
 		c.Dockerfile.Modules = []types.SelectedModule{
 			{ID: types.ModuleJavaTemurin, Options: map[string]any{"maven": false}},
@@ -828,8 +828,10 @@ func TestGenerateContext_SharedVolumesHonorModuleOptions(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GenerateContext: %v", err)
 	}
-	if strings.Contains(ctxDoc, "~/.m2") {
-		t.Errorf("CONTEXT.md must not advertise ~/.m2 when maven=false:\n%s", ctxDoc)
+	// The entrypoint links ~/.m2 whatever the maven option, so CONTEXT.md
+	// must list it too.
+	if !strings.Contains(ctxDoc, "~/.m2") {
+		t.Errorf("CONTEXT.md must list ~/.m2, which the entrypoint links even when maven=false:\n%s", ctxDoc)
 	}
 	if !strings.Contains(ctxDoc, "~/.gradle") {
 		t.Errorf("CONTEXT.md must list ~/.gradle for java shared volume:\n%s", ctxDoc)
@@ -1519,4 +1521,87 @@ func TestGenerateDockerfile_VariantsShareModulePrefix(t *testing.T) {
 	if prefixNode != prefixNodeGo {
 		t.Fatalf("nodejs and node-go must share prefix up to %s", pnpmMarker)
 	}
+}
+
+func TestComposeSharedVolumeIDs_ReadsGeneratedExternalVolumes(t *testing.T) {
+	cfg := makeConfig(func(c *types.DevcontainerConfig) {
+		c.Workspace = "myproj"
+		c.Compose.SharedVolumes = []string{"java", "claude-code"}
+	})
+	ids, err := domain.ComposeSharedVolumeIDs([]byte(mustGenerateCompose(t, cfg)))
+	if err != nil {
+		t.Fatalf("ComposeSharedVolumeIDs: %v", err)
+	}
+	if strings.Join(ids, ",") != "claude-code,java" {
+		t.Errorf("want [claude-code java], got %v", ids)
+	}
+}
+
+func TestComposeSharedVolumeIDs_IgnoresProjectAndNonExternalVolumes(t *testing.T) {
+	compose := `volumes:
+  myproj-data: {}
+  devcontainer-vol-java: {}
+  devcontainer-vol-rust:
+    external: true
+`
+	ids, err := domain.ComposeSharedVolumeIDs([]byte(compose))
+	if err != nil {
+		t.Fatalf("ComposeSharedVolumeIDs: %v", err)
+	}
+	if len(ids) != 1 || ids[0] != "rust" {
+		t.Errorf("want [rust], got %v", ids)
+	}
+	if _, err := domain.ComposeSharedVolumeIDs([]byte("volumes: [")); err == nil {
+		t.Error("want error for malformed compose YAML")
+	}
+}
+
+func TestResolveQuickRunSharedVolumes(t *testing.T) {
+	tests := []struct {
+		name      string
+		profileID string
+		requested []string
+		want      []string
+		wantErr   bool
+	}{
+		{name: "empty request", profileID: "nodejs", requested: nil, want: nil},
+		{name: "explicit ids", profileID: "nodejs", requested: []string{"nodejs", "java"}, want: []string{"nodejs", "java"}},
+		{name: "all expands to profile modules", profileID: "nodejs", requested: []string{"all"}, want: []string{"agents", "aliases", "github-cli", "nodejs"}},
+		{name: "image definition gets whole catalogue", profileID: "", requested: []string{"all"}, want: catalog.SharedVolumeIDs()},
+		{name: "unknown id", profileID: "nodejs", requested: []string{"bogus"}, wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := domain.ResolveQuickRunSharedVolumes(tt.profileID, tt.requested)
+			if tt.wantErr {
+				if err == nil {
+					t.Fatalf("want error, got %v", got)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("ResolveQuickRunSharedVolumes: %v", err)
+			}
+			for _, w := range tt.want {
+				if !contains(got, w) {
+					t.Errorf("want %q in %v", w, got)
+				}
+			}
+			if len(tt.want) == 0 && len(got) != 0 {
+				t.Errorf("want no volumes, got %v", got)
+			}
+		})
+	}
+}
+
+func TestGenerateCompose_SharedVolumeEnvOnlyWhenMounted(t *testing.T) {
+	withPython := mustGenerateCompose(t, makeConfig(func(c *types.DevcontainerConfig) {
+		c.Compose.SharedVolumes = []string{"python"}
+	}))
+	assertContainsStr(t, withPython, "UV_LINK_MODE=copy", "python volume sets uv copy mode")
+
+	without := mustGenerateCompose(t, makeConfig(func(c *types.DevcontainerConfig) {
+		c.Compose.SharedVolumes = []string{"java"}
+	}))
+	assertNotContainsStr(t, without, "UV_LINK_MODE", "no python volume, no uv copy mode")
 }

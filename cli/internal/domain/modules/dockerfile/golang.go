@@ -8,7 +8,7 @@ var GolangModule = &ModuleSpec{
 	Category:   types.CategoryLang,
 	UICategory: types.UICategoryLanguages,
 	CopyFiles:  []string{"golang_utils.sh"},
-	SharedVolume: func(opts map[string]any) *types.SharedVolumeSpec {
+	SharedVolume: func() *types.SharedVolumeSpec {
 		return &types.SharedVolumeSpec{
 			ID:       "golang",
 			Label:    "Go module & build caches (~/go/pkg/mod, ~/.cache/go-build)",

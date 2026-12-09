@@ -10,7 +10,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func newBackupConfigCommand() *cobra.Command {
+func newVolumeBackupCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "backup [volume...]",
 		Short: "Back up shared volumes to a zip file",
@@ -20,7 +20,10 @@ restored later with 'config volume restore'.
 
 With no arguments, all config-category volumes are included; pass --all to
 include cache volumes as well, or pass explicit volume IDs. Volumes absent from
-Docker are skipped.
+Docker are skipped. An existing output file is never overwritten.
+
+The zip is readable only by you (0600): config volumes hold tokens, and cache
+volumes may too (~/.m2/settings.xml, ~/.gradle/gradle.properties). Keep it private.
 
 Known volumes: ` + strings.Join(catalog.SharedVolumeIDs(), ", ") + `.`,
 		Example: `  # Back up all config shared volumes to a timestamped zip
@@ -32,15 +35,15 @@ Known volumes: ` + strings.Join(catalog.SharedVolumeIDs(), ", ") + `.`,
   # Back up only specific volumes
   devcontainer-cli config volume backup claude-code github-cli -o claude-gh-backup.zip`,
 		SilenceUsage:      true,
-		RunE:              runBackupConfig,
+		RunE:              runVolumeBackup,
 		ValidArgsFunction: staticCompletion(catalog.SharedVolumeIDs()...),
 	}
-	cmd.Flags().BoolP("all", "a", false, "Include cache-category volumes in addition to config volumes")
-	cmd.Flags().StringP("output", "o", "", "Destination zip file (default: shared-volumes-backup-<timestamp>.zip in the current directory)")
+	cmd.Flags().BoolP("all", "a", false, "Include cache-category volumes in addition to config volumes (large; may include credentials such as ~/.m2/settings.xml)")
+	cmd.Flags().StringP("output", "o", "", "Destination zip file, which must not exist yet (default: shared-volumes-backup-<timestamp>.zip in the current directory)")
 	return cmd
 }
 
-func runBackupConfig(cmd *cobra.Command, args []string) error {
+func runVolumeBackup(cmd *cobra.Command, args []string) error {
 	all, _ := cmd.Flags().GetBool("all")
 	specs, err := resolveSharedVolumeSpecsArgs(args, all)
 	if err != nil {

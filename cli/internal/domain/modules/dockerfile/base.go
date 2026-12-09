@@ -36,7 +36,7 @@ var BaseModule = &ModuleSpec{
 	Category:  types.CategoryBase,
 	Always:    true,
 	CopyFiles: []string{"zsh-installer.sh", "setup-help.sh"},
-	SharedVolume: func(opts map[string]any) *types.SharedVolumeSpec {
+	SharedVolume: func() *types.SharedVolumeSpec {
 		return &types.SharedVolumeSpec{
 			ID:       "agents",
 			Label:    "Shared agent rules and workflows (~/.agents)",

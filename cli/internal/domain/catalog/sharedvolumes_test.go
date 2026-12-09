@@ -93,7 +93,7 @@ func TestCatalogSharedVolumeContract_16Modules(t *testing.T) {
 			t.Errorf("unexpected module %q declaring SharedVolume", mod.ID)
 			continue
 		}
-		spec := mod.SharedVolume(nil)
+		spec := mod.SharedVolume()
 		if spec == nil || spec.ID != want.volID || spec.Category != want.cat {
 			t.Errorf("module %q SharedVolume = %+v, want ID=%q cat=%q", mod.ID, spec, want.volID, want.cat)
 		}
@@ -150,8 +150,10 @@ func TestJavaModulesShareJavaVolumeAndRespectMavenOption(t *testing.T) {
 	if !ok3 {
 		t.Fatal("expected 'java' volume even with maven=false")
 	}
-	if len(s3.Entries) != 1 || s3.Entries[0].Target != ".gradle" {
-		t.Errorf("expected only .gradle entry when maven=false, got %+v", s3.Entries)
+	// The spec ignores module options: the entrypoint links both entries from
+	// the shared catalogue table, so the declared spec must list both too.
+	if len(s3.Entries) != 2 {
+		t.Errorf("expected .m2 and .gradle entries even when maven=false, got %+v", s3.Entries)
 	}
 }
 

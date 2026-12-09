@@ -15,7 +15,7 @@ func AllSharedVolumes() []types.SharedVolumeSpec {
 		if m.SharedVolume == nil {
 			continue
 		}
-		spec := m.SharedVolume(nil)
+		spec := m.SharedVolume()
 		if spec == nil || seen[spec.ID] {
 			continue
 		}
@@ -65,7 +65,7 @@ func SharedVolumeModules(id string) []types.ModuleID {
 		if m.SharedVolume == nil {
 			continue
 		}
-		spec := m.SharedVolume(nil)
+		spec := m.SharedVolume()
 		if spec != nil && spec.ID == id {
 			out = append(out, m.ID)
 		}
@@ -75,13 +75,11 @@ func SharedVolumeModules(id string) []types.ModuleID {
 
 // ResolveModuleSharedVolumes returns the unique shared volume specs declared by
 // the given modules, their transitive Requires dependencies, and Always-on
-// modules, preserving catalog order and applying each selected module's options.
+// modules, preserving catalog order.
 func ResolveModuleSharedVolumes(modules []types.SelectedModule) []types.SharedVolumeSpec {
-	selectedOpts := make(map[types.ModuleID]map[string]any, len(modules))
 	active := make(map[types.ModuleID]bool, len(modules))
 	var queue []types.ModuleID
 	for _, m := range modules {
-		selectedOpts[m.ID] = m.Options
 		if !active[m.ID] {
 			active[m.ID] = true
 			queue = append(queue, m.ID)
@@ -111,7 +109,7 @@ func ResolveModuleSharedVolumes(modules []types.SelectedModule) []types.SharedVo
 		if mod.SharedVolume == nil {
 			continue
 		}
-		spec := mod.SharedVolume(selectedOpts[mod.ID])
+		spec := mod.SharedVolume()
 		if spec == nil || seen[spec.ID] {
 			continue
 		}

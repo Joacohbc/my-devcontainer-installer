@@ -7,7 +7,7 @@ var BunModule = &ModuleSpec{
 	Label:      "Bun",
 	Category:   types.CategoryRuntime,
 	UICategory: types.UICategoryLanguages,
-	SharedVolume: func(opts map[string]any) *types.SharedVolumeSpec {
+	SharedVolume: func() *types.SharedVolumeSpec {
 		return &types.SharedVolumeSpec{
 			ID:       "bun",
 			Label:    "Bun install cache (~/.bun/install/cache)",

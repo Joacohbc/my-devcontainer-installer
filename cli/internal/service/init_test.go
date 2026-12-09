@@ -169,3 +169,43 @@ func TestInitExplicitModeBeatsProfileImage(t *testing.T) {
 		t.Errorf("mode = %s", cfg.Mode)
 	}
 }
+
+// "all" must expand against the final module list, including the nodejs module
+// that selected skills pull in, not the list before skills were applied.
+func TestInitSharedVolumesAllIncludesSkillImpliedModules(t *testing.T) {
+	defer useFakeDocker(&fakeRunner{status: 0})()
+	all := []string{"all"}
+
+	cfg, err := (InitService{Report: nopReporter{}, Prompt: scriptedPrompter{}}).Init(InitOptions{
+		TargetDir: t.TempDir(), NoBuild: true, NoUp: true,
+		Skills: []types.SkillID{"core-agents"}, SharedVolumes: &all,
+	})
+	if err != nil {
+		t.Fatalf("Init: %v", err)
+	}
+	if !slices.Contains(cfg.Compose.SharedVolumes, "nodejs") {
+		t.Errorf("shared volumes = %v, want nodejs (implied by the skills module)", cfg.Compose.SharedVolumes)
+	}
+}
+
+func TestInitSharedVolumesNoneClears(t *testing.T) {
+	defer useFakeDocker(&fakeRunner{status: 0})()
+	none := []string{}
+
+	cfg, err := (InitService{Report: nopReporter{}, Prompt: scriptedPrompter{}}).Init(InitOptions{
+		TargetDir: t.TempDir(), NoBuild: true, NoUp: true, SharedVolumes: &none,
+	})
+	if err != nil {
+		t.Fatalf("Init: %v", err)
+	}
+	if len(cfg.Compose.SharedVolumes) != 0 {
+		t.Errorf("shared volumes = %v, want none", cfg.Compose.SharedVolumes)
+	}
+
+	bogus := []string{"bogus"}
+	if _, err := (InitService{Report: nopReporter{}, Prompt: scriptedPrompter{}}).Init(InitOptions{
+		TargetDir: t.TempDir(), NoBuild: true, NoUp: true, SharedVolumes: &bogus,
+	}); err == nil {
+		t.Error("want error for unknown shared volume id")
+	}
+}

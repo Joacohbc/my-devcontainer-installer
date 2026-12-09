@@ -61,5 +61,8 @@ type ModuleSpec struct {
 	// SharedVolume optionally declares a reusable, daemon-level Docker volume
 	// that this module can persist config or caches in when opted in by a
 	// project or quick-run container. Nil means the module has no shared volume.
-	SharedVolume func(opts map[string]any) *types.SharedVolumeSpec
+	// It takes no options on purpose: the entrypoint links every entry from one
+	// catalogue table baked into the shared trailing layer, so a spec that
+	// varied with options would advertise paths the container does not link.
+	SharedVolume func() *types.SharedVolumeSpec
 }

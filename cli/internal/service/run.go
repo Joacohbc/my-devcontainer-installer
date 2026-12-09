@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/joacohbc/my-devcontainer-installer/cli/internal/domain"
+	"github.com/joacohbc/my-devcontainer-installer/cli/internal/domain/catalog"
 	"github.com/joacohbc/my-devcontainer-installer/cli/internal/domain/types"
 	"github.com/joacohbc/my-devcontainer-installer/cli/internal/infra/docker"
 )
@@ -93,11 +94,18 @@ func (s RunService) Run(spec QuickRunSpec) error {
 		"--label", types.LabelQuickRun + "=" + spec.Source,
 	}
 	if len(spec.SharedVolumes) > 0 {
-		if err := EnsureSharedVolumes(spec.SharedVolumes, s.Report); err != nil {
-			s.Report.Warn("Could not ensure shared volumes: %v", err)
+		// Fail instead of letting 'docker run -v' create an unlabelled volume
+		// that 'config volume list/clean' would never see.
+		if err := EnsureSharedVolumes(spec.SharedVolumes); err != nil {
+			return fmt.Errorf("%w (create them with 'devcontainer-cli config volume create %s')", err, strings.Join(spec.SharedVolumes, " "))
 		}
 		for _, id := range spec.SharedVolumes {
 			args = append(args, "-v", types.SharedVolumeMount(id))
+			if vol, ok := catalog.SharedVolumeByID(id); ok {
+				for _, kv := range vol.Env {
+					args = append(args, "-e", kv)
+				}
+			}
 		}
 	}
 	for _, v := range spec.Volumes {

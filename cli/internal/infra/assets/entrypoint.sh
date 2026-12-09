@@ -193,9 +193,11 @@ stage_shared_volumes() {
 
     # Antigravity CLI 2.0 reads skills from ~/.gemini/antigravity-cli/skills but
     # does not understand ~/.agents/skills, where shared agent skills live.
-    # Bridge them when either antigravity-cli or agents shared volume is mounted
-    # (or ~/.gemini already exists).
-    if [ -d "$SHARED_VOLUMES_ROOT/antigravity-cli" ] || [ -d "$SHARED_VOLUMES_ROOT/agents" ] || [ -d "$DEV_HOME/.gemini" ]; then
+    # Bridge them only where Antigravity is in play: its shared volume is
+    # mounted or ~/.gemini exists. The agents volume alone is not a signal: it
+    # comes from the always-on base module, so every image would get a stray
+    # ~/.gemini that then keeps the bridge on forever.
+    if [ -d "$SHARED_VOLUMES_ROOT/antigravity-cli" ] || [ -d "$DEV_HOME/.gemini" ]; then
         local ag_skills_link="$DEV_HOME/.gemini/antigravity-cli/skills"
         local ag_shared_skills="$DEV_HOME/.agents/skills"
         mkdir -p "$ag_shared_skills"

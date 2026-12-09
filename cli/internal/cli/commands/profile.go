@@ -419,9 +419,11 @@ func newProfileCopyCommand() *cobra.Command {
 user) into a new user profile you can then edit.
 
 The new profile is saved as ~/.config/devcontainer-cli/profiles/<new-id>/profile.yml
-(and committed to the profiles/ git repository) with the same modules and a copy
-of the source profile's scripts. In interactive mode you're
-asked for a label; with --no-interactive the source label is kept.`,
+(and committed to the profiles/ git repository) with every setting of the source
+(modules, image, services, volumes, shared_volumes, env, skills, ports) and a
+copy of its scripts. The copy is never [remote]: no published image exists for
+the new id. In interactive mode you're asked for a label; with --no-interactive
+the source label is kept.`,
 		Example: `  # Fork the built-in 'nodejs' profile
   devcontainer-cli profile copy nodejs my-node`,
 		Args:              cobra.ExactArgs(2),
@@ -471,16 +473,7 @@ func runProfileCopy(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	path, err := service.NewProfileStore(console).Save(catalog.Profile{
-		ID:           newID,
-		Label:        label,
-		Modules:      p.Modules,
-		Scripts:      scripts,
-		Skills:       p.Skills,
-		SkillsMode:   p.SkillsMode,
-		Ports:        p.Ports,
-		ForwardPorts: p.ForwardPorts,
-	}, fmt.Sprintf("feat(profile): copy %s to %s", existingID, newID))
+	path, err := service.NewProfileStore(console).Save(p.CopyAs(newID, label, scripts), fmt.Sprintf("feat(profile): copy %s to %s", existingID, newID))
 	if err != nil {
 		return err
 	}

@@ -51,7 +51,7 @@ var AliasesModule = &ModuleSpec{
 	Label:    "Aliases & container context (kill_port, npm→pnpm, pip→uv, ~/CONTEXT.md)",
 	Category: types.CategoryBase,
 	Always:   true,
-	SharedVolume: func(opts map[string]any) *types.SharedVolumeSpec {
+	SharedVolume: func() *types.SharedVolumeSpec {
 		return &types.SharedVolumeSpec{
 			ID:       types.SharedVolumeAliasesID,
 			Label:    "Shell aliases (~/.alias.sh)",

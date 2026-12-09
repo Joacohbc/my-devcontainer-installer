@@ -84,12 +84,6 @@ func (s InitService) Init(opts InitOptions) (*types.DevcontainerConfig, error) {
 	}
 	s.Report.Success("Saved devcontainer.config.json")
 
-	if len(config.Compose.SharedVolumes) > 0 {
-		if err := genSvc.EnsureSharedVolumes(config.Compose.SharedVolumes); err != nil {
-			s.Report.Warn("Could not ensure shared volumes: %v", err)
-		}
-	}
-
 	domain.RecordProject(targetDir, config, "")
 
 	isRemote := config.Mode == types.BuildModeProfiles
@@ -237,17 +231,6 @@ func (s InitService) applyConfigOptions(config *types.DevcontainerConfig, opts I
 	if len(opts.ForwardPorts) > 0 {
 		config.ForwardPorts = append(config.ForwardPorts, opts.ForwardPorts...)
 	}
-	if opts.SharedVolumes != nil {
-		if len(*opts.SharedVolumes) == 0 {
-			config.Compose.SharedVolumes = nil
-		} else {
-			resolved, err := domain.ResolveSharedVolumeSelection(config, *opts.SharedVolumes)
-			if err != nil {
-				return err
-			}
-			config.Compose.SharedVolumes = resolved
-		}
-	}
 	if len(opts.Scripts) > 0 {
 		config.Dockerfile.Scripts = append(config.Dockerfile.Scripts, opts.Scripts...)
 	}
@@ -257,6 +240,25 @@ func (s InitService) applyConfigOptions(config *types.DevcontainerConfig, opts I
 	if opts.SkillsMode != "" {
 		config.Skills.Mode = types.SkillMode(opts.SkillsMode)
 	}
+	return s.applySharedVolumes(config, opts.SharedVolumes)
+}
+
+// applySharedVolumes runs last so "all" expands against the final module list,
+// including the modules the selected skills imply (skills -> nodejs).
+func (s InitService) applySharedVolumes(config *types.DevcontainerConfig, requested *[]string) error {
+	if requested == nil {
+		return nil
+	}
+	if len(*requested) == 0 {
+		config.Compose.SharedVolumes = nil
+		return nil
+	}
+	domain.ApplySelectedSkills(config)
+	resolved, err := domain.ResolveSharedVolumeSelection(config, *requested)
+	if err != nil {
+		return err
+	}
+	config.Compose.SharedVolumes = resolved
 	return nil
 }
 

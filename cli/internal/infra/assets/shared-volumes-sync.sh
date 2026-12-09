@@ -8,6 +8,7 @@
 # Inputs passed as environment by the caller:
 #   SC_ENTRIES      the catalogue (read through shared_volume_target_vol)
 #   ENTRY_VOL_ID    the volume ID currently being synced
+#   ENTRY_TARGET    the entry's home-relative target being synced
 #   ENTRY_HOST_HOME the host home an absolute link target is rewritten FROM
 #   ENTRY_DEV_HOME  the container home it is rewritten TO
 #

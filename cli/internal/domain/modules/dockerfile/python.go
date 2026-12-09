@@ -11,7 +11,7 @@ var PythonModule = &ModuleSpec{
 	Label:      "Python (python3 + pip, optional uv)",
 	Category:   types.CategoryLang,
 	UICategory: types.UICategoryLanguages,
-	SharedVolume: func(opts map[string]any) *types.SharedVolumeSpec {
+	SharedVolume: func() *types.SharedVolumeSpec {
 		return &types.SharedVolumeSpec{
 			ID:       "python",
 			Label:    "Python uv & pip caches (~/.cache/uv, ~/.cache/pip)",
@@ -20,6 +20,9 @@ var PythonModule = &ModuleSpec{
 				{ID: "uv", Target: ".cache/uv", Kind: types.SharedVolumeDir},
 				{ID: "pip", Target: ".cache/pip", Kind: types.SharedVolumeDir},
 			},
+			// ~/.cache/uv on the volume is another filesystem than the system
+			// site-packages, so uv cannot hardlink and warns on every install.
+			Env: []string{"UV_LINK_MODE=copy"},
 		}
 	},
 	Options: []types.ModuleOption{

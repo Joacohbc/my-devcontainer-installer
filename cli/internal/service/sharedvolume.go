@@ -2,6 +2,7 @@ package service
 
 import (
 	"archive/zip"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -9,18 +10,12 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/joacohbc/my-devcontainer-installer/cli/internal/domain"
 	"github.com/joacohbc/my-devcontainer-installer/cli/internal/domain/catalog"
 	"github.com/joacohbc/my-devcontainer-installer/cli/internal/domain/types"
 	"github.com/joacohbc/my-devcontainer-installer/cli/internal/infra/assets"
 	"github.com/joacohbc/my-devcontainer-installer/cli/internal/infra/docker"
 )
-
-// EnsureSharedVolume creates the reusable per-module volume (devcontainer-vol-<id>)
-// if it does not already exist, labelling it managed + shared-volume.
-func EnsureSharedVolume(id string, report Reporter) error {
-	_, err := ensureSharedVolume(id)
-	return err
-}
 
 func ensureSharedVolume(id string) (bool, error) {
 	volName := types.SharedVolumeName(id)
@@ -42,12 +37,32 @@ func ensureSharedVolume(id string) (bool, error) {
 	return true, nil
 }
 
-// EnsureSharedVolumes idempotently creates every named shared volume.
-func EnsureSharedVolumes(ids []string, report Reporter) error {
+// EnsureSharedVolumes idempotently creates every named shared volume
+// (devcontainer-vol-<id>), labelling new ones managed + shared-volume.
+func EnsureSharedVolumes(ids []string) error {
 	for _, id := range dedupeStrings(ids) {
-		if err := EnsureSharedVolume(id, report); err != nil {
+		if _, err := ensureSharedVolume(id); err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+// EnsureComposeSharedVolumes creates the external shared volumes a rendered
+// compose file declares, so every 'compose up' path survives a volume removed
+// with 'config volume clean'. With docker unavailable it does nothing: compose
+// reports that failure itself.
+func EnsureComposeSharedVolumes(composeFile string) error {
+	data, err := os.ReadFile(composeFile)
+	if err != nil {
+		return nil
+	}
+	ids, err := domain.ComposeSharedVolumeIDs(data)
+	if err != nil || len(ids) == 0 || !docker.IsDockerAvailable() {
+		return nil
+	}
+	if err := EnsureSharedVolumes(ids); err != nil {
+		return fmt.Errorf("%w (create them with 'devcontainer-cli config volume create %s')", err, strings.Join(ids, " "))
 	}
 	return nil
 }
@@ -79,15 +94,6 @@ type SharedVolumeStatus struct {
 	VolumeName string
 	Exists     bool
 	Modules    []types.ModuleID
-}
-
-// EnsureVolumes creates any missing shared volumes in ids (no-op when Docker is
-// unavailable so project generation never fails on a stopped daemon).
-func (s SharedVolumeService) EnsureVolumes(ids []string) error {
-	if len(ids) == 0 || !docker.IsDockerAvailable() {
-		return nil
-	}
-	return EnsureSharedVolumes(ids, s.Report)
 }
 
 // List returns the status of every shared volume in the catalog.
@@ -152,22 +158,16 @@ func (s SharedVolumeService) Clean(ids []string, opts CleanOptions) ([]string, e
 		return nil, err
 	}
 	if len(targets) == 0 {
-		if s.Report != nil {
-			s.Report.Info("No matching shared volumes found in Docker.")
-		}
+		s.Report.Info("No matching shared volumes found in Docker.")
 		return nil, nil
 	}
 
-	if s.Report != nil {
-		s.Report.Info("Shared volume(s) to remove:")
-		for _, id := range targets {
-			s.Report.Info("  - %s (%s)", id, types.SharedVolumeName(id))
-		}
+	s.Report.Info("Shared volume(s) to remove:")
+	for _, id := range targets {
+		s.Report.Info("  - %s (%s)", id, types.SharedVolumeName(id))
 	}
 	if opts.DryRun {
-		if s.Report != nil {
-			s.Report.Warn("Dry run — nothing removed. Re-run without --dry-run to apply.")
-		}
+		s.Report.Warn("Dry run — nothing removed. Re-run without --dry-run to apply.")
 		return targets, nil
 	}
 
@@ -217,9 +217,7 @@ func (s SharedVolumeService) resolveCleanTargets(ids []string, all bool) ([]stri
 			targets = append(targets, id)
 			continue
 		}
-		if s.Report != nil {
-			s.Report.Warn("  - %s (%s): not present in Docker, skipped", id, types.SharedVolumeName(id))
-		}
+		s.Report.Warn("  - %s (%s): not present in Docker, skipped", id, types.SharedVolumeName(id))
 	}
 	return targets, nil
 }
@@ -232,19 +230,15 @@ func (s SharedVolumeService) removeSharedVolumes(targets []string) ([]string, er
 		status, _, stderr, rerr := docker.DockerCapture([]string{"volume", "rm", volName})
 		if rerr == nil && status == 0 {
 			removed = append(removed, id)
-			if s.Report != nil {
-				s.Report.Success("  ✓ Removed %s (%s)", id, volName)
-			}
+			s.Report.Success("  ✓ Removed %s (%s)", id, volName)
 			continue
 		}
 		failed++
-		if s.Report != nil {
-			msg := strings.TrimSpace(stderr)
-			if rerr != nil {
-				msg = rerr.Error()
-			}
-			s.Report.Error("  ✗ Failed to remove %s (%s): %s", id, volName, msg)
+		msg := strings.TrimSpace(stderr)
+		if rerr != nil {
+			msg = rerr.Error()
 		}
+		s.Report.Error("  ✗ Failed to remove %s (%s): %s", id, volName, msg)
 	}
 	if failed > 0 {
 		return removed, fmt.Errorf("%d shared volume(s) could not be removed (stop or destroy containers using them first)", failed)
@@ -334,7 +328,7 @@ func (s SharedVolumeService) syncSpec(spec types.SharedVolumeSpec, hostHome, own
 			continue
 		}
 		if !ensured {
-			if err := EnsureSharedVolume(spec.ID, s.Report); err != nil {
+			if _, err := ensureSharedVolume(spec.ID); err != nil {
 				return err
 			}
 			ensured = true
@@ -390,11 +384,14 @@ printf '%s' "$ENTRY_CONTENT" > "$dst"
 echo COPIED`
 
 // SyncAliases writes the rendered alias script into devcontainer-vol-aliases.
+// Unlike host-copied entries it always overwrites: alias.sh is rendered from
+// 'config alias', which is the source of truth, and 'config alias set' tells
+// the user to run 'config volume sync aliases' to publish each change.
 func (s SharedVolumeService) SyncAliases(content string) error {
 	if err := docker.EnsureDocker(); err != nil {
 		return err
 	}
-	if err := EnsureSharedVolume(types.SharedVolumeAliasesID, s.Report); err != nil {
+	if _, err := ensureSharedVolume(types.SharedVolumeAliasesID); err != nil {
 		return err
 	}
 	status, _, stderr, err := docker.DockerCapture([]string{
@@ -419,11 +416,6 @@ func hostOwnerString() string {
 		return fmt.Sprintf("%d:%d", uid, os.Getgid())
 	}
 	return ""
-}
-
-// HostOwnerString returns "uid:gid" for the current host user.
-func HostOwnerString() string {
-	return hostOwnerString()
 }
 
 const stageOutScript = `set -e
@@ -478,6 +470,9 @@ func sharedVolumeExists(id string) bool {
 // storing each volume's entries under <vol_id>/<entry_id>.
 func (s SharedVolumeService) BackupToZip(specs []types.SharedVolumeSpec, destZip string) (BackupResult, error) {
 	res := BackupResult{}
+	if _, err := os.Lstat(destZip); err == nil {
+		return res, fmt.Errorf("%s already exists; pass another path with -o or remove it first", destZip)
+	}
 	if err := docker.EnsureDocker(); err != nil {
 		return res, err
 	}
@@ -593,7 +588,7 @@ func (s SharedVolumeService) restoreSpec(spec types.SharedVolumeSpec, stageDir s
 	if len(ids) == 0 {
 		return false, nil
 	}
-	if err := EnsureSharedVolume(spec.ID, s.Report); err != nil {
+	if _, err := ensureSharedVolume(spec.ID); err != nil {
 		return true, err
 	}
 
@@ -628,17 +623,25 @@ func (s SharedVolumeService) restoreSpec(spec types.SharedVolumeSpec, stageDir s
 	return true, nil
 }
 
-func writeZipFromDir(srcDir, destZip string, topLevel []string) error {
-	f, err := os.Create(destZip)
+// writeZipFromDir zips each topLevel directory of srcDir into a new destZip. It
+// never overwrites: a backup silently replacing an older one loses data.
+func writeZipFromDir(srcDir, destZip string, topLevel []string) (err error) {
+	f, err := os.OpenFile(destZip, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if errors.Is(err, os.ErrExist) {
+		return fmt.Errorf("%s already exists; pass another path with -o or remove it first", destZip)
+	}
 	if err != nil {
 		return err
 	}
-	defer f.Close()
+	defer func() {
+		if cerr := f.Close(); err == nil {
+			err = cerr
+		}
+	}()
 
 	zw := zip.NewWriter(f)
 	for _, name := range topLevel {
-		root := filepath.Join(srcDir, name)
-		walkErr := filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
+		walkErr := filepath.Walk(filepath.Join(srcDir, name), func(path string, info os.FileInfo, err error) error {
 			if err != nil {
 				return err
 			}
@@ -646,46 +649,7 @@ func writeZipFromDir(srcDir, destZip string, topLevel []string) error {
 			if err != nil {
 				return err
 			}
-			rel = filepath.ToSlash(rel)
-			if info.IsDir() {
-				_, err := zw.Create(rel + "/")
-				return err
-			}
-			if info.Mode()&os.ModeSymlink != 0 {
-				target, err := os.Readlink(path)
-				if err != nil {
-					return err
-				}
-				hdr, err := zip.FileInfoHeader(info)
-				if err != nil {
-					return err
-				}
-				hdr.Name = rel
-				hdr.Method = zip.Deflate
-				w, err := zw.CreateHeader(hdr)
-				if err != nil {
-					return err
-				}
-				_, err = io.WriteString(w, target)
-				return err
-			}
-			hdr, err := zip.FileInfoHeader(info)
-			if err != nil {
-				return err
-			}
-			hdr.Name = rel
-			hdr.Method = zip.Deflate
-			w, err := zw.CreateHeader(hdr)
-			if err != nil {
-				return err
-			}
-			in, err := os.Open(path)
-			if err != nil {
-				return err
-			}
-			defer in.Close()
-			_, err = io.Copy(w, in)
-			return err
+			return writeZipEntry(zw, path, filepath.ToSlash(rel), info)
 		})
 		if walkErr != nil {
 			zw.Close()
@@ -695,6 +659,43 @@ func writeZipFromDir(srcDir, destZip string, topLevel []string) error {
 	return zw.Close()
 }
 
+func writeZipEntry(zw *zip.Writer, path, rel string, info os.FileInfo) error {
+	if info.IsDir() {
+		_, err := zw.Create(rel + "/")
+		return err
+	}
+	hdr, err := zip.FileInfoHeader(info)
+	if err != nil {
+		return err
+	}
+	hdr.Name = rel
+	hdr.Method = zip.Deflate
+	w, err := zw.CreateHeader(hdr)
+	if err != nil {
+		return err
+	}
+	if info.Mode()&os.ModeSymlink != 0 {
+		target, err := os.Readlink(path)
+		if err != nil {
+			return err
+		}
+		_, err = io.WriteString(w, target)
+		return err
+	}
+	in, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	_, err = io.Copy(w, in)
+	return err
+}
+
+// maxRestoreBytes caps the total uncompressed size a backup may declare, so a
+// crafted zip cannot fill the host's temp dir (archive/zip already refuses an
+// entry that inflates past its declared size).
+var maxRestoreBytes uint64 = 32 << 30
+
 func extractZipToDir(zipPath, destDir string) error {
 	r, err := zip.OpenReader(zipPath)
 	if err != nil {
@@ -702,6 +703,9 @@ func extractZipToDir(zipPath, destDir string) error {
 	}
 	defer r.Close()
 
+	if err := checkZipSize(r.File); err != nil {
+		return err
+	}
 	cleanDest, err := filepath.EvalSymlinks(filepath.Clean(destDir))
 	if err != nil {
 		return err
@@ -709,24 +713,11 @@ func extractZipToDir(zipPath, destDir string) error {
 
 	var symlinks []*zip.File
 	for _, f := range r.File {
-		target, err := safeZipTarget(cleanDest, f.Name)
-		if err != nil {
-			return err
-		}
-		if f.FileInfo().IsDir() {
-			if err := os.MkdirAll(target, 0o755); err != nil {
-				return err
-			}
-			continue
-		}
 		if f.Mode()&os.ModeSymlink != 0 {
 			symlinks = append(symlinks, f)
 			continue
 		}
-		if err := ensureSafeParent(cleanDest, target); err != nil {
-			return err
-		}
-		if err := extractZipFile(f, target); err != nil {
+		if err := extractZipEntry(cleanDest, f); err != nil {
 			return err
 		}
 	}
@@ -735,18 +726,53 @@ func extractZipToDir(zipPath, destDir string) error {
 	// crafted symlink cannot redirect a subsequent regular file write outside
 	// cleanDest.
 	for _, f := range symlinks {
-		target, err := safeZipTarget(cleanDest, f.Name)
-		if err != nil {
-			return err
-		}
-		if err := ensureSafeParent(cleanDest, target); err != nil {
-			return err
-		}
-		if err := extractZipSymlink(f, target); err != nil {
+		if err := extractZipSymlinkEntry(cleanDest, f); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+func checkZipSize(files []*zip.File) error {
+	var total uint64
+	for _, f := range files {
+		total += f.UncompressedSize64
+		if total > maxRestoreBytes {
+			return fmt.Errorf("zip declares more than %d bytes uncompressed; refusing to extract", maxRestoreBytes)
+		}
+	}
+	return nil
+}
+
+func extractZipEntry(cleanDest string, f *zip.File) error {
+	target, err := safeZipTarget(cleanDest, f.Name)
+	if err != nil {
+		return err
+	}
+	if f.FileInfo().IsDir() {
+		return os.MkdirAll(target, 0o755)
+	}
+	if err := ensureSafeParent(cleanDest, target); err != nil {
+		return err
+	}
+	return extractZipFile(f, target)
+}
+
+// extractZipSymlinkEntry refuses a symlink standing for a whole volume or a
+// whole entry (<vol>/<entry>): the entrypoint chowns that path as root, so a
+// link there would hand ownership of an arbitrary container path to devuser.
+func extractZipSymlinkEntry(cleanDest string, f *zip.File) error {
+	if depth := len(strings.Split(strings.Trim(filepath.ToSlash(filepath.Clean(f.Name)), "/"), "/")); depth <= 2 {
+		return fmt.Errorf("zip entry %s is a symlink in place of a volume entry; refusing to restore it", f.Name)
+	}
+	target, err := safeZipTarget(cleanDest, f.Name)
+	if err != nil {
+		return err
+	}
+	if err := ensureSafeParent(cleanDest, target); err != nil {
+		return err
+	}
+	return extractZipSymlink(f, target)
 }
 
 func safeZipTarget(cleanDest, rawName string) (string, error) {
@@ -755,36 +781,20 @@ func safeZipTarget(cleanDest, rawName string) (string, error) {
 		return "", fmt.Errorf("zip entry has unsafe path: %s", rawName)
 	}
 	target := filepath.Join(cleanDest, cleanName)
-	if target != cleanDest && !strings.HasPrefix(target, cleanDest+string(os.PathSeparator)) {
+	if !isWithin(cleanDest, target) {
 		return "", fmt.Errorf("zip entry escapes destination: %s", rawName)
 	}
 	return target, nil
 }
 
+func isWithin(root, path string) bool {
+	return path == root || strings.HasPrefix(path, root+string(os.PathSeparator))
+}
+
 func ensureSafeParent(cleanDest, target string) error {
 	parent := filepath.Dir(target)
-	rel, err := filepath.Rel(cleanDest, parent)
-	if err != nil {
+	if err := rejectSymlinkAncestors(cleanDest, parent); err != nil {
 		return err
-	}
-	if rel != "." {
-		cur := cleanDest
-		for _, part := range strings.Split(rel, string(os.PathSeparator)) {
-			if part == "" || part == "." {
-				continue
-			}
-			cur = filepath.Join(cur, part)
-			info, lerr := os.Lstat(cur)
-			if lerr != nil {
-				if os.IsNotExist(lerr) {
-					break
-				}
-				return lerr
-			}
-			if info.Mode()&os.ModeSymlink != 0 {
-				return fmt.Errorf("zip entry parent traverses symlink: %s", cur)
-			}
-		}
 	}
 	if err := os.MkdirAll(parent, 0o755); err != nil {
 		return err
@@ -793,8 +803,32 @@ func ensureSafeParent(cleanDest, target string) error {
 	if err != nil {
 		return err
 	}
-	if resolvedParent != cleanDest && !strings.HasPrefix(resolvedParent, cleanDest+string(os.PathSeparator)) {
+	if !isWithin(cleanDest, resolvedParent) {
 		return fmt.Errorf("zip entry parent escapes destination: %s", target)
+	}
+	return nil
+}
+
+// rejectSymlinkAncestors walks parent's existing components below cleanDest and
+// fails on the first symlink, before MkdirAll could create directories through it.
+func rejectSymlinkAncestors(cleanDest, parent string) error {
+	rel, err := filepath.Rel(cleanDest, parent)
+	if err != nil || rel == "." {
+		return err
+	}
+	cur := cleanDest
+	for _, part := range strings.Split(rel, string(os.PathSeparator)) {
+		cur = filepath.Join(cur, part)
+		info, lerr := os.Lstat(cur)
+		if os.IsNotExist(lerr) {
+			return nil
+		}
+		if lerr != nil {
+			return lerr
+		}
+		if info.Mode()&os.ModeSymlink != 0 {
+			return fmt.Errorf("zip entry parent traverses symlink: %s", cur)
+		}
 	}
 	return nil
 }
@@ -812,7 +846,7 @@ func extractZipSymlink(f *zip.File, target string) error {
 	return os.Symlink(string(linkTarget), target)
 }
 
-func extractZipFile(f *zip.File, target string) error {
+func extractZipFile(f *zip.File, target string) (err error) {
 	rc, err := f.Open()
 	if err != nil {
 		return err
@@ -827,7 +861,11 @@ func extractZipFile(f *zip.File, target string) error {
 	if err != nil {
 		return err
 	}
-	defer out.Close()
+	defer func() {
+		if cerr := out.Close(); err == nil {
+			err = cerr
+		}
+	}()
 	_, err = io.Copy(out, rc)
 	return err
 }

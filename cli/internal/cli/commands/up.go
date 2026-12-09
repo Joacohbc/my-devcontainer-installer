@@ -2,7 +2,6 @@ package commands
 
 import (
 	"github.com/joacohbc/my-devcontainer-installer/cli/internal/cli/ui"
-	"github.com/joacohbc/my-devcontainer-installer/cli/internal/domain"
 	"github.com/joacohbc/my-devcontainer-installer/cli/internal/service"
 	"github.com/spf13/cobra"
 )
@@ -45,11 +44,6 @@ func runUp(cmd *cobra.Command, _ []string) error {
 	workspace := resolveWorkspace(cwd)
 
 	warnIfBuildStale(cwd, workspace)
-	if cfg, lerr := domain.LoadConfig(cwd); lerr == nil && cfg != nil && len(cfg.Compose.SharedVolumes) > 0 {
-		if err := (service.SharedVolumeService{Report: ui.Console{}}).EnsureVolumes(cfg.Compose.SharedVolumes); err != nil {
-			ui.Console{}.Warn("Could not ensure shared volumes: %v", err)
-		}
-	}
 	build, _ := cmd.Flags().GetBool("build")
 	if err := svc.Up(composeFile, workspace, build); err != nil {
 		return err

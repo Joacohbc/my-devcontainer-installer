@@ -613,3 +613,35 @@ func TestRemoteVariantsAreBuiltByCI(t *testing.T) {
 		}
 	}
 }
+
+func TestProfileCopyAsKeepsEverySetting(t *testing.T) {
+	src := catalog.Profile{
+		ID: "src", Label: "Source", Modules: []string{"golang"},
+		Image:         "my-image",
+		Services:      []types.SelectedService{{ID: "postgres"}},
+		Volumes:       []string{"data:/data"},
+		SharedVolumes: []string{"golang"},
+		Env:           map[string]string{"APP_ENV": "dev"},
+		Skills:        []types.SkillID{"core-agents"},
+		SkillsMode:    types.SkillMode("copy"),
+		Ports:         []string{"3000"},
+		ForwardPorts:  []string{"5432"},
+		Remote:        true, Source: "builtin", Dir: "/somewhere",
+	}
+	scripts := []types.CustomScript{{File: "setup.sh"}}
+
+	got := src.CopyAs("dst", "Copy", scripts)
+
+	if got.ID != "dst" || got.Label != "Copy" || len(got.Scripts) != 1 {
+		t.Errorf("id/label/scripts not set: %+v", got)
+	}
+	if got.Image != src.Image || len(got.Services) != 1 || len(got.Volumes) != 1 ||
+		len(got.SharedVolumes) != 1 || got.Env["APP_ENV"] != "dev" || len(got.Skills) != 1 ||
+		got.SkillsMode != src.SkillsMode || len(got.Ports) != 1 || len(got.ForwardPorts) != 1 ||
+		len(got.Modules) != 1 {
+		t.Errorf("copy dropped settings: %+v", got)
+	}
+	if got.Remote || got.Source != "" || got.Dir != "" {
+		t.Errorf("copy must not claim a published image or the source's location: %+v", got)
+	}
+}

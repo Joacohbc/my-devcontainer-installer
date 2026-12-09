@@ -15,7 +15,7 @@ var CodexCliModule = &ModuleSpec{
 	PostScriptFiles: func(opts map[string]any) []string {
 		return []string{"install-codex-cli.sh"}
 	},
-	SharedVolume: func(opts map[string]any) *types.SharedVolumeSpec {
+	SharedVolume: func() *types.SharedVolumeSpec {
 		return &types.SharedVolumeSpec{
 			ID:       "codex-cli",
 			Label:    "OpenAI Codex CLI config (~/.codex)",

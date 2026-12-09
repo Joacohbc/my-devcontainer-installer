@@ -11,7 +11,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func newSyncConfigCommand() *cobra.Command {
+func newVolumeSyncCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "sync [volume...]",
 		Short: "Seed shared volumes from this machine's tool configs or caches",
@@ -22,7 +22,12 @@ volumes (` + types.SharedVolumePrefix + `<id>).
 With no arguments, all config-category shared volumes are synced. Pass one or
 more volume IDs to sync only those, or --all to include cache-category volumes
 too. By default only empty volume entries are filled — use --force to replace
-existing volume data.
+existing volume data. The aliases volume is the exception: its alias.sh is
+always rewritten from 'config alias', which is its source of truth.
+
+Cache volumes (--all, or IDs such as java) copy whole host directories, which
+can be several GB and may hold credentials: ~/.m2/settings.xml and
+~/.gradle/gradle.properties often carry repository passwords.
 
 Known volumes: ` + strings.Join(catalog.SharedVolumeIDs(), ", ") + `.`,
 		Example: `  # Seed all config shared volumes not yet populated
@@ -34,17 +39,17 @@ Known volumes: ` + strings.Join(catalog.SharedVolumeIDs(), ", ") + `.`,
   # Overwrite existing volume data unattended
   devcontainer-cli config volume sync --force --yes`,
 		SilenceUsage:      true,
-		RunE:              runSyncConfig,
+		RunE:              runVolumeSync,
 		ValidArgsFunction: staticCompletion(catalog.SharedVolumeIDs()...),
 	}
-	cmd.Flags().BoolP("all", "a", false, "Include cache-category volumes in addition to config volumes")
+	cmd.Flags().BoolP("all", "a", false, "Include cache-category volumes in addition to config volumes (large; may copy credentials such as ~/.m2/settings.xml)")
 	cmd.Flags().Bool("force", false, "Replace entries that already have data in the volume with the host copy")
 	addYesFlag(cmd)
 	addInteractiveFlag(cmd)
 	return cmd
 }
 
-func runSyncConfig(cmd *cobra.Command, args []string) error {
+func runVolumeSync(cmd *cobra.Command, args []string) error {
 	all, _ := cmd.Flags().GetBool("all")
 	specs, err := resolveSharedVolumeSpecsArgs(args, all)
 	if err != nil {

@@ -123,9 +123,16 @@ shared_volumes_apply() {
       *" $_vol_id "*) ;;
       *)
         _seen_vols="${_seen_vols}$_vol_id "
+        # Recursive chown only for a volume Docker just created (root-owned).
+        # A volume owned by another user belongs to a container with another
+        # UID: re-owning it would flip a multi-GB cache on every start and take
+        # write access away from that container, so warn and leave it alone.
         if [ -n "${SC_OWNER:-}" ]; then
-          if [ "$(stat -c '%u:%g' "$_vol_root" 2>/dev/null || echo "${SC_OWNER}")" != "${SC_OWNER}" ]; then
+          _vol_owner="$(stat -c '%u:%g' "$_vol_root" 2>/dev/null || echo "${SC_OWNER}")"
+          if [ "$_vol_owner" = "0:0" ]; then
             chown -hR "${SC_OWNER}" "$_vol_root" 2>/dev/null || true
+          elif [ "$_vol_owner" != "${SC_OWNER}" ]; then
+            echo "shared-volumes: $_vol_root is owned by $_vol_owner, not ${SC_OWNER}; leaving it untouched (writes may fail)" >&2
           fi
         fi
         ;;
@@ -137,7 +144,8 @@ shared_volumes_apply() {
     elif [ ! -e "$_entry_src" ]; then
       : > "$_entry_src"
     fi
-    own "$_entry_src"
+    # -h: a restored backup may hold a symlink here; never chown its target.
+    own_link "$_entry_src"
 
     link_or_keep "$_vol_root/$_entry_target" \
       "$(volume_alias_target "$_entry_target" "$_entry_id")" || :

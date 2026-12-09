@@ -15,7 +15,7 @@ var AntigravityCliModule = &ModuleSpec{
 		return []string{"install-antigravity.sh"}
 	},
 	PostScriptAutoStart: true,
-	SharedVolume: func(opts map[string]any) *types.SharedVolumeSpec {
+	SharedVolume: func() *types.SharedVolumeSpec {
 		return &types.SharedVolumeSpec{
 			ID:       "antigravity-cli",
 			Label:    "Antigravity & Gemini CLI config (~/.antigravity, ~/.config/antigravity, ~/.gemini)",

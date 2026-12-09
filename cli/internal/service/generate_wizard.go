@@ -367,6 +367,24 @@ func (w wizardContext) volumesStep() Step {
 	}}
 }
 
+// sharedVolumeChoiceLabel leads with the id so a wizard choice maps straight
+// onto --shared-volumes and 'config volume' arguments.
+func sharedVolumeChoiceLabel(sv types.SharedVolumeSpec) string {
+	return fmt.Sprintf("%s — %s (%s)", sv.ID, sv.Label, sv.Category)
+}
+
+// onlyAvailableSharedVolumes drops preselected ids the current modules no
+// longer offer, so nothing stays selected without being shown.
+func onlyAvailableSharedVolumes(ids []string, available []types.SharedVolumeSpec) []string {
+	var out []string
+	for _, id := range ids {
+		if slices.ContainsFunc(available, func(sv types.SharedVolumeSpec) bool { return sv.ID == id }) {
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
 func (w wizardContext) sharedVolumesStep(s *State) (Step, bool) {
 	draft := w.reduce(s)
 	available := domain.AvailableSharedVolumes(draft)
@@ -376,9 +394,9 @@ func (w wizardContext) sharedVolumesStep(s *State) (Step, bool) {
 	return Step{Key: stepKeySharedVolumes, Build: func(st *State) Field {
 		opts := make([]Option, len(available))
 		for i, sv := range available {
-			opts[i] = Option{Value: sv.ID, Label: fmt.Sprintf("%s (%s)", sv.Label, sv.Category)}
+			opts[i] = Option{Value: sv.ID, Label: sharedVolumeChoiceLabel(sv)}
 		}
-		initial := append([]string(nil), w.base.Compose.SharedVolumes...)
+		initial := onlyAvailableSharedVolumes(w.base.Compose.SharedVolumes, available)
 		if p, ok := w.pickedProfile(st); ok && st.String(stepKeyMode) == modeChoiceCustomFromProfile && len(p.SharedVolumes) > 0 {
 			initial = catalog.ResolveSharedVolumeIDs(p.SharedVolumes, available)
 		}

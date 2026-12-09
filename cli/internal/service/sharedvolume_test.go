@@ -115,8 +115,8 @@ func TestEnsureSharedVolumeLabelsAndFailure(t *testing.T) {
 	}
 	defer useFakeDocker(okRunner)()
 
-	if err := EnsureSharedVolume("java", nopReporter{}); err != nil {
-		t.Fatalf("EnsureSharedVolume: %v", err)
+	if err := EnsureSharedVolumes([]string{"java"}); err != nil {
+		t.Fatalf("EnsureSharedVolumes: %v", err)
 	}
 	createCall := okRunner.callContaining("create")
 	if createCall == nil {
@@ -141,7 +141,7 @@ func TestEnsureSharedVolumeLabelsAndFailure(t *testing.T) {
 	}
 	defer useFakeDocker(failRunner)()
 
-	if err := EnsureSharedVolume("java", nopReporter{}); err == nil {
+	if err := EnsureSharedVolumes([]string{"java"}); err == nil {
 		t.Fatal("expected error when docker volume create exits non-zero")
 	}
 	svc := SharedVolumeService{Report: nopReporter{}}
@@ -535,5 +535,216 @@ func TestSyncEntryScriptFixesSymlinks(t *testing.T) {
 	}
 	if got, err := os.Readlink(filepath.Join(vol, "antigravity-config", "sub", "nested-rel")); err != nil || got != "/home/devuser/.gemini/antigravity-cli/skills" {
 		t.Errorf("nested-target same-volume relative link = %q (err=%v), want /home/devuser/.gemini/antigravity-cli/skills", got, err)
+	}
+}
+
+const composeWithSharedVolumes = `services:
+  devcontainer:
+    volumes:
+      - devcontainer-vol-java:/mnt/shared/java
+volumes:
+  devcontainer-vol-java:
+    external: true
+  project-data: {}
+`
+
+func writeComposeFile(t *testing.T, content string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "docker-compose.yml")
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func TestLifecycleUpCreatesMissingSharedVolumesBeforeCompose(t *testing.T) {
+	runner := &perCmdRunner{replies: map[string]cmdReply{
+		"volume inspect devcontainer-vol-java": {status: 1},
+	}}
+	defer useFakeDocker(runner)()
+
+	composeFile := writeComposeFile(t, composeWithSharedVolumes)
+	if err := (LifecycleService{Report: nopReporter{}}).Up(composeFile, "demo", false); err != nil {
+		t.Fatalf("Up: %v", err)
+	}
+
+	createIdx, upIdx := -1, -1
+	for i, call := range runner.calls {
+		joined := strings.Join(call, " ")
+		switch {
+		case strings.Contains(joined, "volume create") && strings.Contains(joined, "devcontainer-vol-java"):
+			createIdx = i
+		case strings.Contains(joined, "compose") && strings.Contains(joined, "up"):
+			upIdx = i
+		}
+	}
+	if createIdx < 0 || upIdx < 0 || createIdx > upIdx {
+		t.Fatalf("want volume create before compose up, got calls %v", runner.calls)
+	}
+}
+
+func TestSshComposeUpCreatesMissingSharedVolumes(t *testing.T) {
+	runner := &perCmdRunner{replies: map[string]cmdReply{
+		"volume inspect devcontainer-vol-java": {status: 1},
+	}}
+	defer useFakeDocker(runner)()
+
+	if err := (SshService{Report: nopReporter{}}).ComposeUp(writeComposeFile(t, composeWithSharedVolumes)); err != nil {
+		t.Fatalf("ComposeUp: %v", err)
+	}
+	if runner.callContaining("create") == nil {
+		t.Fatalf("expected docker volume create before compose up, got %v", runner.calls)
+	}
+}
+
+func TestEnsureComposeSharedVolumesFailureNamesRecoveryCommand(t *testing.T) {
+	runner := &perCmdRunner{replies: map[string]cmdReply{
+		"volume inspect": {status: 1},
+		"volume create":  {status: 1, stderr: "permission denied"},
+	}}
+	defer useFakeDocker(runner)()
+
+	err := EnsureComposeSharedVolumes(writeComposeFile(t, composeWithSharedVolumes))
+	if err == nil || !strings.Contains(err.Error(), "devcontainer-cli config volume create java") {
+		t.Fatalf("want error naming 'devcontainer-cli config volume create java', got %v", err)
+	}
+}
+
+func TestEnsureComposeSharedVolumesIgnoresProjectVolumes(t *testing.T) {
+	runner := &perCmdRunner{}
+	defer useFakeDocker(runner)()
+
+	compose := "services: {}\nvolumes:\n  project-data: {}\n"
+	if err := EnsureComposeSharedVolumes(writeComposeFile(t, compose)); err != nil {
+		t.Fatalf("EnsureComposeSharedVolumes: %v", err)
+	}
+	if runner.callContaining("create") != nil {
+		t.Fatalf("no shared volume declared, want no volume create, got %v", runner.calls)
+	}
+}
+
+func writeTestZip(t *testing.T, entries func(zw *zip.Writer)) string {
+	t.Helper()
+	zipPath := filepath.Join(t.TempDir(), "in.zip")
+	f, err := os.Create(zipPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	zw := zip.NewWriter(f)
+	entries(zw)
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return zipPath
+}
+
+func addZipEntry(t *testing.T, zw *zip.Writer, name string, mode os.FileMode, body string) {
+	t.Helper()
+	hdr := &zip.FileHeader{Name: name, Method: zip.Deflate}
+	hdr.SetMode(mode)
+	w, err := zw.CreateHeader(hdr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.Write([]byte(body)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestExtractZipToDir_RejectsSymlinkAsVolumeEntry(t *testing.T) {
+	zipPath := writeTestZip(t, func(zw *zip.Writer) {
+		addZipEntry(t, zw, "java/m2", os.ModeSymlink|0o777, "/etc")
+	})
+	if err := extractZipToDir(zipPath, evalTempDir(t)); err == nil {
+		t.Fatal("a symlink standing for a whole volume entry must be refused")
+	}
+}
+
+func TestExtractZipToDir_KeepsNestedSymlinks(t *testing.T) {
+	dest := evalTempDir(t)
+	zipPath := writeTestZip(t, func(zw *zip.Writer) {
+		addZipEntry(t, zw, "claude-code/claude/settings.json", 0o644, "{}")
+		addZipEntry(t, zw, "claude-code/claude/current", os.ModeSymlink|0o777, "settings.json")
+	})
+	if err := extractZipToDir(zipPath, dest); err != nil {
+		t.Fatalf("extractZipToDir: %v", err)
+	}
+	if target, err := os.Readlink(filepath.Join(dest, "claude-code", "claude", "current")); err != nil || target != "settings.json" {
+		t.Fatalf("nested symlink not restored: target=%q err=%v", target, err)
+	}
+}
+
+func TestExtractZipToDir_RejectsOversizedArchive(t *testing.T) {
+	defer func(prev uint64) { maxRestoreBytes = prev }(maxRestoreBytes)
+	maxRestoreBytes = 4
+	zipPath := writeTestZip(t, func(zw *zip.Writer) {
+		addZipEntry(t, zw, "claude-code/claude/big", 0o644, "more than four bytes")
+	})
+	if err := extractZipToDir(zipPath, evalTempDir(t)); err == nil {
+		t.Fatal("an archive declaring more than maxRestoreBytes must be refused")
+	}
+}
+
+func TestExtractZipToDir_DropsSpecialModeBits(t *testing.T) {
+	dest := evalTempDir(t)
+	zipPath := writeTestZip(t, func(zw *zip.Writer) {
+		addZipEntry(t, zw, "rust/cargo/bin/tool", os.ModeSetuid|0o755, "x")
+	})
+	if err := extractZipToDir(zipPath, dest); err != nil {
+		t.Fatalf("extractZipToDir: %v", err)
+	}
+	info, err := os.Stat(filepath.Join(dest, "rust", "cargo", "bin", "tool"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode()&os.ModeSetuid != 0 {
+		t.Fatalf("setuid bit must not survive extraction, got %v", info.Mode())
+	}
+}
+
+func TestWriteZipFromDir_RefusesExistingFile(t *testing.T) {
+	stageDir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(stageDir, "java", "m2"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	dest := filepath.Join(t.TempDir(), "backup.zip")
+	if err := os.WriteFile(dest, []byte("previous backup"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeZipFromDir(stageDir, dest, []string{"java"}); err == nil {
+		t.Fatal("writeZipFromDir must not overwrite an existing file")
+	}
+	if data, _ := os.ReadFile(dest); string(data) != "previous backup" {
+		t.Fatalf("existing backup was modified: %q", data)
+	}
+
+	svc := SharedVolumeService{Report: nopReporter{}}
+	javaSpec, _ := catalog.SharedVolumeByID("java")
+	if _, err := svc.BackupToZip([]types.SharedVolumeSpec{javaSpec}, dest); err == nil || !strings.Contains(err.Error(), "already exists") {
+		t.Fatalf("BackupToZip must refuse an existing output before staging, got %v", err)
+	}
+}
+
+// alias.sh is rendered from 'config alias' (the source of truth), so every
+// sync must publish it, replacing what the volume held.
+func TestWriteFileEntryScriptAlwaysReplacesAliases(t *testing.T) {
+	if _, err := exec.LookPath("sh"); err != nil {
+		t.Skip("sh not available")
+	}
+	vol := t.TempDir()
+	dst := filepath.Join(vol, types.SharedVolumeAliasEntryID)
+	if err := os.WriteFile(dst, []byte("alias old=1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command("sh", "-c", strings.ReplaceAll(writeFileEntryScript, "/vol", vol))
+	cmd.Env = append(os.Environ(), "ENTRY_ID="+types.SharedVolumeAliasEntryID, "ENTRY_CONTENT=alias new=1\n", "SC_OWNER=")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("script: %v\n%s", err, out)
+	}
+	if data, _ := os.ReadFile(dst); string(data) != "alias new=1\n" {
+		t.Fatalf("aliases not replaced: %q", data)
 	}
 }

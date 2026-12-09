@@ -15,7 +15,7 @@ var ClaudeCodeModule = &ModuleSpec{
 		return []string{"install-claude-code.sh"}
 	},
 	PostScriptAutoStart: true,
-	SharedVolume: func(opts map[string]any) *types.SharedVolumeSpec {
+	SharedVolume: func() *types.SharedVolumeSpec {
 		return &types.SharedVolumeSpec{
 			ID:       "claude-code",
 			Label:    "Claude Code config & sessions (~/.claude, ~/.claude.json)",

@@ -15,7 +15,7 @@ var HerdrModule = &ModuleSpec{
 		return []string{"install-herdr.sh"}
 	},
 	PostScriptAutoStart: true,
-	SharedVolume: func(opts map[string]any) *types.SharedVolumeSpec {
+	SharedVolume: func() *types.SharedVolumeSpec {
 		return &types.SharedVolumeSpec{
 			ID:       "herdr",
 			Label:    "Herdr config (~/.config/herdr)",

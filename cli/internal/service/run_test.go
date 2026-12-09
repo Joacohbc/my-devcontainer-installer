@@ -332,3 +332,43 @@ func TestRunMapsPortsExposeAll(t *testing.T) {
 		}
 	}
 }
+
+func TestRunSetsSharedVolumeEnv(t *testing.T) {
+	runner := &fakeRunner{status: 0, stdout: ""}
+	defer useFakeDocker(runner)()
+
+	err := RunService{Report: nopReporter{}}.Run(QuickRunSpec{
+		ContainerName: "dc-py",
+		Image:         "img",
+		SharedVolumes: []string{"python"},
+	})
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	call := runner.callContaining("run")
+	if !slices.Contains(call, "UV_LINK_MODE=copy") {
+		t.Errorf("python shared volume must set UV_LINK_MODE=copy: %v", call)
+	}
+}
+
+func TestRunFailsWhenSharedVolumeCannotBeCreated(t *testing.T) {
+	runner := &perCmdRunner{replies: map[string]cmdReply{
+		"volume inspect": {status: 1},
+		"volume create":  {status: 1, stderr: "permission denied"},
+	}}
+	defer useFakeDocker(runner)()
+
+	err := RunService{Report: nopReporter{}}.Run(QuickRunSpec{
+		ContainerName: "dc-java",
+		Image:         "img",
+		SharedVolumes: []string{"java"},
+	})
+	if err == nil || !strings.Contains(err.Error(), "devcontainer-cli config volume create java") {
+		t.Fatalf("want error naming 'devcontainer-cli config volume create java', got %v", err)
+	}
+	for _, call := range runner.calls {
+		if slices.Contains(call, "-d") {
+			t.Fatalf("docker run must not start with an unlabelled volume: %v", call)
+		}
+	}
+}

@@ -25,7 +25,7 @@ Generate and manage reproducible Docker devcontainers
 | `--registry` |  | string | - | Container registry prefix for remote images (overrides global) |
 | `--script` |  | stringArray | `[]` | Custom script to add, as <path>[:build\|start\|service\|manual] (default build); repeatable. build bakes it into the image, start runs once per container, service runs as background service on every start, manual only copies it to ~/post-script/ |
 | `--services` |  | string | - | Comma-separated compose services (e.g. mongo,postgres,redis) |
-| `--shared-volumes` |  | string | - | Comma-separated reusable module shared volumes to mount (e.g. java,claude-code, or all for active modules); none clears them; see 'config volume list' |
+| `--shared-volumes` |  | string | - | Comma-separated reusable module shared volumes to mount (e.g. java,claude-code); all = every volume the selected modules offer, none = no shared volumes; see 'config volume list' |
 | `--skills` |  | string | - | Comma-separated agent skills installed into the project workspace; implies the nodejs module. See 'config skill list' (built-in + your own) |
 | `--skills-mode` |  | string | - | How the project's agent skills get installed: manual (default — you run 'install-skills') or auto (on every container start, writing into the workspace unprompted) |
 | `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
@@ -363,7 +363,7 @@ Generate, build and start a devcontainer for the current directory
 | `--registry` |  | string | - | Container registry prefix for remote images (overrides global) |
 | `--script` |  | stringArray | `[]` | Custom script to add, as <path>[:build\|start\|service\|manual] (default build); repeatable. build bakes it into the image, start runs once per container, service runs as background service on every start, manual only copies it to ~/post-script/ |
 | `--services` |  | string | - | Comma-separated compose services (e.g. mongo,postgres,redis) |
-| `--shared-volumes` |  | string | - | Comma-separated reusable module shared volumes to mount (e.g. java,claude-code, or all for active modules); none clears them; see 'config volume list' |
+| `--shared-volumes` |  | string | - | Comma-separated reusable module shared volumes to mount (e.g. java,claude-code); all = every volume the selected modules offer, none = no shared volumes; see 'config volume list' |
 | `--skills` |  | string | - | Comma-separated agent skills installed into the project workspace; implies the nodejs module. See 'config skill list' (built-in + your own) |
 | `--skills-mode` |  | string | - | How the project's agent skills get installed: manual (default — you run 'install-skills') or auto (on every container start, writing into the workspace unprompted) |
 | `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
@@ -485,7 +485,7 @@ Spin up an ephemeral container from a prebuilt or named image (no project files)
 | `--ports` |  | stringSlice | `[]` | Port mappings (e.g. 2222:22); bound to 127.0.0.1 unless --expose-all; repeatable or comma-separated |
 | `--profile` |  | string | - | Single [remote]-tagged profile id to run as a prebuilt image, e.g. base, nodejs, python (it or --image is required); see 'profile list' |
 | `--registry` |  | string | - | Registry prefix override for --profile |
-| `--shared-volumes` |  | string | - | Comma-separated reusable module shared volumes to mount (e.g. java,claude-code, or all); see 'config volume list' |
+| `--shared-volumes` |  | string | - | Comma-separated reusable module shared volumes to mount (e.g. java,claude-code); all = every volume the selected modules offer, none = no shared volumes; see 'config volume list' |
 | `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
 | `--volumes` |  | stringSlice | `[]` | Volume mounts (e.g. myvol:/workspace); repeatable or comma-separated |
 
@@ -900,10 +900,10 @@ Back up shared volumes to a zip file
 
 | Bandera | Atajo | Tipo | Por defecto | Descripción |
 |---|---|---|---|---|
-| `--all` | -a | bool | `false` | Include cache-category volumes in addition to config volumes |
+| `--all` | -a | bool | `false` | Include cache-category volumes in addition to config volumes (large; may include credentials such as ~/.m2/settings.xml) |
 | `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
 | `--no-interactive` |  | bool | `false` | Fail if any value is missing instead of prompting |
-| `--output` | -o | string | - | Destination zip file (default: shared-volumes-backup-<timestamp>.zip in the current directory) |
+| `--output` | -o | string | - | Destination zip file, which must not exist yet (default: shared-volumes-backup-<timestamp>.zip in the current directory) |
 | `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
 
 ## `devcontainer-cli config volume clean`
@@ -968,7 +968,7 @@ Seed shared volumes from this machine's tool configs or caches
 
 | Bandera | Atajo | Tipo | Por defecto | Descripción |
 |---|---|---|---|---|
-| `--all` | -a | bool | `false` | Include cache-category volumes in addition to config volumes |
+| `--all` | -a | bool | `false` | Include cache-category volumes in addition to config volumes (large; may copy credentials such as ~/.m2/settings.xml) |
 | `--force` |  | bool | `false` | Replace entries that already have data in the volume with the host copy |
 | `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
 | `--no-interactive` |  | bool | `false` | Non-interactive mode (fail instead of prompting) |
@@ -1030,7 +1030,7 @@ Spin up a container from a prebuilt or named image (no project files)
 | `--ports` |  | stringSlice | `[]` | Port mappings (e.g. 2222:22); bound to 127.0.0.1 unless --expose-all; repeatable or comma-separated |
 | `--profile` |  | string | - | Single [remote]-tagged profile id to run as a prebuilt image, e.g. base, nodejs, python (it or --image is required with --no-interactive); see 'profile list' |
 | `--registry` |  | string | - | Registry prefix override for --profile |
-| `--shared-volumes` |  | string | - | Comma-separated reusable module shared volumes to mount (e.g. java,claude-code, or all); see 'config volume list' |
+| `--shared-volumes` |  | string | - | Comma-separated reusable module shared volumes to mount (e.g. java,claude-code); all = every volume the selected modules offer, none = no shared volumes; see 'config volume list' |
 | `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
 | `--volumes` |  | stringSlice | `[]` | Volume mounts (e.g. myvol:/workspace); repeatable or comma-separated |
 
@@ -1366,7 +1366,7 @@ Auto-initialize a devcontainer by detecting project stack or cloning a repositor
 | `--profile` |  | string | - | Apply profile bundle(s) (comma-separated for custom builds) |
 | `--registry` |  | string | - | Container registry prefix for remote images |
 | `--services` |  | string | - | Additional compose services (e.g. mongo,postgres,redis) |
-| `--shared-volumes` |  | string | - | Comma-separated reusable module shared volumes to mount (e.g. java,claude-code, or all); none clears them |
+| `--shared-volumes` |  | string | - | Comma-separated reusable module shared volumes to mount (e.g. java,claude-code); all = every volume the selected modules offer, none = no shared volumes; see 'config volume list' |
 | `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
 | `--volumes` |  | string | - | Extra volume mounts on the devcontainer |
 | `--workspace` |  | string | - | Workspace name (default: directory name or repo name) |
@@ -1458,7 +1458,7 @@ Create a devcontainer for the current project with the interactive wizard
 | `--registry` |  | string | - | Container registry prefix for remote images (overrides global) |
 | `--script` |  | stringArray | `[]` | Custom script to add, as <path>[:build\|start\|service\|manual] (default build); repeatable. build bakes it into the image, start runs once per container, service runs as background service on every start, manual only copies it to ~/post-script/ |
 | `--services` |  | string | - | Comma-separated compose services (e.g. mongo,postgres,redis) |
-| `--shared-volumes` |  | string | - | Comma-separated reusable module shared volumes to mount (e.g. java,claude-code, or all for active modules); none clears them; see 'config volume list' |
+| `--shared-volumes` |  | string | - | Comma-separated reusable module shared volumes to mount (e.g. java,claude-code); all = every volume the selected modules offer, none = no shared volumes; see 'config volume list' |
 | `--skills` |  | string | - | Comma-separated agent skills installed into the project workspace; implies the nodejs module. See 'config skill list' (built-in + your own) |
 | `--skills-mode` |  | string | - | How the project's agent skills get installed: manual (default — you run 'install-skills') or auto (on every container start, writing into the workspace unprompted) |
 | `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |

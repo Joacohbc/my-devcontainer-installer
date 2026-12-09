@@ -344,6 +344,9 @@ func TestEntrypointBridgesAntigravitySkills(t *testing.T) {
 	if !strings.Contains(script, `link_or_keep "$ag_skills_link" "$ag_shared_skills"`) {
 		t.Error("the Antigravity bridge must be created with link_or_keep")
 	}
+	if strings.Contains(script, `"$SHARED_VOLUMES_ROOT/agents"`) {
+		t.Error("the agents volume comes from the always-on base module and must not trigger the Antigravity bridge")
+	}
 }
 
 // The baked defaults must ship kill_port and the pip/npm redirects, and the
@@ -1057,6 +1060,57 @@ func TestEntrypointStageOrder(t *testing.T) {
 }
 
 // ── shared_volumes_apply ────────────────────────────────────────────────────
+
+// A volume owned by another non-root user belongs to a container with another
+// UID: the entrypoint must warn and leave it alone instead of re-owning it
+// recursively on every start.
+func TestSharedVolumesApplyLeavesForeignOwnedVolumeAlone(t *testing.T) {
+	if _, err := exec.LookPath("sh"); err != nil {
+		t.Skip("sh not available")
+	}
+	if os.Getuid() == 0 {
+		t.Skip("needs a non-root owner for the volume")
+	}
+	lib, err := os.ReadFile(sharedVolumesLib)
+	if err != nil {
+		t.Fatalf("reading %s: %v", sharedVolumesLib, err)
+	}
+	root := t.TempDir()
+	mountRoot := filepath.Join(root, "mnt-shared")
+	home := filepath.Join(root, "home")
+	for _, d := range []string{filepath.Join(mountRoot, "java", "m2"), home} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cmd := exec.Command("sh", "-c", "set -e\n"+string(lib)+"\nshared_volumes_apply \"$1\" \"$2\"", "sh", mountRoot, home)
+	cmd.Env = append(os.Environ(), "SC_ENTRIES=java m2 dir .m2\n", "SC_OWNER=4242:4242")
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("shared_volumes_apply: %v\n%s", err, out)
+	}
+	if !strings.Contains(string(out), "leaving it untouched") {
+		t.Errorf("want a warning about the foreign-owned volume, got %q", out)
+	}
+	if target, err := os.Readlink(filepath.Join(home, ".m2")); err != nil || target != filepath.Join(mountRoot, "java", "m2") {
+		t.Errorf("entry must still be linked: target=%q err=%v", target, err)
+	}
+}
+
+// A restored backup may leave a symlink where a volume entry belongs; the
+// entrypoint runs as root, so the entry must be chowned without following it.
+func TestSharedVolumesApplyChownsEntryWithoutFollowingLinks(t *testing.T) {
+	lib, err := os.ReadFile(sharedVolumesLib)
+	if err != nil {
+		t.Fatalf("reading %s: %v", sharedVolumesLib, err)
+	}
+	if !strings.Contains(string(lib), `own_link "$_entry_src"`) {
+		t.Error(`shared_volumes_apply must chown the entry with own_link (chown -h)`)
+	}
+	if strings.Contains(string(lib), `own "$_entry_src"`) {
+		t.Error(`shared_volumes_apply must not chown the entry with own, which follows symlinks`)
+	}
+}
 
 // TestSharedVolumesApply runs shared_volumes_apply against a temp mount root
 // and home: mounted volumes are materialized and linked, unmounted volumes are

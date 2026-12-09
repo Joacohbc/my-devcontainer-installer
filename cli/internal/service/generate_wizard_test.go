@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/joacohbc/my-devcontainer-installer/cli/internal/domain"
@@ -865,5 +866,20 @@ func TestConfigureRejectsAnInvalidProfileTemplate(t *testing.T) {
 	}})
 	if err == nil {
 		t.Fatal("an invalid profile template must be reported, not silently dropped")
+	}
+}
+
+func TestSharedVolumeChoiceLabelLeadsWithID(t *testing.T) {
+	java, _ := catalog.SharedVolumeByID("java")
+	if got := sharedVolumeChoiceLabel(java); !strings.HasPrefix(got, "java — ") || !strings.Contains(got, "(cache)") {
+		t.Errorf("label = %q, want it to start with the id and name the category", got)
+	}
+}
+
+func TestOnlyAvailableSharedVolumesDropsHiddenIDs(t *testing.T) {
+	available := catalog.ResolveModuleSharedVolumes([]types.SelectedModule{{ID: types.ModuleGolang}})
+	got := onlyAvailableSharedVolumes([]string{"golang", "java"}, available)
+	if len(got) != 1 || got[0] != "golang" {
+		t.Errorf("got %v, want [golang] (java is not offered for a golang-only config)", got)
 	}
 }

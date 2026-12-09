@@ -20,7 +20,7 @@ reusable per-module shared Docker volumes (` + types.SharedVolumePrefix + `<id>)
 Each Dockerfile module can declare a shared volume for its configuration or
 build/package caches (for example: java for ~/.m2 and ~/.gradle, claude-code
 for ~/.claude and ~/.claude.json). Volumes are mounted only when opted in with
---shared-volumes or in the workspace wizard.
+--shared-volumes, in the workspace wizard, or with shared_volumes: in a profile.
 
 Subcommands:
   list                 List all catalog shared volumes and their Docker status.
@@ -41,9 +41,9 @@ Subcommands:
 	cmd.AddCommand(newVolumeListCommand())
 	cmd.AddCommand(newVolumeCreateCommand())
 	cmd.AddCommand(newVolumeCleanCommand())
-	cmd.AddCommand(newSyncConfigCommand())
-	cmd.AddCommand(newBackupConfigCommand())
-	cmd.AddCommand(newRestoreConfigCommand())
+	cmd.AddCommand(newVolumeSyncCommand())
+	cmd.AddCommand(newVolumeBackupCommand())
+	cmd.AddCommand(newVolumeRestoreCommand())
 	return cmd
 }
 
