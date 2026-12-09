@@ -29,7 +29,7 @@ Run the phase named in `$ARGUMENTS` (`plan`, `approve`, `review`, or `finish`). 
 1. **Audit in clean context**: Launch `code-reviewer` plus every applicable domain subagent (`docker-optimizer`, `contract-auditor`) in an **isolated context** passing **ONLY**:
    - The **approved SPEC / Task Card** from `plan`,
    - `AGENTS.md` and the governing `.docs/*.md` files, and
-   - The branch diff (`git diff main...HEAD`).
+   - The branch diff (`git diff main...HEAD`). `approve` does not commit, so until `finish` this is empty: pass the working tree instead (`git diff origin/main` plus `git diff --no-index /dev/null <file>` for each untracked file), written to a file the reviewers read.
    - **Never pass the conversation history** to reviewers. Unrecorded chat clarifications or ad-hoc workarounds must be flagged by the reviewer so structural compromises never go unnoticed by the user.
 2. **Remediate**: Fix every `blocker` and `major` finding (and any `minor` worth addressing). If a finding reveals a deliberate workaround the user wants to keep, update the SPEC / `.docs/` explicitly before re-reviewing.
 3. **Re-verify**: Re-run `test-runner` (and the flagging domain subagent if needed) so the branch stays green.
