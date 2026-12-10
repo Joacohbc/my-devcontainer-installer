@@ -109,7 +109,7 @@ jobs:
 
       - name: Generate base Dockerfile
         run: |
-          ./cli/devcontainer-cli --no-interactive --force \
+          ./cli/devcontainer-cli workspace init --no-interactive --force \
             --workspace devcontainer \
             --profile base \
             --image ghcr.io/${{ env.REPO_OWNER }}/devcontainer-base:latest \
@@ -196,7 +196,7 @@ jobs:
 
       - name: Generate Dockerfile
         run: |
-          ./cli/devcontainer-cli --no-interactive --force \
+          ./cli/devcontainer-cli workspace init --no-interactive --force \
             --workspace devcontainer \
             --profile ${{ matrix.name }} \
             --image ghcr.io/${{ env.REPO_OWNER }}/devcontainer-${{ matrix.name }}:latest \
@@ -283,7 +283,7 @@ jobs:
 
       - name: Generate Dockerfile
         run: |
-          ./cli/devcontainer-cli --no-interactive --force \
+          ./cli/devcontainer-cli workspace init --no-interactive --force \
             --workspace devcontainer \
             --profile ${{ matrix.name }} \
             --image ghcr.io/${{ env.REPO_OWNER }}/devcontainer-${{ matrix.name }}:latest \

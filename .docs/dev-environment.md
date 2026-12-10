@@ -28,7 +28,7 @@ Si Go no está instalado en el anfitrión, estos comandos se ejecutan dentro del
 ## 2. Flujos de Trabajo en GitHub Actions (`.github/workflows/`)
 
 ### 1. `cli-tests.yml`
-- **Disparador**: Cada `push` o `pull_request` que afecte archivos bajo `cli/**`.
+- **Disparador**: Cada `push` o `pull_request` que afecte archivos bajo `cli/**` o `.github/workflows/**` (`TestWorkflowInvocationsExist` revisa los comandos que ejecutan los workflows).
 - **Trabajos**: Ejecuta de forma estricta `gofmt`, `go vet`, `go build` y `go test`. Cualquier fallo en una de las cuatro etapas bloquea la integración.
 
 ### 2. `docker-image.yml`
