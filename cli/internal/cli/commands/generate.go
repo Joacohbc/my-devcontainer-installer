@@ -99,10 +99,16 @@ func profileIDs(remoteOnly bool) []string {
 }
 
 type genFlags struct {
-	interactive    bool
-	forcePrompt    bool
-	force          bool
-	build          *bool // nil = ask
+	interactive bool
+	forcePrompt bool
+	force       bool
+	build       *bool // nil = ask
+	// unattendedBuild builds or pulls without asking when the cached image does
+	// not already satisfy the plan; 'agent create' sets it.
+	unattendedBuild bool
+	// startsAfter means the caller starts the stack itself, so the 'start it
+	// with workspace up' hint is noise.
+	startsAfter    bool
 	image          string
 	workspace      string
 	withModules    []string
@@ -260,6 +266,11 @@ func parseGenFlags(cmd *cobra.Command) (*genFlags, error) {
 	if f.Changed(flagBuild) {
 		val, _ := f.GetBool(flagBuild)
 		g.build = &val
+	}
+	if f.Lookup(flagNoUp) != nil {
+		g.unattendedBuild = true
+		noUp, _ := f.GetBool(flagNoUp)
+		g.startsAfter = !noUp
 	}
 
 	if f.Changed(flagModules) {
@@ -450,6 +461,10 @@ func postProcess(cwd string, config *types.DevcontainerConfig, result service.Ge
 		imageReady = true
 		console.Success("✓ Local-cached image is up to date — skipping build.")
 	}
+	if build == nil && flags.unattendedBuild {
+		yes := true
+		build = &yes
+	}
 	if build == nil && flags.interactive {
 		label := "Run 'docker compose build' now?"
 		if isRemote {
@@ -481,7 +496,9 @@ func postProcess(cwd string, config *types.DevcontainerConfig, result service.Ge
 	if flags.interactive && imageReady {
 		return offerUpAndAccess(interactiveNextSteps(paths.ComposeFile, config.Workspace))
 	}
-	console.Info(upHint)
+	if !flags.startsAfter {
+		console.Info(upHint)
+	}
 	return nil
 }
 

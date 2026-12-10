@@ -64,6 +64,6 @@ func runConfigBuilderStatus(_ *cobra.Command, _ []string) error {
 		return nil
 	}
 	console.Info("  build cache:  %s total, %s reclaimable", status.Total, status.Reclaimable)
-	console.Info("  prune it with 'devcontainer-cli system clean build-cache'")
+	console.Info("  prune it with 'devcontainer-cli system clean build-cache --yes'")
 	return nil
 }

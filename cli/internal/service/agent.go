@@ -339,7 +339,7 @@ type AgentCleanOptions struct {
 // project on the same profile.
 func (s AgentService) Clean(target DestroyTarget, image string, opts AgentCleanOptions) error {
 	if !opts.DryRun && !opts.Yes && !opts.Interactive {
-		return fmt.Errorf("agent clean is irreversible; pass --yes to confirm in non-interactive mode")
+		return fmt.Errorf("agent destroy is irreversible; pass --yes to confirm in non-interactive mode")
 	}
 
 	cleanOpts := CleanOptions{

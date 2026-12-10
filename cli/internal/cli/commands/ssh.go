@@ -19,26 +19,29 @@ func newSshCommand() *cobra.Command {
 		Use:   "ssh [flags] [-- command args...]",
 		Short: "Open a real SSH session into the devcontainer, configuring access first if needed",
 		Long: `devcontainer-cli access ssh — connect to the project's devcontainer over SSH, and
-own the whole SSH lifecycle (this is where 'setup-ssh' used to live).
+own the whole SSH lifecycle.
 
 Unlike 'access shell' (a 'docker exec' wrapper), this opens a genuine SSH session, so
 it exercises the same path a human or tool connecting via 'ssh <alias>' would.
-The first time, it configures access automatically (generate/install the shared
-key, append a Host block to the CLI's own SSH config) before connecting — no
-separate command needed. Pass --setup to force that configuration to run again
-(rotate the key, repair the Host block) before connecting.
+By default it connects ephemerally: it authorizes the shared key in the
+container and dials it directly, writing nothing under ~/.ssh/. In persistent
+mode (--ephemeral=false) the first run configures access (generate/install the
+shared key, append a Host block to the CLI-managed ~/.ssh/devcontainer-cli.config)
+before connecting; --setup forces that configuration to run again (rotate the
+key, repair the Host block).
 
 By default it targets the project's own devcontainer service, the same one
 'access shell' resolves. Pass --container to connect to any other managed container
-instead (loose mode); the managed alias is then keyed by that container's name
-rather than the workspace.
+instead (loose mode); in persistent mode the managed alias is then keyed by that
+container's name rather than the workspace.
 
 Reach a container on a different Docker host through an existing SSH connection
 to it using 'access ssh via <host> <container>'. Only the shared key's PUBLIC
 half ever leaves this machine; in persistent mode (--setup / --ephemeral=false),
 the alias remembers the jump target for future reconnects.
 
-Before connecting it re-pins the container's current SSH host keys (read through
+In persistent mode (--ephemeral=false / --setup), before connecting it re-pins
+the container's current SSH host keys (read through
 docker) in the CLI-managed known_hosts, so a rebuilt image — new host keys —
 never aborts the session with "REMOTE HOST IDENTIFICATION HAS CHANGED". The
 target is anchored by container name, not IP: a container that came back on a
@@ -299,9 +302,9 @@ func refreshExistingTarget(ssh service.SshService, alias, containerName string) 
 
 	switch state {
 	case service.TargetAbsent:
-		return fmt.Errorf("container '%s' no longer exists; alias '%s' is stale — run 'devcontainer-cli access ssh --setup' to reconfigure it, or 'devcontainer-cli system clean ssh' to remove it", containerName, alias)
+		return fmt.Errorf("alias '%s' names a missing container: %w", alias, service.ContainerNotFoundError(containerName, via, true))
 	case service.TargetStopped:
-		console.Warn("Container '%s' is not running; start it before connecting with 'devcontainer-cli container start %s'.", containerName, containerName)
+		console.Warn("%v", service.ContainerStoppedError(containerName, via))
 		return nil
 	}
 

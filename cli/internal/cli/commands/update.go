@@ -15,9 +15,21 @@ func newWorkspaceUpdateCommand() *cobra.Command {
 		Long: `devcontainer-cli workspace update — refresh the container images for a devcontainer.
 
 What it does depends on the project's build mode: 'profiles' projects pull the
-newest image from the registry, while 'custom' projects rebuild the image
-from the Dockerfile when its contents changed. By default it updates the project
-in the current directory and records the new image.
+newest image from the registry, while 'custom' projects run 'docker compose
+build' on the generated Dockerfile, pulling newer base images unless --rebuild
+is given. It does not regenerate the Dockerfile: to pick up new modules or
+generator changes, re-run 'devcontainer-cli agent create'. An 'image' project is
+skipped: refresh an image definition with 'devcontainer-cli image build <name>'
+or 'devcontainer-cli image pull <name>' (see 'devcontainer-cli image list'), and
+a registry reference with -c <container> then 'devcontainer-cli workspace up'.
+By default it updates the project in the current
+directory and records the new image.
+
+-c/--container instead pulls the registry image of that one container, in any
+state; a locally built devcontainer-cli/* image cannot be pulled. It ignores
+--all, --pull and --rebuild and does not recreate the container: recreate a
+project container with 'devcontainer-cli workspace up', and a throwaway one by
+running 'devcontainer-cli container run' again.
 
 Note: this updates container IMAGES, not the CLI. To update the CLI binary
 itself, run 'devcontainer-cli system upgrade'.`,
@@ -27,15 +39,14 @@ itself, run 'devcontainer-cli system upgrade'.`,
   # Update every recorded project
   devcontainer-cli workspace update --all
 
-  # Force a fresh pull / rebuild
-  devcontainer-cli workspace update --pull
+  # Rebuild from the build cache without pulling newer base images
   devcontainer-cli workspace update --rebuild`,
 		SilenceUsage: true,
 		RunE:         runUpdateImages,
 	}
-	cmd.Flags().Bool("all", false, "Update images for every project tracked in images.json")
-	cmd.Flags().Bool("pull", false, "Always pull (no-op for mode=custom without rebuild)")
-	cmd.Flags().Bool("rebuild", false, "Always rebuild (no-op for mode=profiles)")
+	cmd.Flags().BoolP("all", "a", false, "Update images for every project tracked in images.json")
+	cmd.Flags().Bool("pull", false, "Pull newer base images even with --rebuild (mode=custom already pulls by default)")
+	cmd.Flags().Bool("rebuild", false, "Rebuild from the build cache without pulling newer base images (no-op for mode=profiles)")
 	addContainerFlag(cmd)
 	return cmd
 }
@@ -70,6 +81,9 @@ func runUpdateImages(cmd *cobra.Command, _ []string) error {
 	config, _ := domain.LoadConfig(cwd)
 	if config == nil {
 		return fmt.Errorf("no devcontainer.config.json found in %s. Run 'devcontainer-cli agent create' to generate one first, or pass --all to update every recorded project", cwd)
+	}
+	if svc.SkipsImageMode(config) {
+		return nil
 	}
 	image, ok := svc.UpdateOne(cwd, config, pull, rebuild)
 	if !ok {

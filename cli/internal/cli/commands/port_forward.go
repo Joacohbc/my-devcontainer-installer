@@ -22,16 +22,20 @@ mapping names another address, so a tunnel is only exposed on another
 interface when you ask for it. The session stays in the foreground; press
 Ctrl+C to close the tunnels.
 
-By default a tunnel goes container -> here: it listens on this machine and
+By default a tunnel goes here -> container: it listens on this machine and
 reaches a port inside the container. Prefix a mapping with 'reverse:' (or pass
 --reverse) to turn it around, so the container listens and reaches a service
 running on this machine — a database, an API, another project's published port.
 A reverse tunnel is bound by the container's SSH session, which runs as devuser,
 so its container-side port must be 1024 or above.
 
-It tunnels through a devcontainer's SSH alias (set up with 'access ssh'), so that
-alias must already be configured. Non-devcontainer containers are reached via a
-devcontainer used as an SSH jump host.
+By default it connects ephemerally, straight to the container with the shared
+key, writing nothing under ~/.ssh/. --alias (or --ephemeral=false) tunnels
+through a Host alias configured with 'access ssh --setup' instead.
+A sibling compose service is reached through the devcontainer with the
+LOCAL:HOST:CONTAINER form (e.g. 5432:postgres:5432), ephemerally. Only picking a
+non-devcontainer container itself as the tunnel target needs a configured alias
+to jump through (--alias or --ephemeral=false).
 
 The port fields mean the same thing in both directions — the first is always
 this machine's port, the last always the container's — so only the arrow flips:
@@ -53,9 +57,11 @@ this machine's port, the last always the container's — so only the arrow flips
                            confines it to the loopback, so 'reverse:' with a
                            bind address is rejected.
 
-With no argument it runs an interactive picker: choose any running container,
-enter one or more ports, optionally repeat for other containers, then all tunnels
-are opened in parallel after you confirm.`,
+With no argument it opens the project's configured forward_ports (from a
+profile or --forward-ports), if any. Otherwise it runs an interactive picker:
+choose any running container, enter one or more ports, optionally repeat for
+other containers, then all tunnels are opened in parallel after you confirm.
+Under --no-interactive with no forward_ports configured, a mapping is required.`,
 		Example: `  # Interactive multi-container picker
   devcontainer-cli access forward
 
@@ -104,7 +110,7 @@ on a remote Docker host over SSH.
 
 By default it runs in ephemeral mode (-J <host>), without modifying ~/.ssh/config.
 Pass --ephemeral=false to reuse or auto-configure a persistent ProxyCommand Host
-block in ~/.ssh/config.
+block in the CLI-managed ~/.ssh/devcontainer-cli.config.
 
 If [port_mapping] is omitted in interactive mode, you are prompted for it.`,
 		Example: `  # Ephemeral forward to container:3000 via remote Docker host
@@ -113,7 +119,7 @@ If [port_mapping] is omitted in interactive mode, you are prompted for it.`,
   # Ephemeral forward with custom local:container port
   devcontainer-cli access forward via me@docker-host dc-base 8080:80
 
-  # Persistent mode (reuses or configures ~/.ssh/config ProxyCommand block)
+  # Persistent mode (reuses or configures a ProxyCommand block in ~/.ssh/devcontainer-cli.config)
   devcontainer-cli access forward via me@docker-host dc-base 3000 --ephemeral=false`,
 		Args:              cobra.RangeArgs(2, 3),
 		SilenceUsage:      true,
@@ -286,7 +292,7 @@ func resolveTarget(container pick.Container, aliases []string, containers []pick
 			*jumpHost = sel.Value
 		default:
 			if !interactive {
-				return "", "", fmt.Errorf("no devcontainer SSH alias found to tunnel through '%s'. Run 'access ssh --setup' first or specify --alias", container.Name)
+				return "", "", fmt.Errorf("no devcontainer SSH alias found to tunnel through '%s'. Configure one with 'devcontainer-cli access ssh --setup --no-interactive -- true' or specify --alias <name>", container.Name)
 			}
 			in, ierr := console.AskDefault(fmt.Sprintf("No devcontainer SSH alias found to reach '%s'. Enter SSH alias to tunnel through:", container.Name), "", func(v string) error {
 				if strings.TrimSpace(v) == "" {
@@ -755,7 +761,7 @@ func resolveTunnelTarget(alias, fallbackContainer string, interactive bool) (str
 		return candidate, containerName, nil
 	case len(aliases) == 0:
 		if !interactive {
-			return "", "", fmt.Errorf("no SSH aliases found in config. Run 'access ssh --setup' first or specify --alias")
+			return "", "", fmt.Errorf("no SSH aliases found in config. Configure one with 'devcontainer-cli access ssh --setup --no-interactive -- true' or specify --alias <name>")
 		}
 		entered, aerr := console.AskDefault(fmt.Sprintf("No SSH alias found for '%s'. Enter alias manually:", container.Name), candidate, func(v string) error {
 			if strings.TrimSpace(v) == "" {
@@ -772,7 +778,7 @@ func resolveTunnelTarget(alias, fallbackContainer string, interactive bool) (str
 		return aliases[0], containerName, nil
 	default:
 		if !interactive {
-			return "", "", fmt.Errorf("SSH alias '%s' not found in any SSH config. Specify --alias or run interactively", candidate)
+			return "", "", fmt.Errorf("SSH alias '%s' not found in any SSH config. Specify --alias <name>", candidate)
 		}
 		choices := make([]service.Option, len(aliases))
 		for i, a := range aliases {

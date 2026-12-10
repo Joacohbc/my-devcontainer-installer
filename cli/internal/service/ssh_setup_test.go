@@ -290,13 +290,6 @@ type fmtError string
 
 func (e fmtError) Error() string { return string(e) }
 
-func TestSshSetupRun_RejectsSetupExternalWithVia(t *testing.T) {
-	_, err := SshSetupService{UI: stdoutSetupUI{}}.Run(SshSetupRequest{Remote: "me@a", Via: "me@b", Container: "c", ContainerExplicit: true})
-	if err == nil || !strings.Contains(err.Error(), "mutually exclusive") {
-		t.Fatalf("err = %v, want mutually exclusive", err)
-	}
-}
-
 func TestSshSetupRun_ViaRequiresContainer(t *testing.T) {
 	_, err := SshSetupService{UI: stdoutSetupUI{}}.Run(SshSetupRequest{Via: "me@b"})
 	if err == nil || !strings.Contains(err.Error(), "container") {
@@ -338,11 +331,11 @@ func TestResolveTarget_NoComposeUsesThePicker(t *testing.T) {
 // 'container start' only reaches the local daemon, so the hint must not name
 // it for a container behind 'access ssh via'.
 func TestContainerNotRunningError_NamesStartOnlyLocally(t *testing.T) {
-	local := containerNotRunningError(SshSetupRequest{Container: "box"}).Error()
+	local := ContainerStoppedError("box", "").Error()
 	if !strings.Contains(local, "devcontainer-cli container start box") {
 		t.Errorf("local hint = %q, want 'container start box'", local)
 	}
-	remote := containerNotRunningError(SshSetupRequest{Container: "box", Via: "me@host"}).Error()
+	remote := ContainerStoppedError("box", "me@host").Error()
 	if strings.Contains(remote, "container start") || !strings.Contains(remote, "me@host") {
 		t.Errorf("via hint = %q, want the remote host and no 'container start'", remote)
 	}
@@ -385,5 +378,17 @@ func TestKeyExistsNeedsBothHalves(t *testing.T) {
 	}
 	if !(SshService{}).KeyExists(key) {
 		t.Error("KeyExists false with both halves")
+	}
+}
+
+// A container that is gone was told to 'container start' it, which cannot
+// bring back a container that no longer exists.
+func TestEnsureStack_GoneContainerIsNotToldToStart(t *testing.T) {
+	defer useFakeDocker(&fakeRunner{status: 1, stderr: "Error: No such object: box"})()
+
+	req := SshSetupRequest{Container: "box", ContainerExplicit: true}
+	err := SshSetupService{UI: stdoutSetupUI{}}.ensureStack(&req)
+	if err == nil || !strings.Contains(err.Error(), "not found") || strings.Contains(err.Error(), "container start") || strings.Contains(err.Error(), "system clean ssh") {
+		t.Fatalf("error = %v, want the gone-container hint", err)
 	}
 }

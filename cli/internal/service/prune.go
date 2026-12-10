@@ -984,7 +984,7 @@ func (s PruneService) confirmNamedImages(opts CleanOptions, named []LocalImage) 
 		return nil, nil
 	}
 	if opts.DryRun || !opts.Interactive || s.Prompt == nil {
-		s.Report.Info("Keeping %d named image(s); remove one explicitly with 'devcontainer-cli system clean images <ref>' or 'devcontainer-cli image remove <name>'.", len(named))
+		s.Report.Info("Keeping %d named image(s); remove one explicitly with 'devcontainer-cli system clean images <ref> --yes' or 'devcontainer-cli image remove <name>'.", len(named))
 		return nil, nil
 	}
 	s.Report.Warn("\nNamed images (reusable 'image' definitions) not used by any container (%d):", len(named))

@@ -18,8 +18,8 @@ a convenience wrapper over 'ls' run via docker exec.
 
 The optional path is interpreted inside the container and defaults to the current
 working directory there; paths tab-complete in real time. -a shows hidden entries
-and -l switches to a long listing. --json returns one object per entry with its
-name and whether it is a directory, which is easier for scripts and agents to
+and -l switches to a long listing. --json returns a JSON array of {name, dir}
+objects, one per entry, which is easier for scripts and agents to
 consume than parsing 'ls' output.`,
 		Example: `  # List the default working dir
   devcontainer-cli access files

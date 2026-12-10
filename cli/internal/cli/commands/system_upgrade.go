@@ -51,8 +51,6 @@ func runSelfUpdate(cmd *cobra.Command, _ []string) error {
 
 	svc := service.UpgradeService{Report: console}
 
-	console.Debug("Note: 'devcontainer-cli workspace update' now manages container images. Self-update lives at 'devcontainer-cli system upgrade'.")
-
 	current := version
 	console.Info("Current version: %s", current)
 	console.Info("Fetching releases...")

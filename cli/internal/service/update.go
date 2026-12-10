@@ -73,6 +73,11 @@ func (s UpdateService) UpdateOne(projectDir string, config *types.DevcontainerCo
 		return image, true
 	}
 
+	if config.Mode == types.BuildModeImage {
+		s.warnImageMode(config)
+		return config.Image, false
+	}
+
 	composeFile := project.ProjectPaths(projectDir, config.Workspace).ComposeFile
 	if _, err := os.Stat(composeFile); err != nil {
 		s.Report.Warn("No compose file at %s — skipping.", composeFile)
@@ -108,6 +113,11 @@ func (s UpdateService) UpdateAll(pull, rebuild bool) (updated, skipped, failed i
 			skipped++
 			continue
 		}
+		if config.Mode == types.BuildModeImage {
+			s.warnImageMode(config)
+			skipped++
+			continue
+		}
 		image, ok := s.UpdateOne(e.ProjectDir, config, pull, rebuild)
 		if !ok {
 			failed++
@@ -117,4 +127,18 @@ func (s UpdateService) UpdateAll(pull, rebuild bool) (updated, skipped, failed i
 		updated++
 	}
 	return updated, skipped, failed
+}
+
+// SkipsImageMode reports (and warns) when a project runs an image definition,
+// which 'workspace update' leaves to the image commands.
+func (s UpdateService) SkipsImageMode(config *types.DevcontainerConfig) bool {
+	if config.Mode != types.BuildModeImage {
+		return false
+	}
+	s.warnImageMode(config)
+	return true
+}
+
+func (s UpdateService) warnImageMode(config *types.DevcontainerConfig) {
+	s.Report.Warn("'%s' runs mode=image (image %s); skipping. Refresh an image definition with 'devcontainer-cli image build <name>' or 'devcontainer-cli image pull <name>' (see 'devcontainer-cli image list'); for a registry reference, pull it with 'devcontainer-cli workspace update -c <container>' then run 'devcontainer-cli workspace up'.", config.Workspace, config.Image)
 }

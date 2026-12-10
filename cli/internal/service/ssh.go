@@ -325,7 +325,7 @@ func (s SshService) EnsureEphemeralAccess(containerName, user, keyPath, via stri
 			return fmt.Errorf("container '%s' not found", containerName)
 		}
 		if state == TargetStopped {
-			return fmt.Errorf("container '%s' is not running; start it with 'devcontainer-cli container start %s'", containerName, containerName)
+			return ContainerStoppedError(containerName, via)
 		}
 		if ip == "" && via != "" {
 			return fmt.Errorf("could not determine network IP for container '%s' on remote host '%s'", containerName, via)
@@ -396,4 +396,29 @@ func (s SshService) ConnectEphemeral(containerName, user, keyPath, via string, a
 		return fmt.Errorf("ssh session exited with code %d", exitErr.ExitCode())
 	}
 	return fmt.Errorf("failed to run ssh: %w", runErr)
+}
+
+// ContainerStoppedError names the command that starts a stopped container. A
+// container behind a --via host lives on another daemon, which
+// 'container start' cannot reach, so it names that host instead.
+func ContainerStoppedError(containerName, via string) error {
+	if via != "" {
+		return fmt.Errorf("container '%s' is not running on %s; start it on that Docker host first", containerName, via)
+	}
+	return fmt.Errorf("container '%s' is not running; start it with 'devcontainer-cli container start %s'", containerName, containerName)
+}
+
+// ContainerNotFoundError names how to recover from a container that does not
+// exist: 'container start' cannot help. A project brought down with 'workspace
+// down' still has its files, so 'workspace up' comes first; withAlias adds the
+// way to drop an SSH alias that still names the container.
+func ContainerNotFoundError(containerName, via string, withAlias bool) error {
+	aliasHint := ""
+	if withAlias {
+		aliasHint = ", or remove its alias with 'devcontainer-cli system clean ssh --yes'"
+	}
+	if via != "" {
+		return fmt.Errorf("container '%s' not found on %s; create or start it on that Docker host%s", containerName, via, aliasHint)
+	}
+	return fmt.Errorf("container '%s' not found; start a project brought down with 'devcontainer-cli workspace up', create one with 'devcontainer-cli agent create' or a throwaway one with 'devcontainer-cli agent run --profile <id>'%s", containerName, aliasHint)
 }

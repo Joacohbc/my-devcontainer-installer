@@ -29,9 +29,6 @@ func collectSetupSshFlags(cmd *cobra.Command) (*service.SshSetupRequest, error) 
 		Interactive:       interactive,
 		AssumeYes:         yesFlag(cmd) || !interactive,
 	}
-	if f.Lookup("setup-external") != nil {
-		req.Remote, _ = f.GetString("setup-external")
-	}
 	key, _ := f.GetString("key")
 	req.Key = domain.ResolveSSHKeyPath(key)
 	req.Container, _ = f.GetString("container")

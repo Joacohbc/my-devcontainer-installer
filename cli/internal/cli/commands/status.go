@@ -25,7 +25,7 @@ containers with their service, name, state, published ports and image (similar
 to 'docker compose ps'). Services that exist in the compose file but have no
 container yet are shown as "not created".
 
-For an exhaustive per-container report use 'info' instead. --container narrows to
+For an exhaustive per-container report use 'inspect info' instead. --container narrows to
 one container; --all lists every managed container across all workspaces.
 --json prints the same rows as a JSON array (service, name, workspace, state,
 status, ports, image), for scripts and agents.`,
@@ -41,7 +41,7 @@ status, ports, image), for scripts and agents.`,
 		RunE:         runStatus,
 	}
 	addContainerFlag(cmd)
-	cmd.Flags().Bool("all", false, "Show all CLI-managed containers across all workspaces")
+	cmd.Flags().BoolP("all", "a", false, "Show all CLI-managed containers across all workspaces")
 	cmd.Flags().Bool("json", false, "Print the rows as a JSON array instead of a table")
 	return cmd
 }
