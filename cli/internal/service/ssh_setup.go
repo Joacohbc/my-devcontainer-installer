@@ -78,9 +78,6 @@ func RelativeComposeFile(workspace string) string {
 // --setup-external mode the alias targets another machine and must not be
 // dialled from here.
 func (s SshSetupService) Run(req SshSetupRequest) (string, error) {
-	if req.Remote != "" && req.Via != "" {
-		return "", fmt.Errorf("--setup-external and 'devcontainer-cli access ssh via' are mutually exclusive: use one or the other")
-	}
 	if req.Via != "" && !req.ContainerExplicit {
 		return "", fmt.Errorf("a remote host jump requires a target container name")
 	}
@@ -257,7 +254,10 @@ func (s SshSetupService) ensureStack(req *SshSetupRequest) error {
 	s.UI.Warn("Container '%s' not running.", req.Container)
 
 	if req.ContainerExplicit || req.ComposeFile == "" {
-		return containerNotRunningError(*req)
+		if state, _, err := ssh.ContainerLiveness(req.Container); err == nil && state == TargetAbsent {
+			return ContainerNotFoundError(req.Container, req.Via, false)
+		}
+		return ContainerStoppedError(req.Container, req.Via)
 	}
 	composePath := filepath.Join(req.Cwd, req.ComposeFile)
 	if _, err := os.Stat(composePath); err != nil {
@@ -282,16 +282,6 @@ func (s SshSetupService) ensureStack(req *SshSetupRequest) error {
 		return fmt.Errorf("container failed to start")
 	}
 	return nil
-}
-
-// containerNotRunningError names the command that starts the container, but
-// only for the local daemon: 'container start' has no via form, so a remote
-// container is pointed at its own host instead.
-func containerNotRunningError(req SshSetupRequest) error {
-	if req.Via != "" {
-		return fmt.Errorf("container '%s' is not running on %s. Start it on that Docker host first", req.Container, req.Via)
-	}
-	return fmt.Errorf("container '%s' is not running. Start it with 'devcontainer-cli container start %s'", req.Container, req.Container)
 }
 
 func (s SshSetupService) ensureKey(keyPath string) error {

@@ -153,7 +153,7 @@ func CheckRemoteVariant(variant string) error {
 		return nil
 	}
 	if ok {
-		return fmt.Errorf("profile %q has no published remote image, so mode=profiles can't pull it; use --profile %s with mode=custom to build it locally instead", variant, variant)
+		return fmt.Errorf("profile %q has no published remote image, so it cannot be pulled. For a project, build it locally with 'devcontainer-cli agent create --mode custom --profile %s'; for a throwaway container, define an image with 'devcontainer-cli image create <name> --from-profile %s', build it with 'devcontainer-cli image build <name>', then run 'devcontainer-cli container run --image <name>'", variant, variant, variant)
 	}
 	return fmt.Errorf("unknown profile: %s. Run 'devcontainer-cli profile list' to see available profiles", variant)
 }
@@ -203,7 +203,7 @@ func ResolveSubnet(subnet string, used []domain.CidrRange, interactive bool) (st
 		return "", fmt.Errorf("subnet %s overlaps with existing Docker network %s and no free subnet is available. Remove the conflicting network", subnet, domain.FormatCidr(*clash))
 	}
 	if subnet != domain.DefaultSubnet && !interactive {
-		return "", fmt.Errorf("subnet %s overlaps with existing Docker network %s. Set subnet to %s in devcontainer.config.json or remove the conflicting network", subnet, domain.FormatCidr(*clash), free)
+		return "", fmt.Errorf("subnet %s overlaps with existing Docker network %s. Set compose.subnet to %s in devcontainer.config.json or remove the conflicting network", subnet, domain.FormatCidr(*clash), free)
 	}
 	return free, nil
 }

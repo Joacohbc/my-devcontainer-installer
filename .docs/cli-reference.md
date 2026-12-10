@@ -397,7 +397,7 @@ Run a command inside the devcontainer
 | `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
 | `--no-interactive` |  | bool | `false` | Non-interactive mode (fail instead of prompting) |
 | `--no-tty` | -T | bool | `false` | Disable pseudo-TTY allocation (use when piping output to a file, e.g. a DB dump); implied when stdin is not a terminal |
-| `--user` |  | string | - | User to run the command as; always honoured, but only an interactive shell defaults it to devuser |
+| `--user` |  | string | - | User to run the command as (default devuser); name another, e.g. postgres, for a container that has no devuser |
 | `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
 | `--workdir` | -w | bool | `false` | Run in the project's workspace mount; on by default against the project's devcontainer, off with -c/--container (which has no such directory). --workdir=false runs in the container default |
 
@@ -412,7 +412,7 @@ Run a command inside a container on a remote Docker host
 | `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
 | `--no-interactive` |  | bool | `false` | Non-interactive mode (fail instead of prompting) |
 | `--no-tty` | -T | bool | `false` | Disable pseudo-TTY allocation (use when piping output to a file, e.g. a DB dump); implied when stdin is not a terminal |
-| `--user` |  | string | - | User to run the command as; always honoured, but only an interactive shell defaults it to devuser |
+| `--user` |  | string | - | User to run the command as (default devuser); name another, e.g. postgres, for a container that has no devuser |
 | `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
 | `--workdir` | -w | bool | `false` | Run in the project's workspace mount instead of the container default; only the devcontainer has that directory, so a database container needs it left off |
 
@@ -848,7 +848,7 @@ Manage the single shared SSH key reused by every devcontainer
 
 | Bandera | Atajo | Tipo | Por defecto | Descripción |
 |---|---|---|---|---|
-| `--export` |  | string | - | Print an SSH setup snippet for an external host (user@host or host) |
+| `--export` |  | string | - | Print a setup snippet for the machine you connect FROM, jumping through this Docker host (user@host or host); it targets the current directory's workspace devcontainer, generates the managed key if missing, and contains the PRIVATE key |
 | `--generate` |  | bool | `false` | Generate the managed key now if it does not exist |
 | `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
 | `--no-interactive` |  | bool | `false` | Fail if any value is missing instead of prompting |
@@ -1233,7 +1233,7 @@ Show a status table for the project's containers
 
 | Bandera | Atajo | Tipo | Por defecto | Descripción |
 |---|---|---|---|---|
-| `--all` |  | bool | `false` | Show all CLI-managed containers across all workspaces |
+| `--all` | -a | bool | `false` | Show all CLI-managed containers across all workspaces |
 | `--container` | -c | string | - | Explicit target container name (managed by devcontainer-cli) |
 | `--json` |  | bool | `false` | Print the rows as a JSON array instead of a table |
 | `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
@@ -1333,7 +1333,7 @@ Auto-initialize a devcontainer by detecting project stack or cloning a repositor
 
 | Bandera | Atajo | Tipo | Por defecto | Descripción |
 |---|---|---|---|---|
-| `--build` |  | bool | `true` | Build or pull container images after generating |
+| `--build` |  | bool | `true` | Build or pull container images after generating; --build=false also skips starting the stack |
 | `--forward-ports` |  | string | - | Ports 'access forward' tunnels by default (a 'reverse:' prefix tunnels a host port into the container) |
 | `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
 | `--mode` |  | string | - | Build mode: custom (default) or profiles (pull prebuilt image) |
@@ -1464,11 +1464,11 @@ Update (pull or rebuild) a project's container images
 
 | Bandera | Atajo | Tipo | Por defecto | Descripción |
 |---|---|---|---|---|
-| `--all` |  | bool | `false` | Update images for every project tracked in images.json |
+| `--all` | -a | bool | `false` | Update images for every project tracked in images.json |
 | `--container` | -c | string | - | Explicit target container name (managed by devcontainer-cli) |
 | `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
 | `--no-interactive` |  | bool | `false` | Fail if any value is missing instead of prompting |
-| `--pull` |  | bool | `false` | Always pull (no-op for mode=custom without rebuild) |
-| `--rebuild` |  | bool | `false` | Always rebuild (no-op for mode=profiles) |
+| `--pull` |  | bool | `false` | Pull newer base images even with --rebuild (mode=custom already pulls by default) |
+| `--rebuild` |  | bool | `false` | Rebuild from the build cache without pulling newer base images (no-op for mode=profiles) |
 | `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
 

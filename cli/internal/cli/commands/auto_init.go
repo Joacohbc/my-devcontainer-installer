@@ -55,7 +55,7 @@ func addAutoInitFlags(cmd *cobra.Command) {
 	addSharedVolumesFlag(cmd)
 	f.String(flagProfile, "", "Apply profile bundle(s) (comma-separated for custom builds)")
 	f.Bool(flagNoUp, false, "Generate and build only; leave containers stopped")
-	addBuildFlag(cmd, true, "Build or pull container images after generating")
+	addBuildFlag(cmd, true, "Build or pull container images after generating; --build=false also skips starting the stack")
 
 	completeProfileFunc := func(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
 		return completeCSV(toComplete, profileIDs(false)), cobra.ShellCompDirectiveNoFileComp

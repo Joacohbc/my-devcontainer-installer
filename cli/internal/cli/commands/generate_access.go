@@ -14,8 +14,8 @@ const (
 )
 
 const (
-	upHint     = "Start it with 'devcontainer-cli workspace up', then get in with 'devcontainer-cli access shell', 'access ssh' or 'access ssh --ephemeral'."
-	accessHint = "Get in with 'devcontainer-cli access shell', 'access ssh' or 'access ssh --ephemeral'."
+	upHint     = "Start it with 'devcontainer-cli workspace up', then get in with 'devcontainer-cli access shell' or 'devcontainer-cli access ssh'."
+	accessHint = "Get in with 'devcontainer-cli access shell' or 'devcontainer-cli access ssh'."
 )
 
 func accessOptions() []service.Option {

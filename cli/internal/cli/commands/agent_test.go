@@ -598,3 +598,20 @@ func TestAgentDestroy_ContainerDryRunAllowedWithoutYes(t *testing.T) {
 		t.Fatalf("expected a dry run without --yes to succeed, got: %v", err)
 	}
 }
+
+// agent forward used to set --ephemeral=true, which marks the flag as passed,
+// so '--alias foo' was rejected as conflicting with a flag the caller never gave.
+func TestAgentForward_AliasAloneIsAccepted(t *testing.T) {
+	cmd := findCommand(t, agentCommand(t), "forward")
+	resetFlags(t, cmd)
+	if err := cmd.Flags().Set("alias", "myws"); err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.PreRunE(cmd, []string{"3000"}); err != nil {
+		t.Fatalf("PreRunE: %v", err)
+	}
+	ephemeral, alias, err := resolveForwardEphemeral(cmd)
+	if err != nil || ephemeral || alias != "myws" {
+		t.Errorf("got ephemeral=%v alias=%q err=%v, want the alias honoured", ephemeral, alias, err)
+	}
+}

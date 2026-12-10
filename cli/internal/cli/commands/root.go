@@ -21,24 +21,26 @@ func NewRootCommand(v string) *cobra.Command {
 		Long: `devcontainer-cli — generate and manage reproducible Docker devcontainers.
 
 Run with no subcommand to (re)generate the Dockerfile, docker-compose.yml and
-.env for the current directory and then build/start the stack. Interactively it
-walks a wizard: pick a build mode, choose Dockerfile modules (languages and
-tools such as nodejs, golang, python), add compose services (databases like
+.env for the current directory; interactively it then offers to build and start
+the stack (non-interactively it builds only with --build). For a new project
+with no --modules/--mode/--profile (or with --force-prompt) it walks a wizard:
+pick a build mode, choose Dockerfile modules (languages and tools such as
+nodejs, golang, python), add compose services (databases like
 postgres/mongo/redis, a tunnel, …), and set published ports and extra volumes.
 Generated files are written under .dc_<workspace>/ next to your project and the
 result is recorded so the other subcommands can find it.
 
-Commands are structured across 7 canonical resource domains:
-  workspace    Manage project workspace lifecycle (init, auto-init, up, down, destroy, compose, export, import)
+Commands are grouped into these resource domains:
+  workspace    Manage project workspace lifecycle (init, auto-init, up, down, destroy, compose, update, export, import)
   container    Run, start, stop, restart, and destroy containers (run, start, stop, restart, destroy)
   access       Connect to and interact with running devcontainers (shell, ssh, forward, route, network, copy, password)
   inspect      Inspect container status, logs, files, and context (status, info, logs, context, ls)
   profile      Manage reusable devcontainer profiles (list, info, create, copy, remove)
-  image        Manage reusable, named devcontainer images (list, info, create, build, pull, export, remove, update)
-  config       Manage global CLI settings, skills, shared volumes, and maintenance (registry, git-init, db-user, db-password, ssh-key, ssh-config-file, alias, volume, skill, clean, upgrade-cli)
+  image        Manage reusable, named devcontainer images (list, info, create, build, pull, export, remove)
+  config       Manage global CLI settings, skills, shared volumes, and maintenance (registry, git-init, db-user, db-password, ssh-key, ssh-config-file, alias, volume, skill, builder, clean, upgrade-cli)
 
 For AI assistants: the 'agent' facade provides an unattended, never-interactive command set
-covering the whole loop (agent cli-info, create, run, ssh, exec, forward, list, destroy).
+covering the whole loop (agent cli-info, create, run, exec, forward, destroy).
 
 Build modes:
   custom    Build the full Dockerfile/compose pipeline locally and tag the
@@ -48,6 +50,8 @@ Build modes:
   profiles  Skip the Dockerfile and pull a prebuilt ghcr.io image for the
             chosen --profile — a [remote]-tagged profile id (see
             'profile list'); database services are still generated.
+  image     Run a reusable image definition (see 'image list') named with
+            --image; no per-project build.
 
 Run 'devcontainer-cli --help' for the full flag list, or
 'devcontainer-cli <command> --help' for any subcommand.`,
