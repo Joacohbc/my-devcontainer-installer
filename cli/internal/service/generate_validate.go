@@ -153,7 +153,7 @@ func CheckRemoteVariant(variant string) error {
 		return nil
 	}
 	if ok {
-		return fmt.Errorf("profile %q has no published remote image, so it cannot be pulled. For a project, build it locally with 'devcontainer-cli agent create --mode custom --profile %s'; for a throwaway container, define an image with 'devcontainer-cli image create <name> --from-profile %s', build it with 'devcontainer-cli image build <name>', then run 'devcontainer-cli container run --image <name>'", variant, variant, variant)
+		return fmt.Errorf("profile %q has no published remote image, so it cannot be pulled. For a project, build it locally with 'devcontainer-cli agent create --mode custom --profile %s'; for a throwaway container, define an image with 'devcontainer-cli image create <name> --from-profile %s', build it with 'devcontainer-cli image build <name>', then run 'devcontainer-cli container run --image <name> --no-interactive'", variant, variant, variant)
 	}
 	return fmt.Errorf("unknown profile: %s. Run 'devcontainer-cli profile list' to see available profiles", variant)
 }

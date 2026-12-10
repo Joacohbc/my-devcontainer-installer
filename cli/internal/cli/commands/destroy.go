@@ -83,7 +83,7 @@ func runContainerDestroy(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	if container == "" {
-		return fmt.Errorf("container name is required: pass <container> or --container <name> (or use 'devcontainer-cli workspace destroy' to tear down a project)")
+		return fmt.Errorf("container name is required: pass <container> or --container <name> (or use 'devcontainer-cli workspace destroy --yes' to tear down a project)")
 	}
 	return runDestroyContainer(cmd, ui.Console{}, container)
 }
