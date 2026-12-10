@@ -118,3 +118,39 @@ func TestBuildFalseDoesNotTriggerComposeBuild(t *testing.T) {
 		t.Errorf("expected no docker runner calls when --build=false, got %v", runner.calls)
 	}
 }
+
+// 'agent create --no-up' promised a built image but built nothing: the build
+// was left to ask, and with prompts off it never ran. agent create now builds
+// unasked; the plain generator still leaves an unflagged build alone.
+func TestAgentCreateBuildsWithoutAsking(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	cwd := t.TempDir()
+	runner := &buildStatusRunner{}
+	docker.SetRunner(runner)
+	docker.ResetDockerCache()
+	t.Cleanup(func() {
+		docker.ResetRunner()
+		docker.ResetDockerCache()
+	})
+
+	create := newAgentCreateCommand()
+	if err := create.Flags().Set(flagNoUp, "true"); err != nil {
+		t.Fatal(err)
+	}
+	flags, err := parseGenFlags(create)
+	if err != nil {
+		t.Fatalf("parseGenFlags: %v", err)
+	}
+	if !flags.unattendedBuild || flags.startsAfter {
+		t.Fatalf("agent create --no-up: unattendedBuild=%v startsAfter=%v", flags.unattendedBuild, flags.startsAfter)
+	}
+	flags.interactive = false
+
+	config := &types.DevcontainerConfig{Mode: types.BuildModeCustom, Image: "devcontainer-cli/test:latest", Workspace: "buildws"}
+	if err := postProcess(cwd, config, service.GenerateResult{Paths: project.ProjectPaths(cwd, config.Workspace)}, flags, generateService()); err != nil {
+		t.Fatalf("postProcess: %v", err)
+	}
+	if len(runner.calls) == 0 {
+		t.Error("agent create must build without asking")
+	}
+}

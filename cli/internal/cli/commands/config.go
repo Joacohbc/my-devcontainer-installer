@@ -112,7 +112,7 @@ the default, generate the key, or print its public/private contents.`,
 	cmd.Flags().Bool("generate", false, "Generate the managed key now if it does not exist")
 	cmd.Flags().Bool("public", false, "Print the public key contents")
 	cmd.Flags().Bool("private", false, "Print the private key contents")
-	cmd.Flags().String("export", "", "Print an SSH setup snippet for an external host (user@host or host)")
+	cmd.Flags().String("export", "", "Print a setup snippet for the machine you connect FROM, jumping through this Docker host (user@host or host); it targets the current directory's workspace devcontainer, generates the managed key if missing, and contains the PRIVATE key")
 	return cmd
 }
 
@@ -170,7 +170,7 @@ func runConfigSSHKey(cmd *cobra.Command, args []string) error {
 	if public {
 		pub, perr := ssh.PublicKey(keyPath)
 		if perr != nil {
-			return fmt.Errorf("could not read public key (generate it with --generate): %w", perr)
+			return fmt.Errorf("could not read public key (generate it with 'devcontainer-cli config ssh-key --generate'): %w", perr)
 		}
 		console.Print(strings.TrimRight(string(pub), "\n") + "\n")
 		return nil
@@ -179,7 +179,7 @@ func runConfigSSHKey(cmd *cobra.Command, args []string) error {
 	if private {
 		priv, perr := ssh.PrivateKey(keyPath)
 		if perr != nil {
-			return fmt.Errorf("could not read private key (generate it with --generate): %w", perr)
+			return fmt.Errorf("could not read private key (generate it with 'devcontainer-cli config ssh-key --generate'): %w", perr)
 		}
 		console.Print(strings.TrimRight(string(priv), "\n") + "\n")
 		return nil
@@ -193,7 +193,7 @@ func runConfigSSHKey(cmd *cobra.Command, args []string) error {
 	if ssh.KeyExists(keyPath) {
 		console.Ok("Key exists.")
 	} else {
-		console.Warn("Key not created yet (run: config ssh-key --generate).")
+		console.Warn("Key not created yet (run 'devcontainer-cli config ssh-key --generate').")
 	}
 	return nil
 }

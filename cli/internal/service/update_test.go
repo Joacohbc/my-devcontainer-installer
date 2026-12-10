@@ -88,3 +88,18 @@ func TestUpdateOneRemoteMissingConfigFails(t *testing.T) {
 		t.Error("expected failure when remote config is missing")
 	}
 }
+
+// A mode=image project used to go down the custom path: 'compose build --pull'
+// with no build section, reported as "Rebuilt" while nothing changed.
+func TestUpdateOneRefusesAnImageModeProject(t *testing.T) {
+	runner := &fakeRunner{status: 0}
+	defer useFakeDocker(runner)()
+
+	config := &types.DevcontainerConfig{Mode: types.BuildModeImage, Workspace: "ws", Image: "devcontainer-cli-img/stack:latest"}
+	if _, ok := (UpdateService{Report: nopReporter{}}).UpdateOne(t.TempDir(), config, false, false); ok {
+		t.Error("an image-mode project must not report a successful update")
+	}
+	if len(runner.calls) != 0 {
+		t.Errorf("no docker call expected, got %v", runner.calls)
+	}
+}

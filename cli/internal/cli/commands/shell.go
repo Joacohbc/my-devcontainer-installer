@@ -40,7 +40,9 @@ bash -lc "...".
 
 The exception is an image built before that declaration existed, which carries
 the PATH only in devuser's rc files; there a login bash is also how a toolchain
-is found, and 'workspace update --rebuild' fixes it for good.
+is found. Re-running 'devcontainer-cli agent create' fixes it for good in a
+'custom' project; a 'profiles' project needs 'devcontainer-cli workspace update'
+then 'devcontainer-cli workspace up'.
 
 Nothing in these images declares a WORKDIR, so a command lands in '/' and an
 interactive shell in devuser's home — never in the project. Pass -w to run in

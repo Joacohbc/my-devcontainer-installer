@@ -18,15 +18,16 @@ and .env, build (or pull) the image, then start the stack.
 
 It is the wizard's job done from flags. Where a bare 'devcontainer-cli' would
 open the wizard and ask, this never prompts: modules, services and ports come
-from the flags, existing generated files are overwritten, and the build runs
-without asking. Re-run it with different flags to change an existing project.
+from the flags, files this CLI generated are overwritten (a hand-written
+Dockerfile or compose file makes it fail instead), and the build runs without
+asking. Re-run it with different flags to change an existing project.
 
 Run 'agent cli-info' first for the module, service, profile and skill ids this
 accepts.
 
 The one thing it adds over generation is the start: the containers are running
 when it returns, so 'agent exec' works immediately. Pass --no-up to stop after
-the build.`,
+the build (or pull).`,
 		Example: `  # A Node project with a database
   devcontainer-cli agent create --modules nodejs,pnpm --services postgres
 
@@ -53,7 +54,7 @@ func addAgentCreateFlags(cmd *cobra.Command) {
 }
 
 // agentCreateDefaults applies what makes this "create" rather than "generate":
-// no prompts; force and build are handled internally.
+// no prompts, and the build runs unasked (see genFlags.unattendedBuild).
 func agentCreateDefaults(cmd *cobra.Command, _ []string) error {
 	return agentDefaults(cmd, map[string]string{
 		flagNoInteractive: "true",
@@ -77,8 +78,8 @@ func runAgentCreate(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	// The image was already built (or pulled) by the generate above, so this
-	// only has to create and start the containers.
+	// The generate above built (or pulled) the image unasked, so this only has
+	// to create and start the containers.
 	if err := (service.LifecycleService{Report: console}).Up(composeFile, resolveWorkspace(cwd), false); err != nil {
 		return err
 	}

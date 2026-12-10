@@ -34,7 +34,6 @@ Subcommands:
   pull <name>       Pull a remote image and verify compatibility
   export <name> <d> Export the Dockerfile, assets, and build instructions to a directory
   remove <name>     Remove an image definition (and optionally the Docker image)
-  update            Update (pull or rebuild) a project's container images
 
 Image names tab-complete: 'build' offers only definitions built locally, 'pull'
 only those pointing at a remote image, and the rest every definition.`,

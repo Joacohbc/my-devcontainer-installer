@@ -26,7 +26,7 @@ Start with 'agent cli-info', which prints the live catalogue — modules,
 services, profiles, skills, how to add your own scripts — so a create command
 can be composed without guessing at ids.
 
-The human commands stay available and are the escape hatch: 'compose' for any
+The human commands stay available and are the escape hatch: 'workspace compose' for any
 compose verb, 'access ssh via' for another Docker host, 'container run' for a throwaway
 container, 'config' for global settings.`,
 		Example: `  # Read the catalogue, then create an environment from it
@@ -35,7 +35,7 @@ container, 'config' for global settings.`,
 
   # Work inside it
   devcontainer-cli agent exec -- go test ./...
-  devcontainer-cli inspect ls /home/devuser --json
+  devcontainer-cli agent exec -- ls
 
   # Tear it down
   devcontainer-cli agent destroy --yes`,
@@ -83,7 +83,7 @@ func newAgentExecCommand() *cobra.Command {
 devcontainer and propagate its exit code. This is the normal way to do work
 inside a container.
 
-Same as 'access shell --', with two differences. A command is required: 'access shell' with no
+Same as 'access shell --', with these differences. A command is required: 'access shell' with no
 command opens a login shell, which for an unattended agent is a hang rather than
 a session. And it runs as devuser, who owns the workspace files — 'access shell' with a
 command runs as root, which silently leaves root-owned files behind in the bind
@@ -189,7 +189,7 @@ func agentExecProjectDefaults(cmd *cobra.Command, args []string) error {
 }
 
 func addAgentExecSessionFlags(cmd *cobra.Command) {
-	cmd.Flags().String("user", "", "User to run the command as; always honoured, but only an interactive shell defaults it to devuser")
+	cmd.Flags().String("user", "", "User to run the command as (default devuser); name another, e.g. postgres, for a container that has no devuser")
 	cmd.Flags().BoolP("no-tty", "T", false, "Disable pseudo-TTY allocation (use when piping output to a file, e.g. a DB dump); implied when stdin is not a terminal")
 	cmd.Flags().BoolP("workdir", "w", false, "Run in the project's workspace mount instead of the container default; only the devcontainer has that directory, so a database container needs it left off")
 	addInteractiveFlag(cmd)
@@ -206,7 +206,7 @@ func agentExecViaArgs(_ *cobra.Command, args []string) error {
 		return fmt.Errorf("agent exec via requires <host> <container> -- command args...")
 	}
 	if len(args) < 3 {
-		return fmt.Errorf("agent exec via requires a command, e.g. 'agent exec via me@host mycontainer -- go test ./...'")
+		return fmt.Errorf("agent exec via requires a command, e.g. 'devcontainer-cli agent exec via me@host mycontainer -- go test ./...'")
 	}
 	return nil
 }
@@ -214,8 +214,8 @@ func agentExecViaArgs(_ *cobra.Command, args []string) error {
 // agentExecArgs requires the command 'shell' treats as optional.
 func agentExecArgs(_ *cobra.Command, args []string) error {
 	if len(args) == 0 {
-		return fmt.Errorf("agent exec requires a command, e.g. 'agent exec -- go test ./...'; " +
-			"use 'access shell' if you really want an interactive login shell")
+		return fmt.Errorf("agent exec requires a command, e.g. 'devcontainer-cli agent exec -- go test ./...'; " +
+			"use 'devcontainer-cli access shell' if you really want an interactive login shell")
 	}
 	return nil
 }
@@ -229,8 +229,9 @@ a port inside the running container, in either direction. A mapping that starts
 with an IP of this machine ('0.0.0.0:8000:8000') listens there instead of on
 127.0.0.1, so other machines can reach the tunnel.
 
-Same as 'access forward', with prompting off and ephemeral mode on by default,
-so the port mapping is given as an argument and connects directly via SSH.
+Same as 'access forward' with prompting off: give the port mapping as an
+argument, or none to open the project's configured forward_ports. Like 'access forward' it connects ephemerally by default; --alias
+tunnels through a configured Host alias instead.
 
 By default the tunnel listens here and reaches into the container. Prefix the
 mapping with 'reverse:' (or pass --reverse) to turn it around, so a service
@@ -277,7 +278,8 @@ func newAgentForwardViaCommand() *cobra.Command {
 on a remote Docker host over SSH.
 
 Non-interactive and ephemeral (-J <host>) by default; pass --ephemeral=false
-to reuse or configure a persistent ProxyCommand Host block in ~/.ssh/config.`,
+to reuse or configure a persistent ProxyCommand Host block in the CLI-managed
+~/.ssh/devcontainer-cli.config.`,
 		Example: `  # Ephemeral forward to container:3000 via remote Docker host
   devcontainer-cli agent forward via me@docker-host dc-base 3000
 
@@ -294,10 +296,7 @@ to reuse or configure a persistent ProxyCommand Host block in ~/.ssh/config.`,
 }
 
 func agentForwardDefaults(cmd *cobra.Command, _ []string) error {
-	defaults := map[string]string{
-		flagNoInteractive: "true",
-		"ephemeral":       "true",
-	}
+	defaults := map[string]string{flagNoInteractive: "true"}
 	if cmd.Flags().Lookup("yes") != nil {
 		defaults["yes"] = "true"
 	}
@@ -362,9 +361,10 @@ projects on the same profile share it.
 Pass -c, --container to instead tear down a standalone or temporal container that
 isn't part of a workspace project.
 
-Nothing outside this project is touched. Sweeping every managed resource on
-the machine is a human decision: 'config clean all' does it, with its own
-confirmations.
+It removes only its target (this project, or the one -c container) and never
+sweeps other resources on this machine. Sweeping every managed resource on
+the machine is a human decision: 'config clean all' removes unused resources, and
+--include-active widens it to active ones, with its own confirmations.
 
 Because it is irreversible it requires --yes. Preview with --dry-run first.`,
 		Example: `  # See what would go

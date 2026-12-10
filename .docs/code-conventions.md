@@ -92,7 +92,7 @@ La CLI estructura todas sus operaciones en 7 dominios canónicos orientados a re
 7. **`config`**: Parámetros globales y mantenimiento (`registry`, `git-init`, `db-user`, `db-password`, `ssh-key`, `ssh-config-file`, `alias`, `volume`, `skill`, `builder` (`status`), `clean` (incluido `build-cache`), `upgrade-cli`).
 
 **Fachada `agent`**:
-- Contiene exclusivamente comandos que presentan valores predeterminados y semántica inherentemente desatendida para agentes de IA: `exec`, `forward`, `create`, `run`, `destroy`, `cli-info`. Cada uno difiere del comando humano en algo más que no preguntar: `exec` corre como `devuser` en el workspace; `forward` fija el modo efímero; `destroy` nunca sale del proyecto (D36). Para SSH real se usa `access ssh --no-interactive`, ya efímero por defecto.
+- Contiene exclusivamente comandos que presentan valores predeterminados y semántica inherentemente desatendida para agentes de IA: `exec`, `forward`, `create`, `run`, `destroy`, `cli-info`. Cada uno fija valores predeterminados propios: `exec` corre como `devuser` en el workspace; `forward` no pregunta y `forward via` asume `--yes`; `destroy` elimina solo su objetivo (el proyecto o el contenedor de `-c`) y nunca barre otros recursos de la máquina (D36). Para SSH real se usa `access ssh --no-interactive`, ya efímero por defecto.
 - Se prohíbe crear clones 1:1 de comandos humanos en la fachada `agent`.
 - Se prohíbe mantener alias retrocompatibles que dupliquen rutas de invocación entre dominios.
 
@@ -109,6 +109,7 @@ La CLI estructura todas sus operaciones en 7 dominios canónicos orientados a re
 ### Regla de Oro en Sugerencias de Recuperación (*Recovery Hints*)
 Los mensajes de error que instruyen al usuario o al agente sobre qué comando ejecutar a continuación representan la documentación de mayor valor en tiempo de ejecución.
 - **Regla Inviolable**: Las sugerencias de recuperación deben nombrar comandos que **no abran prompts interactivos** (ej. sugerir `devcontainer-cli workspace up`, `devcontainer-cli container start` o `devcontainer-cli agent create`).
+- **Ejecutable tal cual**: la sugerencia incluye los argumentos obligatorios (`image build <name>`, `container start <name>`) y la bandera que evita la pregunta (`config clean ssh --yes`, `container run … --no-interactive`). `TestRuntimeHintsAreRunnable` lo verifica en los avisos en tiempo de ejecución.
 - **Prohibido**: Sugerir el comando raíz interactivo `devcontainer-cli`, ya que provocaría que un agente o script desatendido se bloquee indefinidamente sin capacidad de respuesta.
 - La suite de pruebas `TestErrorMessagesDoNotPointAtTheWizard` (`commands/recovery_hints_test.go`) valida automáticamente que ninguna cadena de error sugiera la invocación del wizard interactivo desnudo.
 

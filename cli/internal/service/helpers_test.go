@@ -26,6 +26,7 @@ type fakeRunner struct {
 	lastEnv map[string]string
 	status  int
 	stdout  string
+	stderr  string
 }
 
 func (r *fakeRunner) Run(_ context.Context, args []string, _ string, _ string, env map[string]string) (int, string, string) {
@@ -36,7 +37,7 @@ func (r *fakeRunner) Run(_ context.Context, args []string, _ string, _ string, e
 	}
 	r.calls = append(r.calls, args)
 	r.lastEnv = env
-	return r.status, r.stdout, ""
+	return r.status, r.stdout, r.stderr
 }
 
 // callContaining returns the first recorded invocation that includes token, or

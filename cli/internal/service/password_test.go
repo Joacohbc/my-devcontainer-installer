@@ -153,3 +153,22 @@ func TestPasswordChangeNonInteractiveFailsWhenNotRunning(t *testing.T) {
 		t.Fatal("expected error when container not running")
 	}
 }
+
+// A stopped throwaway container was told to run 'workspace up', which starts
+// the current directory's project, not the named container.
+func TestPasswordStoppedContainerNamesContainerStart(t *testing.T) {
+	runner := &seqRunner{responses: []struct {
+		status int
+		stdout string
+	}{
+		{0, "exited"},
+	}}
+	docker.SetRunner(runner)
+	docker.ResetDockerCache()
+	defer func() { docker.ResetRunner(); docker.ResetDockerCache() }()
+
+	_, err := (PasswordService{Report: nopReporter{}}).InitialPassword("scratch")
+	if err == nil || !strings.Contains(err.Error(), "'devcontainer-cli container start scratch'") {
+		t.Fatalf("error = %v, want it to name 'devcontainer-cli container start scratch'", err)
+	}
+}

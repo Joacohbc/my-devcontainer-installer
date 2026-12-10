@@ -338,19 +338,23 @@ func runtimeHints(t *testing.T) []hintText {
 		if err != nil || len(files) == 0 {
 			t.Fatalf("no Go sources in %s (err %v)", dir, err)
 		}
+		var sources []string
 		for _, path := range files {
-			if strings.HasSuffix(path, "_test.go") {
-				continue
+			if !strings.HasSuffix(path, "_test.go") {
+				sources = append(sources, path)
 			}
-			out = append(out, hintsInFile(t, path)...)
+		}
+		consts := packageStringConsts(t, sources)
+		for _, path := range sources {
+			out = append(out, hintsInFile(t, path, consts)...)
 		}
 	}
 	return out
 }
 
-var hintFuncs = map[string]bool{"Errorf": true, "Info": true, "Warn": true, "Success": true, "Error": true, "Fatal": true}
+var hintFuncs = map[string]bool{"Errorf": true, "Sprintf": true, "Info": true, "Warn": true, "Success": true, "Error": true, "Fatal": true}
 
-func hintsInFile(t *testing.T, path string) []hintText {
+func hintsInFile(t *testing.T, path string, consts map[string]string) []hintText {
 	t.Helper()
 	fset := token.NewFileSet()
 	file, err := parser.ParseFile(fset, path, nil, 0)
@@ -368,7 +372,7 @@ func hintsInFile(t *testing.T, path string) []hintText {
 			return true
 		}
 		for _, arg := range call.Args {
-			if text := stringConstant(arg); text != "" {
+			if text := stringConstant(arg, consts); text != "" {
 				out = append(out, hintText{fset.Position(arg.Pos()).String(), text})
 			}
 		}
@@ -377,8 +381,39 @@ func hintsInFile(t *testing.T, path string) []hintText {
 	return out
 }
 
-// stringConstant resolves a string literal or a "+" concatenation of them.
-func stringConstant(expr ast.Expr) string {
+// packageStringConsts maps every package-level string const in sources to its
+// value, so a hint kept in a named const (upHint) is scanned like a literal.
+func packageStringConsts(t *testing.T, sources []string) map[string]string {
+	t.Helper()
+	consts := map[string]string{}
+	for _, path := range sources {
+		file, err := parser.ParseFile(token.NewFileSet(), path, nil, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, decl := range file.Decls {
+			gen, ok := decl.(*ast.GenDecl)
+			if !ok || gen.Tok != token.CONST {
+				continue
+			}
+			for _, spec := range gen.Specs {
+				vs := spec.(*ast.ValueSpec)
+				for i, name := range vs.Names {
+					if i < len(vs.Values) {
+						if v := stringConstant(vs.Values[i], nil); v != "" {
+							consts[name.Name] = v
+						}
+					}
+				}
+			}
+		}
+	}
+	return consts
+}
+
+// stringConstant resolves a string literal, a known string const, or a "+"
+// concatenation of them.
+func stringConstant(expr ast.Expr, consts map[string]string) string {
 	switch e := expr.(type) {
 	case *ast.BasicLit:
 		if e.Kind != token.STRING {
@@ -389,11 +424,13 @@ func stringConstant(expr ast.Expr) string {
 			return ""
 		}
 		return s
+	case *ast.Ident:
+		return consts[e.Name]
 	case *ast.BinaryExpr:
 		if e.Op != token.ADD {
 			return ""
 		}
-		return stringConstant(e.X) + stringConstant(e.Y)
+		return stringConstant(e.X, consts) + stringConstant(e.Y, consts)
 	}
 	return ""
 }
