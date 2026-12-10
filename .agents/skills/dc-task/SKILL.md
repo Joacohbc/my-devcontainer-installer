@@ -26,7 +26,7 @@ Run the phase named in `$ARGUMENTS` (`plan`, `approve`, `review`, or `finish`). 
 4. **Verify**: Run `test-runner` (following `dc-dev-ops-verify` in `cli/`) until `gofmt`, `go vet`, `go build`, and `go test ./...` are green.
 
 ## review (isolated SPEC-driven audit + remediate)
-1. **Audit in clean context**: Launch `code-reviewer` plus every applicable domain subagent (`docker-optimizer`, `contract-auditor`) in an **isolated context** passing **ONLY**:
+1. **Audit in clean context**: Launch `code-reviewer` plus every applicable domain subagent (`docker-optimizer`, `contract-auditor`, and `command-help-auditor` whenever a command or flag is added, moved, renamed or changes behaviour) in an **isolated context** passing **ONLY**:
    - The **approved SPEC / Task Card** from `plan`,
    - `AGENTS.md` and the governing `.docs/*.md` files, and
    - The branch diff (`git diff main...HEAD`). `approve` does not commit, so until `finish` this is empty: pass the working tree instead (`git diff origin/main` plus `git diff --no-index /dev/null <file>` for each untracked file), written to a file the reviewers read.

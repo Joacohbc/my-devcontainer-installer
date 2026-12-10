@@ -9,10 +9,10 @@ func newCleanCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "clean",
 		Short: "Clean up CLI-managed resources and stale configuration entries",
-		Long: `devcontainer-cli config clean — unified cleanup command for Docker resources and configuration entries.
+		Long: `devcontainer-cli system clean — unified cleanup command for Docker resources and configuration entries.
 
 Run with no subcommand to interactively select cleanup actions or pass --include-active / --yes
-to sweep across all categories at once.
+(or run with --no-interactive) to sweep across all categories at once.
 
 Subcommands:
   clean catalog      Prune entries in images.json whose project directory no longer exists.
@@ -20,19 +20,19 @@ Subcommands:
   clean images       Remove CLI-managed images (by reference, unused, or --include-active).
   clean ssh          Prune stale SSH config blocks and the host keys they pinned.
   clean networks     Remove CLI-managed Docker networks.
-  clean volumes      Remove CLI-managed Docker volumes (--shared includes reusable module shared volumes).
+  clean volumes      Remove CLI-managed Docker volumes (never shared module volumes: see 'volume remove').
   clean build-cache  Prune the build cache of the devcontainer-cli BuildKit builder.
   clean all          Sweep every category (catalog, containers, images, ssh, networks, volumes, build cache).`,
 		Example: `  # Interactive clean picker
-  devcontainer-cli config clean
+  devcontainer-cli system clean
 
   # Sweep all categories without prompting
-  devcontainer-cli config clean --include-active --yes
+  devcontainer-cli system clean --include-active --yes
 
   # Clean specific resource categories
-  devcontainer-cli config clean containers
-  devcontainer-cli config clean images
-  devcontainer-cli config clean ssh`,
+  devcontainer-cli system clean containers
+  devcontainer-cli system clean images
+  devcontainer-cli system clean ssh`,
 		SilenceUsage: true,
 		RunE:         runCleanRoot,
 	}
@@ -40,7 +40,6 @@ Subcommands:
 	addYesFlag(cmd)
 	addInteractiveFlag(cmd)
 	cmd.Flags().Bool("dry-run", false, "Preview items that would be removed without executing")
-	cmd.Flags().Bool("shared", false, "Also remove reusable per-module shared volumes (devcontainer-vol-*)")
 
 	cmd.AddCommand(newCleanCatalogCommand())
 	cmd.AddCommand(newCleanContainersCommand())
@@ -67,7 +66,7 @@ func newCleanCatalogCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "catalog",
 		Short: "Prune entries in images.json whose project directory no longer exists",
-		Long: `devcontainer-cli config clean catalog — prune stale registry entries in ~/.config/devcontainer-cli/images.json
+		Long: `devcontainer-cli system clean catalog — prune stale registry entries in ~/.config/devcontainer-cli/images.json
 where the referenced project directory no longer exists on disk.`,
 		SilenceUsage: true,
 		RunE:         runCleanCatalog,
@@ -93,18 +92,18 @@ func newCleanContainersCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "containers [name...]",
 		Short: "Remove CLI-managed containers (by name, non-running, or --include-active)",
-		Long: `devcontainer-cli config clean containers — remove containers created by this CLI, identified by the managed label.
+		Long: `devcontainer-cli system clean containers — remove containers created by this CLI, identified by the managed label.
 
 Give one or more container names to remove exactly those (names tab-complete managed containers).
 With no names it removes managed containers that are NOT running, or — with --include-active — every managed container regardless of state.`,
 		Example: `  # Remove stopped managed containers
-  devcontainer-cli config clean containers
+  devcontainer-cli system clean containers
 
   # Remove specific containers by name
-  devcontainer-cli config clean containers myproject-postgres myproject-redis
+  devcontainer-cli system clean containers myproject-postgres myproject-redis
 
   # Remove every managed container, no prompt
-  devcontainer-cli config clean containers --include-active --yes`,
+  devcontainer-cli system clean containers --include-active --yes`,
 		SilenceUsage:      true,
 		RunE:              runCleanContainers,
 		ValidArgsFunction: completeManagedContainerArgs,
@@ -129,7 +128,7 @@ func newCleanImagesCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "images [ref...]",
 		Short: "Remove CLI-managed images (by reference, unused, or --include-active)",
-		Long: `devcontainer-cli config clean images — remove images created by this CLI, identified by the managed label.
+		Long: `devcontainer-cli system clean images — remove images created by this CLI, identified by the managed label.
 
 Give one or more image references to remove exactly those (refs tab-complete managed images).
 With no refs it removes managed project images that no container and no
@@ -141,13 +140,13 @@ an interactive run asks separately before removing the unused ones, and --yes
 alone never removes them. Name one explicitly to remove it. Untagged images left
 by a rebuild are removed by ID.`,
 		Example: `  # Remove unused managed images
-  devcontainer-cli config clean images
+  devcontainer-cli system clean images
 
   # Remove a specific image
-  devcontainer-cli config clean images devcontainer-cli/nodejs-ab12cd34:latest
+  devcontainer-cli system clean images devcontainer-cli/nodejs-ab12cd34:latest
 
   # Remove every managed image, no prompt
-  devcontainer-cli config clean images --include-active --yes`,
+  devcontainer-cli system clean images --include-active --yes`,
 		SilenceUsage:      true,
 		RunE:              runCleanImages,
 		ValidArgsFunction: completeManagedImageArgs,
@@ -172,7 +171,7 @@ func newCleanSshCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "ssh",
 		Short: "Prune stale SSH config blocks and their pinned host keys",
-		Long: `devcontainer-cli config clean ssh — prune stale SSH entries this CLI wrote.
+		Long: `devcontainer-cli system clean ssh — prune stale SSH entries this CLI wrote.
 
 'access ssh' tags every Host block it adds to the CLI's managed SSH config with a marker recording what it targets
 (a workspace or a specific container). This command scans those markers and removes blocks whose target is gone,
@@ -193,13 +192,13 @@ It then sweeps the CLI-managed known_hosts, dropping the host keys no remaining 
 left behind by the blocks just removed, by an earlier 'workspace destroy', or by a container that came back on a
 different address. Your own ~/.ssh/known_hosts is never touched.`,
 		Example: `  # Preview stale SSH blocks and orphaned host keys
-  devcontainer-cli config clean ssh --dry-run
+  devcontainer-cli system clean ssh --dry-run
 
   # Remove stale SSH blocks and their pinned host keys
-  devcontainer-cli config clean ssh
+  devcontainer-cli system clean ssh
 
   # Review every managed SSH block, including healthy ones
-  devcontainer-cli config clean ssh --include-active --dry-run`,
+  devcontainer-cli system clean ssh --include-active --dry-run`,
 		SilenceUsage: true,
 		RunE:         runCleanSsh,
 	}
@@ -227,7 +226,7 @@ func newCleanNetworksCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "networks",
 		Short: "Remove CLI-managed Docker networks",
-		Long: `devcontainer-cli config clean networks — remove CLI-managed bridge networks that no container is attached to.
+		Long: `devcontainer-cli system clean networks — remove CLI-managed bridge networks that no container is attached to.
 --include-active removes every managed network, even ones in use.`,
 		SilenceUsage: true,
 		RunE:         runCleanNetworks,
@@ -251,22 +250,22 @@ func runCleanNetworks(cmd *cobra.Command, _ []string) error {
 func newCleanVolumesCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "volumes",
-		Short: "Remove CLI-managed Docker volumes (--shared includes reusable module shared volumes)",
-		Long: `devcontainer-cli config clean volumes — remove CLI-managed volumes that no container is using.
---include-active removes every managed volume, and --shared also drops reusable per-module shared volumes.`,
+		Short: "Remove CLI-managed Docker volumes, except reusable module shared volumes",
+		Long: `devcontainer-cli system clean volumes — remove CLI-managed volumes that no container is using.
+--include-active also removes volumes in use and the route proxy's certificate volumes.
+Reusable per-module shared volumes (devcontainer-vol-*) are never swept here:
+remove them with 'volume remove'.`,
 		SilenceUsage: true,
 		RunE:         runCleanVolumes,
 	}
 	addCleanAllFlag(cmd)
 	addYesFlag(cmd)
 	addInteractiveFlag(cmd)
-	cmd.Flags().Bool("shared", false, "Also remove reusable per-module shared volumes (devcontainer-vol-*)")
 	return cmd
 }
 
 func runCleanVolumes(cmd *cobra.Command, _ []string) error {
-	shared, _ := cmd.Flags().GetBool("shared")
-	svc := service.PruneService{Report: console, Prompt: console, IncludeSharedVolumes: shared}
+	svc := service.PruneService{Report: console, Prompt: console}
 	_, err := svc.CleanVolumes(service.CleanOptions{
 		All:         cleanIncludeActiveFlag(cmd),
 		Yes:         yesFlag(cmd),
@@ -279,7 +278,7 @@ func newCleanBuildCacheCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "build-cache",
 		Short: "Prune the build cache of the devcontainer-cli BuildKit builder",
-		Long: `devcontainer-cli config clean build-cache — prune the layer cache of the CLI's own
+		Long: `devcontainer-cli system clean build-cache — prune the layer cache of the CLI's own
 BuildKit builder (devcontainer-cli, docker-container driver).
 
 Every image the CLI builds runs on that builder, so its cache is isolated from
@@ -289,10 +288,10 @@ fall back to the default builder (a derived build from a local image, a remote
 docker host) are not covered. --include-active also drops internal and frontend
 records. The next build starts from a cold cache.`,
 		Example: `  # Show what would be pruned
-  devcontainer-cli config clean build-cache --dry-run
+  devcontainer-cli system clean build-cache --dry-run
 
   # Prune without prompting
-  devcontainer-cli config clean build-cache --yes`,
+  devcontainer-cli system clean build-cache --yes`,
 		Args:         cobra.NoArgs,
 		SilenceUsage: true,
 		RunE:         runCleanBuildCache,
@@ -320,12 +319,12 @@ func newCleanAllCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "all",
 		Short: "Sweep every category (catalog, containers, images, ssh, networks, volumes, build cache)",
-		Long:  `devcontainer-cli config clean all — sweep every cleanup category in one execution.`,
+		Long:  `devcontainer-cli system clean all — sweep every cleanup category in one execution.`,
 		Example: `  # Sweep all categories with confirmation
-  devcontainer-cli config clean all
+  devcontainer-cli system clean all
 
   # Sweep all categories without prompting
-  devcontainer-cli config clean all --yes --include-active`,
+  devcontainer-cli system clean all --yes --include-active`,
 		SilenceUsage: true,
 		RunE:         runCleanAll,
 	}
@@ -333,14 +332,12 @@ func newCleanAllCommand() *cobra.Command {
 	addYesFlag(cmd)
 	addInteractiveFlag(cmd)
 	cmd.Flags().Bool("dry-run", false, "List items that would be removed without executing")
-	cmd.Flags().Bool("shared", false, "Also remove reusable per-module shared volumes (devcontainer-vol-*)")
 	return cmd
 }
 
 func runCleanAll(cmd *cobra.Command, _ []string) error {
 	dryRun, _ := cmd.Flags().GetBool("dry-run")
-	shared, _ := cmd.Flags().GetBool("shared")
-	svc := service.PruneService{Report: console, Prompt: console, IncludeSharedVolumes: shared}
+	svc := service.PruneService{Report: console, Prompt: console}
 	return svc.CleanAll(service.CleanOptions{
 		DryRun:      dryRun,
 		All:         cleanIncludeActiveFlag(cmd),
@@ -351,8 +348,7 @@ func runCleanAll(cmd *cobra.Command, _ []string) error {
 
 func runCleanRoot(cmd *cobra.Command, _ []string) error {
 	dryRun, _ := cmd.Flags().GetBool("dry-run")
-	shared, _ := cmd.Flags().GetBool("shared")
-	svc := service.PruneService{Report: console, Prompt: console, IncludeSharedVolumes: shared}
+	svc := service.PruneService{Report: console, Prompt: console}
 	return svc.RunClean(service.CleanOptions{
 		DryRun:      dryRun,
 		All:         cleanIncludeActiveFlag(cmd),

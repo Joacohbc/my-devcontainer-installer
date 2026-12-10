@@ -465,7 +465,7 @@ func GenerateCompose(config *types.DevcontainerConfig) (string, error) {
 	}
 	for _, id := range config.Compose.SharedVolumes {
 		if _, ok := catalog.SharedVolumeByID(id); !ok {
-			return "", fmt.Errorf("unknown shared volume %q (see 'devcontainer-cli config volume list')", id)
+			return "", fmt.Errorf("unknown shared volume %q (see 'devcontainer-cli volume list')", id)
 		}
 	}
 	resolved := resolveEnabledServices(config)
@@ -787,7 +787,7 @@ func ResolveSharedVolumeSelection(config *types.DevcontainerConfig, requested []
 	expanded := catalog.ResolveSharedVolumeIDs(requested, available)
 	for _, id := range expanded {
 		if _, ok := catalog.SharedVolumeByID(id); !ok {
-			return nil, fmt.Errorf("unknown shared volume %q (see 'devcontainer-cli config volume list')", id)
+			return nil, fmt.Errorf("unknown shared volume %q (see 'devcontainer-cli volume list')", id)
 		}
 	}
 	return expanded, nil

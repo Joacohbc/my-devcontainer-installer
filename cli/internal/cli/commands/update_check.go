@@ -18,7 +18,7 @@ var skipUpdateCheckCommands = map[string]bool{
 	"__completeNoDesc": true,
 	"completion":       true,
 	"help":             true,
-	"upgrade-cli":      true,
+	"upgrade":          true,
 }
 
 func shouldSkipStartupUpdateCheck(cmd *cobra.Command, currentVersion string) bool {

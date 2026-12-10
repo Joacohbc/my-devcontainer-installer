@@ -363,7 +363,7 @@ isn't part of a workspace project.
 
 It removes only its target (this project, or the one -c container) and never
 sweeps other resources on this machine. Sweeping every managed resource on
-the machine is a human decision: 'config clean all' removes unused resources, and
+the machine is a human decision: 'system clean all' removes unused resources, and
 --include-active widens it to active ones, with its own confirmations.
 
 Because it is irreversible it requires --yes. Preview with --dry-run first.`,

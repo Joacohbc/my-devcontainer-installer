@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -186,7 +187,7 @@ func TestPruneSelectVolumesExcludesSharedVolumesByDefault(t *testing.T) {
 	defer useFakeDocker(runner)()
 
 	svc := PruneService{Report: nopReporter{}}
-	volumes, anyExist := svc.SelectVolumes(true)
+	volumes, anyExist := svc.SelectVolumes(false)
 	if !anyExist {
 		t.Fatal("expected anyExist=true")
 	}
@@ -200,20 +201,20 @@ func TestPruneSelectVolumesExcludesSharedVolumesByDefault(t *testing.T) {
 	}
 }
 
-func TestPruneSelectVolumesIncludesSharedVolumesWhenAsked(t *testing.T) {
-	runner := &fakeRunner{status: 0, stdout: "devcontainer-vol-java\nmyproj_devcontainer_etc"}
+func TestPruneSelectVolumesNeverSweepsSharedVolumes(t *testing.T) {
+	runner := &fakeRunner{status: 0, stdout: "devcontainer-vol-java\ndevcontainer-router-data\nmyproj_devcontainer_etc"}
 	defer useFakeDocker(runner)()
 
-	svc := PruneService{Report: nopReporter{}, IncludeSharedVolumes: true}
-	volumes, _ := svc.SelectVolumes(true)
-	var found bool
+	volumes, _ := PruneService{Report: nopReporter{}}.SelectVolumes(true)
+	var names []string
 	for _, v := range volumes {
-		if v.Name == "devcontainer-vol-java" {
-			found = true
-		}
+		names = append(names, v.Name)
 	}
-	if !found {
-		t.Errorf("expected shared volume to be included, got %v", volumes)
+	if slices.Contains(names, "devcontainer-vol-java") {
+		t.Errorf("shared volume must only be removed by 'volume remove', got %v", names)
+	}
+	if !slices.Contains(names, "devcontainer-router-data") {
+		t.Errorf("include-active must sweep the router volumes, got %v", names)
 	}
 }
 

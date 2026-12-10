@@ -10,7 +10,7 @@ import (
 )
 
 // ErrNodeRequirement is returned when node or npx is missing or older than 22.20.
-var ErrNodeRequirement = fmt.Errorf("requires Node >= 22.20 on the host; or add a single skill with 'config skill add <id> --ref <source> --skill <name>'")
+var ErrNodeRequirement = fmt.Errorf("requires Node >= 22.20 on the host; or add a single skill with 'skill add <id> --ref <source> --skill <name>'")
 
 // DiscoveredRaw holds raw discovery output from npx skills add.
 type DiscoveredRaw struct {

@@ -9,11 +9,11 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func newLsCommand() *cobra.Command {
+func newFilesCommand() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "ls [container_path]",
+		Use:   "files [container_path]",
 		Short: "List files inside the devcontainer",
-		Long: `devcontainer-cli inspect ls — list files and directories inside the running devcontainer,
+		Long: `devcontainer-cli access files — list files and directories inside the running devcontainer,
 a convenience wrapper over 'ls' run via docker exec.
 
 The optional path is interpreted inside the container and defaults to the current
@@ -22,30 +22,30 @@ and -l switches to a long listing. --json returns a JSON array of {name, dir}
 objects, one per entry, which is easier for scripts and agents to
 consume than parsing 'ls' output.`,
 		Example: `  # List the default working dir
-  devcontainer-cli inspect ls
+  devcontainer-cli access files
 
   # Long listing of a path, including hidden files
-  devcontainer-cli inspect ls -la /home/devuser
+  devcontainer-cli access files -la /home/devuser
 
   # Structured output for scripts and agents
-  devcontainer-cli inspect ls /home/devuser --json -a`,
+  devcontainer-cli access files /home/devuser --json -a`,
 		SilenceUsage:      true,
-		ValidArgsFunction: runLsCompletion,
-		RunE:              runLs,
+		ValidArgsFunction: runFilesCompletion,
+		RunE:              runFiles,
 	}
-	addLsFlags(cmd)
+	addFilesFlags(cmd)
 	cmd.MarkFlagsMutuallyExclusive("json", "long")
 	return cmd
 }
 
-func addLsFlags(cmd *cobra.Command) {
+func addFilesFlags(cmd *cobra.Command) {
 	cmd.Flags().BoolP("all", "a", false, "Show hidden files (ls -a)")
 	cmd.Flags().BoolP("long", "l", false, "Use a long listing format (ls -l)")
 	cmd.Flags().Bool("json", false, "Emit one JSON object per entry (name, dir) instead of the raw ls listing")
 	addContainerFlag(cmd)
 }
 
-func runLs(cmd *cobra.Command, args []string) error {
+func runFiles(cmd *cobra.Command, args []string) error {
 	containerPath := "."
 	if len(args) > 0 {
 		containerPath = args[0]
@@ -76,7 +76,7 @@ func runLs(cmd *cobra.Command, args []string) error {
 	return nil
 }
 
-func runLsCompletion(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
+func runFilesCompletion(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
 	if len(args) != 0 {
 		return nil, cobra.ShellCompDirectiveNoFileComp
 	}

@@ -28,7 +28,7 @@ Este manual proporciona una guía directa, exhaustiva y orientada a la práctica
    ```
 2. Ejecute el asistente interactivo:
    ```bash
-   devcontainer-cli
+   devcontainer-cli workspace init
    ```
 3. El asistente TUI (`charmbracelet/huh`) le guiará a través de las opciones:
    - **Modo**: Seleccione `custom` (para personalizar módulos a medida).
@@ -58,7 +58,7 @@ Este manual proporciona una guía directa, exhaustiva y orientada a la práctica
    ```
 2. Genere el entorno apuntando al perfil precompilado de GitHub Container Registry:
    ```bash
-   devcontainer-cli --profile python
+   devcontainer-cli workspace init --profile python
    ```
    *(Variantes disponibles: `nodejs`, `bun`, `python`, `go`, `java-temurin`, `node-go`, `node-python`, `node-java-temurin`, `bun-go`, `bun-python`, `bun-java-temurin`)*.
 3. Inicie el contenedor (descargará la imagen precompilada en segundos sin compilar Dockerfile):
@@ -80,7 +80,7 @@ Este manual proporciona una guía directa, exhaustiva y orientada a la práctica
 **Paso a paso**:
 1. Genere el devcontainer incluyendo los servicios deseados y los clientes de consola:
    ```bash
-   devcontainer-cli --modules nodejs,pnpm,postgres-client,redis-client --services postgres,redis
+   devcontainer-cli workspace init --modules nodejs,pnpm,postgres-client,redis-client --services postgres,redis
    devcontainer-cli workspace up
    ```
 2. **Conexión desde el código dentro del contenedor**:
@@ -217,7 +217,7 @@ devcontainer-cli access forward reverse:5432
 **Paso a paso**:
 1. Genere el devcontainer con el módulo `cloudflared`:
    ```bash
-   devcontainer-cli --modules cloudflared
+   devcontainer-cli workspace init --modules cloudflared
    devcontainer-cli workspace up
    ```
 2. Inicie el túnel dentro del contenedor con su token de conector obtenido en el panel de Cloudflare Zero Trust:
@@ -241,20 +241,20 @@ devcontainer-cli access forward reverse:5432
 **Paso a paso**:
 1. **Sembrar inicios de sesión desde su máquina anfitriona**:
    ```bash
-   devcontainer-cli config volume sync
+   devcontainer-cli volume sync
    ```
    *Copia de forma segura las sesiones de `~/.config/gh`, `~/.claude`, etc., hacia sus volúmenes reutilizables por módulo (`devcontainer-vol-<id>`). Al activar dichos volúmenes con `--shared-volumes` (o en el asistente), los contenedores arrancan ya autenticados.*
 2. **Definir alias de terminal globales**:
    ```bash
    devcontainer-cli config alias set gs "git status -sb"
    devcontainer-cli config alias set dcu "devcontainer-cli workspace up"
-   devcontainer-cli config volume sync aliases
+   devcontainer-cli volume sync aliases
    ```
    *Los alias se guardan en el volumen `devcontainer-vol-aliases` y se aplican inmediatamente en la próxima shell de los contenedores que monten `aliases` sin necesidad de recompilar imágenes. `sync` siempre reescribe el `alias.sh` del volumen con los alias de `config alias`.*
 
 ---
 
-### Caso 1.9: Higiene y Limpieza del Sistema (`config clean` / `workspace destroy`)
+### Caso 1.9: Higiene y Limpieza del Sistema (`system clean` / `workspace destroy`)
 
 **Escenario**: Ha terminado un proyecto o desea liberar espacio en disco eliminando recursos Docker huérfanos.
 
@@ -266,20 +266,20 @@ devcontainer-cli access forward reverse:5432
    *Detiene el stack, remueve volúmenes asociados, borra la carpeta `.dc_<workspace>/`, limpia el bloque en `~/.ssh/devcontainer-cli.config`, olvida la clave de host en `known_hosts` y elimina la imagen del proyecto si ningún otro proyecto la comparte.*
 2. **Limpiar bloques SSH obsoletos de proyectos ya eliminados**:
    ```bash
-   devcontainer-cli config clean ssh -y
+   devcontainer-cli system clean ssh -y
    ```
 3. **Limpieza integral del sistema Docker gestionado**:
    ```bash
-   devcontainer-cli config clean all
+   devcontainer-cli system clean all
    ```
    *Las imágenes nombradas (`devcontainer-cli-img/*`) se conservan: en modo interactivo se pregunta aparte si también deben eliminarse, y `--yes` por sí solo nunca las borra.*
 4. **Inspeccionar y podar la caché de compilación**: las imágenes se compilan en el builder propio `devcontainer-cli`, cuya caché no se libera con `docker builder prune`:
    ```bash
-   devcontainer-cli config builder status
-   devcontainer-cli config clean build-cache --dry-run
-   devcontainer-cli config clean build-cache --yes
+   devcontainer-cli system builder status
+   devcontainer-cli system clean build-cache --dry-run
+   devcontainer-cli system clean build-cache --yes
    ```
-   *`config clean all` también la incluye. Las compilaciones derivadas de imágenes locales y las de hosts remotos usan el builder `default` de Docker y no se podan aquí.*
+   *`system clean all` también la incluye. Las compilaciones derivadas de imágenes locales y las de hosts remotos usan el builder `default` de Docker y no se podan aquí.*
 5. **Tras actualizar la CLI**: si `workspace up` advierte que esta versión genera una imagen distinta, regenere y recompile sin preguntas:
    ```bash
    devcontainer-cli workspace init --no-interactive --build
@@ -322,7 +322,7 @@ devcontainer-cli access forward reverse:5432
    ```
    O mediante el comando directo:
    ```bash
-   devcontainer-cli --profile python,my-ai-tools
+   devcontainer-cli workspace init --profile python,my-ai-tools
    ```
 3. El entorno resultante fusiona automáticamente:
    - **Módulos**: `github-cli`, `python`, `sqlite` (orden de primera aparición, sin duplicados).
@@ -330,14 +330,14 @@ devcontainer-cli access forward reverse:5432
    - **Habilidades y Puertos**: Registra la habilidad `agent-browser` y publica el puerto `8080:80`.
    - **Servicios, Volúmenes y Entorno**: Agrega PostgreSQL, monta `ai-cache` y define `APP_ENV`. Las banderas explícitas (`--services`, `--volumes`) prevalecen sobre el perfil.
 
-**Historial y reutilización**: `~/.config/devcontainer-cli/` es un repositorio git que versiona `profiles/`, `images/` y `skills/` (ver D19). Cada `profile create|copy|remove`, `image create|remove` y `config skill add|remove` deja un commit; los cambios hechos a mano se registran con git estándar:
+**Historial y reutilización**: `~/.config/devcontainer-cli/` es un repositorio git que versiona `profiles/`, `images/` y `skills/` (ver D19). Cada `profile create|copy|remove`, `image create|remove` y `skill add|remove` deja un commit; los cambios hechos a mano se registran con git estándar:
 ```bash
 git -C ~/.config/devcontainer-cli log --oneline
 git -C ~/.config/devcontainer-cli add profiles/my-ai-tools && git -C ~/.config/devcontainer-cli commit -m "feat(profile): tune my-ai-tools"
 ```
 Para llevar el kit a otra máquina, agregue un remoto y haga `push`/`pull` manualmente; la CLI nunca publica nada por su cuenta. `config.json`, `images.json`, `router_state.json` y `ssh/` quedan siempre fuera del repositorio.
 
-### Caso 1.11: Descubrimiento e Incorporación de Habilidades de Agente (`config skill add <source>`)
+### Caso 1.11: Descubrimiento e Incorporación de Habilidades de Agente (`skill add <source>`)
 
 **Escenario**: Desea inspeccionar un repositorio de habilidades de agente (por ejemplo `anthropics/skills` o una URL Git) e incorporar habilidades seleccionadas en su catálogo de usuario (`~/.config/devcontainer-cli/skills/`) sin declarar manifiestos manualmente.
 
@@ -351,25 +351,25 @@ Para llevar el kit a otra máquina, agregue un remoto y haga `push`/`pull` manua
 **Modo Interactivo (con multiselección y auditoría de seguridad)**:
 ```bash
 # Descubrir e interactuar con el selector múltiple
-devcontainer-cli config skill add anthropics/skills
+devcontainer-cli skill add anthropics/skills
 ```
 *Si el repositorio contiene una única habilidad, se guardará directamente sin requerir confirmación interactiva. Si contiene múltiples habilidades, se presentará un selector con nombre, descripción corta y calificación de seguridad Snyk.*
 
 **Modo No Interactivo / Automatizado**:
 ```bash
 # Incorporar todas las habilidades descubiertas
-devcontainer-cli config skill add anthropics/skills --all
+devcontainer-cli skill add anthropics/skills --all
 
 # Incorporar únicamente habilidades específicas
-devcontainer-cli config skill add anthropics/skills --pick pdf,pptx
+devcontainer-cli skill add anthropics/skills --pick pdf,pptx
 
 # Forzar sobreescritura si ya existen habilidades previas con el mismo identificador
-devcontainer-cli config skill add anthropics/skills --all --force
+devcontainer-cli skill add anthropics/skills --all --force
 ```
 
 **Modo Manual (compatibilidad con scripts existentes)**:
 ```bash
-devcontainer-cli config skill add mi-habilidad --ref owner/repo --label "Mi Habilidad"
+devcontainer-cli skill add mi-habilidad --ref owner/repo --label "Mi Habilidad"
 ```
 
 ---
@@ -391,7 +391,7 @@ devcontainer-cli config skill add mi-habilidad --ref owner/repo --label "Mi Habi
    ```bash
    devcontainer-cli container destroy dc-nodejs
    # o limpiar múltiples contenedores gestionados sin uso:
-   devcontainer-cli config clean containers
+   devcontainer-cli system clean containers
    ```
 
 *También puede partir de una de sus definiciones de imagen con `--image` (excluyente con `--profile`). Una definición `build` debe construirse antes; una `remote` se descarga y se verifica contra el contrato de imagen al ejecutarla. `--registry` solo aplica a `--profile`. Un contenedor `dc-<name>` existente solo se reutiliza si lo inició el mismo origen, de modo que `--profile nodejs` e `--image nodejs` no comparten contenedor:*
@@ -553,13 +553,13 @@ devcontainer-cli agent exec -- bash -lc 'uv pip install -e . && pytest -v'
 
 ---
 
-### Caso 2.4: Aprovisionamiento de Habilidades con Alcance de Proyecto (`config skill install`)
+### Caso 2.4: Aprovisionamiento de Habilidades con Alcance de Proyecto (`skill install`)
 
 **Escenario**: El agente requiere herramientas o guías especializadas provistas por el ecosistema de Skills (ej. `agent-browser`, `impeccable`), pero no debe contaminar los volúmenes compartidos del usuario.
 
 **Comando**:
 ```bash
-devcontainer-cli config skill install agent-browser
+devcontainer-cli skill install agent-browser
 ```
 
 **Mecanismo**:

@@ -266,7 +266,7 @@ func ApplyProfileTemplate(config *types.DevcontainerConfig, p catalog.Profile) e
 			continue
 		}
 		if _, ok := catalog.SharedVolumeByID(sv); !ok {
-			return fmt.Errorf("profile %q: unknown shared volume %q (see 'devcontainer-cli config volume list')", p.ID, sv)
+			return fmt.Errorf("profile %q: unknown shared volume %q (see 'devcontainer-cli volume list')", p.ID, sv)
 		}
 	}
 

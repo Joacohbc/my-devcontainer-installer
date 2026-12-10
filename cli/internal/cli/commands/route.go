@@ -21,11 +21,11 @@ func newRouteCommand() *cobra.Command {
 directly to devcontainer services over Docker's internal network using a global Caddy router.
 
 Subcommands:
-  route add <port>       Route a domain to a container port in foreground (cleans up on Ctrl+C)
-  route ls               List active domain routes
-  route rm <id-or-domain> Remove a route manually
-  route status           Show status of the global Caddy router container
-  route stop             Stop and remove the global Caddy router container`,
+  route add <port>              Route a domain to a container port in foreground (cleans up on Ctrl+C)
+  route list                    List active domain routes
+  route remove <id-or-domain>   Remove a route manually
+  route status                  Show status of the global Caddy router container
+  route stop                    Stop and remove the global Caddy router container`,
 		Example: `  # Route http://myproject-3000.devcli.localhost -> container:3000
   devcontainer-cli access route add 3000
 
@@ -33,7 +33,7 @@ Subcommands:
   devcontainer-cli access route add 8000 --domain api
 
   # List active routes
-  devcontainer-cli access route ls
+  devcontainer-cli access route list
 
   # Check router status
   devcontainer-cli access route status`,
@@ -109,10 +109,10 @@ func runRouteAdd(cmd *cobra.Command, args []string) error {
 
 func newRouteListCommand() *cobra.Command {
 	return &cobra.Command{
-		Use:          "ls",
+		Use:          "list",
 		Short:        "List active domain routes",
-		Long:         "devcontainer-cli access route ls — query the global Caddy router for all active domain routes.",
-		Example:      "  devcontainer-cli access route ls",
+		Long:         "devcontainer-cli access route list — query the global Caddy router for all active domain routes.",
+		Example:      "  devcontainer-cli access route list",
 		Args:         cobra.NoArgs,
 		SilenceUsage: true,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -141,10 +141,10 @@ func newRouteListCommand() *cobra.Command {
 
 func newRouteRemoveCommand() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:               "rm <id-or-domain>",
+		Use:               "remove <id-or-domain>",
 		Short:             "Remove a domain route from the router",
-		Long:              "devcontainer-cli access route rm — delete an active route by its Route ID or domain name.",
-		Example:           "  devcontainer-cli access route rm devcli_myws_1a2b3c4d\n  devcontainer-cli access route rm api.devcli.localhost",
+		Long:              "devcontainer-cli access route remove — delete an active route by its Route ID or domain name.",
+		Example:           "  devcontainer-cli access route remove devcli_myws_1a2b3c4d\n  devcontainer-cli access route remove api.devcli.localhost",
 		Args:              cobra.ExactArgs(1),
 		SilenceUsage:      true,
 		ValidArgsFunction: completeActiveRouteArgs,

@@ -23,7 +23,7 @@ You do not edit files. **Never assume unrecorded conversational exceptions**: if
    - `domain` must NEVER import `infra` or `cli`.
    - `service` communicates via `Reporter` and `Prompter` interfaces only.
 3. **CLI Paradigm & Command Architecture (D18, D31)**:
-   - 7-domain placement: Every command must live under `workspace`, `container`, `access`, `inspect`, `profile`, `image`, `config`, or `agent` facade; no flat root commands.
+   - Domain placement (D40): Every command must live under `workspace`, `container`, `access`, `inspect`, `profile`, `image`, `skill`, `volume`, `system`, `config`, or the `agent` facade; no flat root commands.
    - Zero command aliases: `len(cmd.Aliases) == 0` across the entire tree.
    - Canonical flag names & shorthands: Plural CSV flags (`--modules`, `--services`, `--skills`, `--ports`, `--volumes`, `--forward-ports`), reserved shorthands (`-c`, `-y`, `-a`, `-f`, `-w`, `-v`), no `--x`/`--no-x` tri-state pairs.
    - No redundant agent clones: Prohibit 1:1 duplicates in `agent` if options and defaults are identical to the domain command.

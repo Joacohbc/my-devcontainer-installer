@@ -10,8 +10,8 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// NewRootCommand builds the full command tree. The root command itself runs the
-// default "generate" flow when invoked with no subcommand.
+// NewRootCommand builds the full command tree. The root command itself only
+// prints the CLI version or its help; generating lives in 'workspace init'.
 func NewRootCommand(v string) *cobra.Command {
 	version = v
 	types.CLIVersion = v
@@ -20,69 +20,48 @@ func NewRootCommand(v string) *cobra.Command {
 		Short: "Generate and manage reproducible Docker devcontainers",
 		Long: `devcontainer-cli — generate and manage reproducible Docker devcontainers.
 
-Run with no subcommand to (re)generate the Dockerfile, docker-compose.yml and
-.env for the current directory; interactively it then offers to build and start
-the stack (non-interactively it builds only with --build). For a new project
-with no --modules/--mode/--profile (or with --force-prompt) it walks a wizard:
-pick a build mode, choose Dockerfile modules (languages and tools such as
-nodejs, golang, python), add compose services (databases like
-postgres/mongo/redis, a tunnel, …), and set published ports and extra volumes.
-Generated files are written under .dc_<workspace>/ next to your project and the
-result is recorded so the other subcommands can find it.
+Start a project with 'workspace init' (interactive wizard) or 'workspace
+auto-init' (detects the stack, no questions). Generated files are written under
+.dc_<workspace>/ next to your project and the result is recorded so the other
+commands can find it.
 
-Commands are grouped into these resource domains:
-  workspace    Manage project workspace lifecycle (init, auto-init, up, down, destroy, compose, update, export, import)
-  container    Run, start, stop, restart, and destroy containers (run, start, stop, restart, destroy)
-  access       Connect to and interact with running devcontainers (shell, ssh, forward, route, network, copy, password)
-  inspect      Inspect container status, logs, files, and context (status, info, logs, context, ls)
-  profile      Manage reusable devcontainer profiles (list, info, create, copy, remove)
-  image        Manage reusable, named devcontainer images (list, info, create, build, pull, export, remove)
-  config       Manage global CLI settings, skills, shared volumes, and maintenance (registry, git-init, db-user, db-password, ssh-key, ssh-config-file, alias, volume, skill, builder, clean, upgrade-cli)
+Commands are grouped by the resource they act on:
+  workspace    The current project and its compose stack (init, auto-init, up, down, start, stop, restart, destroy, compose, update, export, import)
+  container    One container, named explicitly, or a throwaway one (run, start, stop, restart, destroy)
+  access       Reach a running devcontainer (shell, ssh, forward, route, network, copy, files, password)
+  inspect      Observe containers (status, info, logs, context)
+  profile      Reusable module bundles (list, info, create, copy, remove)
+  image        Reusable, named devcontainer images (list, info, create, build, pull, export, remove)
+  skill        Agent skills installed into projects (list, info, add, remove, install)
+  volume       Reusable per-module shared volumes (list, create, remove, sync, backup, restore)
+  system       Machine-wide maintenance (clean, builder, upgrade)
+  config       Global settings applied to every project (registry, git-init, db-user, db-password, ssh-key, ssh-config-file, alias)
+  agent        Unattended, never-interactive facade for AI assistants
 
-For AI assistants: the 'agent' facade provides an unattended, never-interactive command set
-covering the whole loop (agent cli-info, create, run, exec, forward, destroy).
+AI assistants start with the agent facade (agent cli-info, create, run, exec, forward, destroy).
 
-Build modes:
-  custom    Build the full Dockerfile/compose pipeline locally and tag the
-            image by a content fingerprint so identical setups are reused.
-            Works for every profile, including a [local]-only one such as
-            a user-created profile.
-  profiles  Skip the Dockerfile and pull a prebuilt ghcr.io image for the
-            chosen --profile — a [remote]-tagged profile id (see
-            'profile list'); database services are still generated.
-  image     Run a reusable image definition (see 'image list') named with
-            --image; no per-project build.
-
-Run 'devcontainer-cli --help' for the full flag list, or
-'devcontainer-cli <command> --help' for any subcommand.`,
-		Example: `  # Generate, build and start a devcontainer for the current directory
-  devcontainer-cli
+Run 'devcontainer-cli <command> --help' for any command.`,
+		Example: `  # Design a devcontainer for the current directory with the wizard
+  devcontainer-cli workspace init
 
   # Non-interactive generation with explicit modules and a database service
-  devcontainer-cli --modules nodejs,golang --services postgres --no-interactive --force
-
-  # Pull a prebuilt remote image instead of building locally
-  devcontainer-cli --mode profiles --profile nodejs
+  devcontainer-cli workspace init --modules nodejs,golang --services postgres --no-interactive --force
 
   # Run a throwaway container from a prebuilt remote image (no project files)
   devcontainer-cli container run --profile nodejs
 
-  # Manage workspace lifecycle
+  # Bring the project up, open a shell, forward a port
   devcontainer-cli workspace up
-  devcontainer-cli workspace down
-
-  # Access container
   devcontainer-cli access shell
-  devcontainer-cli access ssh
   devcontainer-cli access forward 3000
 
-  # Inspect container
+  # Inspect the project's containers
   devcontainer-cli inspect status
   devcontainer-cli inspect logs -f`,
 		Args:          cobra.NoArgs,
 		SilenceUsage:  true,
 		SilenceErrors: true,
-		RunE:          runGenerate,
+		RunE:          runRoot,
 		PersistentPreRunE: func(cmd *cobra.Command, _ []string) error {
 			if err := configureRootLogger(cmd); err != nil {
 				return err
@@ -94,8 +73,8 @@ Run 'devcontainer-cli --help' for the full flag list, or
 	root.PersistentFlags().Bool("verbose", false, "Enable debug logging (shortcut for --log-level debug)")
 	root.PersistentFlags().String("log-level", "warn", "Log level: debug|info|warn|error")
 	root.PersistentFlags().Bool(flagNoInteractive, false, "Fail if any value is missing instead of prompting")
+	root.Flags().Bool(flagVersion, false, "Print the CLI version")
 
-	addGenerateFlags(root)
 	for _, c := range subcommands {
 		root.AddCommand(c)
 	}
@@ -125,4 +104,12 @@ func configureRootLogger(cmd *cobra.Command) error {
 	}
 	logger.SetLevel(lvl)
 	return nil
+}
+
+func runRoot(cmd *cobra.Command, _ []string) error {
+	if v, _ := cmd.Flags().GetBool(flagVersion); v {
+		console.Info("%s", version)
+		return nil
+	}
+	return cmd.Help()
 }

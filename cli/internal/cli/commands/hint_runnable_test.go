@@ -21,13 +21,13 @@ var promptGuards = []struct {
 	when  string
 	anyOf []string
 }{
-	{path: "config clean", anyOf: []string{"--yes", "-y"}},
+	{path: "system clean", anyOf: []string{"--yes", "-y"}},
 	{path: "container destroy", anyOf: []string{"--yes", "-y"}},
 	{path: "workspace destroy", anyOf: []string{"--yes", "-y"}},
 	{path: "container run", anyOf: []string{"--no-interactive"}},
 	{path: "workspace init", anyOf: []string{"--no-interactive"}},
 	{path: "access ssh", anyOf: []string{"--no-interactive", "--ports"}},
-	{path: "config upgrade-cli", anyOf: []string{"--no-interactive", "--pre-release"}},
+	{path: "system upgrade", anyOf: []string{"--no-interactive", "--pre-release"}},
 }
 
 func TestRuntimeHintsAreRunnable(t *testing.T) {
@@ -50,8 +50,8 @@ func TestCheckRunnable_CatchesIncompleteAndPromptingHints(t *testing.T) {
 	cases := map[string]bool{
 		" image build":                                   false,
 		" image build <name>":                            true,
-		" config clean ssh":                              false,
-		" config clean ssh --yes":                        true,
+		" system clean ssh":                              false,
+		" system clean ssh --yes":                        true,
 		" container run --image <name>":                  false,
 		" container run --image <name> --no-interactive": true,
 		" access ssh --setup":                            false,

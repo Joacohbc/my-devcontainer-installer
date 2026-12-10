@@ -5,36 +5,36 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func newConfigBuilderCommand() *cobra.Command {
+func newSystemBuilderCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "builder",
 		Short: "Inspect the devcontainer-cli BuildKit builder and its build cache",
-		Long: `devcontainer-cli config builder — inspect the CLI's own BuildKit builder.
+		Long: `devcontainer-cli system builder — inspect the CLI's own BuildKit builder.
 
 Every image the CLI builds (workspace init --build, workspace up when it has to
 build, workspace update, image build, agent create/run) runs on a dedicated
 docker-container builder named devcontainer-cli, created on first use. Its layer
 cache lives in the builder's own state volume, isolated from Docker's default
 builder; prune it with
-'config clean build-cache'.
+'system clean build-cache'.
 
 Subcommands:
   status    Show the builder's driver, state and build cache usage.`,
-		Example:      `  devcontainer-cli config builder status`,
+		Example:      `  devcontainer-cli system builder status`,
 		SilenceUsage: true,
 	}
-	cmd.AddCommand(newConfigBuilderStatusCommand())
+	cmd.AddCommand(newSystemBuilderStatusCommand())
 	return cmd
 }
 
-func newConfigBuilderStatusCommand() *cobra.Command {
+func newSystemBuilderStatusCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:   "status",
 		Short: "Show the devcontainer-cli builder state and build cache usage",
-		Long: `devcontainer-cli config builder status — print the devcontainer-cli builder's driver,
+		Long: `devcontainer-cli system builder status — print the devcontainer-cli builder's driver,
 state and build cache usage. It never creates the builder, and it reports the cache
 size only while the builder is running, since measuring a stopped one would boot it.`,
-		Example:      `  devcontainer-cli config builder status`,
+		Example:      `  devcontainer-cli system builder status`,
 		Args:         cobra.NoArgs,
 		SilenceUsage: true,
 		RunE:         runConfigBuilderStatus,
@@ -64,6 +64,6 @@ func runConfigBuilderStatus(_ *cobra.Command, _ []string) error {
 		return nil
 	}
 	console.Info("  build cache:  %s total, %s reclaimable", status.Total, status.Reclaimable)
-	console.Info("  prune it with 'devcontainer-cli config clean build-cache --yes'")
+	console.Info("  prune it with 'devcontainer-cli system clean build-cache --yes'")
 	return nil
 }

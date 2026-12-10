@@ -26,7 +26,7 @@ func TestShouldSkipStartupUpdateCheck(t *testing.T) {
 		{"test version skipped", normalCmd, "test", "", true},
 		{"empty version skipped", normalCmd, "", "", true},
 		{"opt-out env skipped", normalCmd, "v1.4.0", "1", true},
-		{"upgrade-cli skipped", &cobra.Command{Use: "upgrade-cli"}, "v1.4.0", "", true},
+		{"system upgrade skipped", &cobra.Command{Use: "upgrade"}, "v1.4.0", "", true},
 		{"completion skipped", &cobra.Command{Use: "__complete"}, "v1.4.0", "", true},
 		{"help skipped", &cobra.Command{Use: "help"}, "v1.4.0", "", true},
 	}

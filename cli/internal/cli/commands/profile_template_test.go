@@ -26,7 +26,7 @@ func writeUserProfile(t *testing.T, id, manifest string) {
 
 func applyProfileFlag(t *testing.T, profile string, extra map[string]string) (*types.DevcontainerConfig, error) {
 	t.Helper()
-	cmd := NewRootCommand("dev")
+	cmd := newInitCommand()
 	if err := cmd.Flags().Set("profile", profile); err != nil {
 		t.Fatal(err)
 	}

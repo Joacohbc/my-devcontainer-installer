@@ -371,7 +371,7 @@ func (w wizardContext) volumesStep() Step {
 }
 
 // sharedVolumeChoiceLabel leads with the id so a wizard choice maps straight
-// onto --shared-volumes and 'config volume' arguments.
+// onto --shared-volumes and 'volume' arguments.
 func sharedVolumeChoiceLabel(sv types.SharedVolumeSpec) string {
 	return fmt.Sprintf("%s — %s (%s)", sv.ID, sv.Label, sv.Category)
 }

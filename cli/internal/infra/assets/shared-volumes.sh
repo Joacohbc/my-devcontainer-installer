@@ -5,7 +5,7 @@
 #   caller                        runs in                       needs
 #   ────────────────────────────  ───────────────────────────   ─────────────────
 #   entrypoint.sh                 every managed container       all of it
-#   `config volume sync` helper   a throwaway utility container the aliases only
+#   `volume sync` helper          a throwaway utility container the aliases only
 #
 # INTERFACE
 #
@@ -151,7 +151,7 @@ shared_volumes_apply() {
       "$(volume_alias_target "$_entry_target" "$_entry_id")" || :
 
     link_or_keep "$_home_root/$_entry_target" "$_entry_src" \
-      "shared-volumes: keeping existing $_home_root/$_entry_target (not a symlink); run 'devcontainer-cli config volume sync $_vol_id' to seed the volume" || :
+      "shared-volumes: keeping existing $_home_root/$_entry_target (not a symlink); run 'devcontainer-cli volume sync $_vol_id' to seed the volume" || :
   done
   return 0
 }

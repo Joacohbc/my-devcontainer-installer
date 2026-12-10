@@ -50,7 +50,7 @@ func EnsureSharedVolumes(ids []string) error {
 
 // EnsureComposeSharedVolumes creates the external shared volumes a rendered
 // compose file declares, so every 'compose up' path survives a volume removed
-// with 'config volume clean'. With docker unavailable it does nothing: compose
+// with 'volume remove'. With docker unavailable it does nothing: compose
 // reports that failure itself.
 func EnsureComposeSharedVolumes(composeFile string) error {
 	data, err := os.ReadFile(composeFile)
@@ -62,7 +62,7 @@ func EnsureComposeSharedVolumes(composeFile string) error {
 		return nil
 	}
 	if err := EnsureSharedVolumes(ids); err != nil {
-		return fmt.Errorf("%w (create them with 'devcontainer-cli config volume create %s')", err, strings.Join(ids, " "))
+		return fmt.Errorf("%w (create them with 'devcontainer-cli volume create %s')", err, strings.Join(ids, " "))
 	}
 	return nil
 }
@@ -129,7 +129,7 @@ func (s SharedVolumeService) Create(ids []string) (created, existing []string, e
 	unique := dedupeStrings(ids)
 	for _, id := range unique {
 		if _, ok := catalog.SharedVolumeByID(id); !ok {
-			return nil, nil, fmt.Errorf("unknown shared volume %q (see 'devcontainer-cli config volume list')", id)
+			return nil, nil, fmt.Errorf("unknown shared volume %q (see 'devcontainer-cli volume list')", id)
 		}
 	}
 	for _, id := range unique {
@@ -146,9 +146,9 @@ func (s SharedVolumeService) Create(ids []string) (created, existing []string, e
 	return created, existing, nil
 }
 
-// Clean removes the specified shared volumes (or all existing shared volumes
+// Remove deletes the specified shared volumes (or all existing shared volumes
 // when opts.All is true), honoring DryRun and confirmation gates.
-func (s SharedVolumeService) Clean(ids []string, opts CleanOptions) ([]string, error) {
+func (s SharedVolumeService) Remove(ids []string, opts CleanOptions) ([]string, error) {
 	if err := docker.EnsureDocker(); err != nil {
 		return nil, err
 	}
@@ -211,7 +211,7 @@ func (s SharedVolumeService) resolveCleanTargets(ids []string, all bool) ([]stri
 	var targets []string
 	for _, id := range ids {
 		if _, ok := catalog.SharedVolumeByID(id); !ok && !existingSet[id] {
-			return nil, fmt.Errorf("unknown shared volume %q (see 'devcontainer-cli config volume list')", id)
+			return nil, fmt.Errorf("unknown shared volume %q (see 'devcontainer-cli volume list')", id)
 		}
 		if existingSet[id] {
 			targets = append(targets, id)
@@ -386,7 +386,7 @@ echo COPIED`
 // SyncAliases writes the rendered alias script into devcontainer-vol-aliases.
 // Unlike host-copied entries it always overwrites: alias.sh is rendered from
 // 'config alias', which is the source of truth, and 'config alias set' tells
-// the user to run 'config volume sync aliases' to publish each change.
+// the user to run 'volume sync aliases' to publish each change.
 func (s SharedVolumeService) SyncAliases(content string) error {
 	if err := docker.EnsureDocker(); err != nil {
 		return err

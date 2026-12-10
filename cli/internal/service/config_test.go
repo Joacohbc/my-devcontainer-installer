@@ -140,12 +140,12 @@ func TestConfigAliasesRoundTrip(t *testing.T) {
 		t.Errorf("aliases must not create ~/.alias.sh on the host, stat err = %v", err)
 	}
 
-	existed, err := svc.UnsetAlias("gs")
+	existed, err := svc.RemoveAlias("gs")
 	if err != nil || !existed {
-		t.Fatalf("UnsetAlias(gs) = (%v, %v), want (true, nil)", existed, err)
+		t.Fatalf("RemoveAlias(gs) = (%v, %v), want (true, nil)", existed, err)
 	}
-	if existed, _ := svc.UnsetAlias("nope"); existed {
-		t.Error("UnsetAlias on an absent name must report existed=false")
+	if existed, _ := svc.RemoveAlias("nope"); existed {
+		t.Error("RemoveAlias on an absent name must report existed=false")
 	}
 	if got := svc.Aliases(); len(got) != 1 || got["ll"] == "" {
 		t.Errorf("after unset, aliases = %v, want just ll", got)

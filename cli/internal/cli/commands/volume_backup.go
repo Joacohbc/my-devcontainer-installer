@@ -14,9 +14,9 @@ func newVolumeBackupCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "backup [volume...]",
 		Short: "Back up shared volumes to a zip file",
-		Long: `devcontainer-cli config volume backup — save the current content of one or more
+		Long: `devcontainer-cli volume backup — save the current content of one or more
 reusable module shared volumes to a zip file on this machine, so they can be
-restored later with 'config volume restore'.
+restored later with 'volume restore'.
 
 With no arguments, all config-category volumes are included; pass --all to
 include cache volumes as well, or pass explicit volume IDs. Volumes absent from
@@ -27,13 +27,13 @@ volumes may too (~/.m2/settings.xml, ~/.gradle/gradle.properties). Keep it priva
 
 Known volumes: ` + strings.Join(catalog.SharedVolumeIDs(), ", ") + `.`,
 		Example: `  # Back up all config shared volumes to a timestamped zip
-  devcontainer-cli config volume backup
+  devcontainer-cli volume backup
 
   # Back up all shared volumes (including caches) to a specific file
-  devcontainer-cli config volume backup --all -o shared-volumes-backup.zip
+  devcontainer-cli volume backup --all -o shared-volumes-backup.zip
 
   # Back up only specific volumes
-  devcontainer-cli config volume backup claude-code github-cli -o claude-gh-backup.zip`,
+  devcontainer-cli volume backup claude-code github-cli -o claude-gh-backup.zip`,
 		SilenceUsage:      true,
 		RunE:              runVolumeBackup,
 		ValidArgsFunction: staticCompletion(catalog.SharedVolumeIDs()...),

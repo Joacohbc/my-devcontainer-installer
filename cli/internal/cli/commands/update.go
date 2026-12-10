@@ -32,7 +32,7 @@ project container with 'devcontainer-cli workspace up', and a throwaway one by
 running 'devcontainer-cli container run' again.
 
 Note: this updates container IMAGES, not the CLI. To update the CLI binary
-itself, run 'devcontainer-cli config upgrade-cli'.`,
+itself, run 'devcontainer-cli system upgrade'.`,
 		Example: `  # Update the current project's images
   devcontainer-cli workspace update
 

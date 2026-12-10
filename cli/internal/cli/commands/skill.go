@@ -15,16 +15,11 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// The skill group is attached under `config` (see newConfigCommand); it is not
-// registered as a top-level command. Not to be confused with the top-level
-// `skill` command, which installs the host-side devcontainer-cli skill — this
-// one manages the agent skills selectable with --skills when generating a
-// project.
-func newConfigSkillCommand() *cobra.Command {
+func newSkillCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "skill",
-		Short: "List built-in and user-defined agent skills",
-		Long: `devcontainer-cli config skill — the agent skills selectable with --skills (or
+		Short: "Manage agent skills installed into projects",
+		Long: `devcontainer-cli skill — the agent skills selectable with --skills (or
 in the interactive wizard), installed project-scoped into the workspace via
 the Skills CLI ('npx skills add').
 
@@ -52,30 +47,30 @@ Subcommands:
   add <id|source>       Create a user-defined skill, or discover from a source.
   remove <id..>         Delete user-defined skills (built-ins cannot be removed).
   install [skill-ids..] Install agent skills at project level in an ephemeral container.`,
-		Example: `  devcontainer-cli config skill list
-  devcontainer-cli config skill info agent-browser
-  devcontainer-cli config skill add anthropics/skills
-  devcontainer-cli config skill add anthropics/skills --all
-  devcontainer-cli config skill add anthropics/skills --pick pdf
-  devcontainer-cli config skill add my-skill --ref owner/repo
-  devcontainer-cli config skill remove my-skill
-  devcontainer-cli config skill install agent-browser
-  devcontainer-cli config skill install --all
-  devcontainer-cli --modules nodejs --skills my-skill`,
+		Example: `  devcontainer-cli skill list
+  devcontainer-cli skill info agent-browser
+  devcontainer-cli skill add anthropics/skills
+  devcontainer-cli skill add anthropics/skills --all
+  devcontainer-cli skill add anthropics/skills --pick pdf
+  devcontainer-cli skill add my-skill --ref owner/repo
+  devcontainer-cli skill remove my-skill
+  devcontainer-cli skill install agent-browser
+  devcontainer-cli skill install --all
+  devcontainer-cli workspace init --modules nodejs --skills my-skill`,
 	}
-	cmd.AddCommand(newConfigSkillListCommand())
-	cmd.AddCommand(newConfigSkillInfoCommand())
-	cmd.AddCommand(newConfigSkillAddCommand())
-	cmd.AddCommand(newConfigSkillRemoveCommand())
-	cmd.AddCommand(newConfigSkillInstallCommand())
+	cmd.AddCommand(newSkillListCommand())
+	cmd.AddCommand(newSkillInfoCommand())
+	cmd.AddCommand(newSkillAddCommand())
+	cmd.AddCommand(newSkillRemoveCommand())
+	cmd.AddCommand(newSkillInstallCommand())
 	return cmd
 }
 
-func newConfigSkillListCommand() *cobra.Command {
+func newSkillListCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:          "list",
 		Short:        "List built-in and user-defined agent skills",
-		Long:         "devcontainer-cli config skill list — show every available agent skill, grouped\ninto built-in and your own, with the modules each one requires.",
+		Long:         "devcontainer-cli skill list — show every available agent skill, grouped\ninto built-in and your own, with the modules each one requires.",
 		SilenceUsage: true,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			all := (service.ConfigService{Report: console}).AgentSkills()
@@ -133,14 +128,14 @@ func isBuiltinSkill(id types.SkillID) bool {
 	return false
 }
 
-func newConfigSkillInfoCommand() *cobra.Command {
+func newSkillInfoCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:   "info <skill-id>",
 		Short: "Show one agent skill's full resolved definition",
-		Long: `devcontainer-cli config skill info — print one skill's full definition: built-in
+		Long: `devcontainer-cli skill info — print one skill's full definition: built-in
 or user-defined, its install ref, required modules, and its ~/CONTEXT.md
 entry when it has one.`,
-		Example:           "  devcontainer-cli config skill info agent-browser",
+		Example:           "  devcontainer-cli skill info agent-browser",
 		Args:              cobra.ExactArgs(1),
 		SilenceUsage:      true,
 		RunE:              runConfigSkillInfo,
@@ -195,11 +190,11 @@ var configSkillServiceFactory = func() service.ConfigService {
 
 var skillPrompter service.Prompter = console
 
-func newConfigSkillAddCommand() *cobra.Command {
+func newSkillAddCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "add <skill-id|source>",
 		Short: "Add a user-defined agent skill or discover skills from a source",
-		Long: `devcontainer-cli config skill add — add user-defined agent skills saved at
+		Long: `devcontainer-cli skill add — add user-defined agent skills saved at
 ~/.config/devcontainer-cli/skills/<id>.yml, selectable with --skills exactly like built-in
 skills.
 
@@ -212,18 +207,18 @@ is required.
 When passed a skill id without source indicators, it creates (or with --force
 overwrites) a single user-defined skill definition. --ref is required in this mode.`,
 		Example: `  # Discover skills from a repository and pick interactively
-  devcontainer-cli config skill add anthropics/skills
+  devcontainer-cli skill add anthropics/skills
 
   # Discover and save all skills non-interactively
-  devcontainer-cli config skill add anthropics/skills --all
+  devcontainer-cli skill add anthropics/skills --all
 
   # Discover and pick specific skills
-  devcontainer-cli config skill add anthropics/skills --pick pdf,convex-best-practices
+  devcontainer-cli skill add anthropics/skills --pick pdf,convex-best-practices
 
   # Add a single skill manually
-  devcontainer-cli config skill add my-skill --ref owner/repo --label "My Skill"
-  devcontainer-cli config skill add my-skill --ref owner/repo --requires-modules nodejs,python
-  devcontainer-cli config skill add agent-browser --ref me/agent-browser --force   # shadow the built-in`,
+  devcontainer-cli skill add my-skill --ref owner/repo --label "My Skill"
+  devcontainer-cli skill add my-skill --ref owner/repo --requires-modules nodejs,python
+  devcontainer-cli skill add agent-browser --ref me/agent-browser --force   # shadow the built-in`,
 		Args:         cobra.ExactArgs(1),
 		SilenceUsage: true,
 		RunE:         runConfigSkillAdd,
@@ -235,7 +230,7 @@ overwrites) a single user-defined skill definition. --ref is required in this mo
 	cmd.Flags().String("context-title", "", "Title of its ~/CONTEXT.md entry (optional; defaults to the label or id)")
 	cmd.Flags().String("context-body", "", "Body of its ~/CONTEXT.md entry (optional; a title with no body is dropped)")
 	cmd.Flags().Bool("force", false, "Overwrite an existing user-defined skill with the same id")
-	cmd.Flags().Bool("all", false, "Select all discovered skills from source")
+	cmd.Flags().BoolP("all", "a", false, "Select all discovered skills from source")
 	cmd.Flags().String("pick", "", "Comma-separated list of discovered skill names or IDs to save")
 	addInteractiveFlag(cmd)
 	_ = cmd.RegisterFlagCompletionFunc("requires-modules", func(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
@@ -431,18 +426,18 @@ func runConfigSkillAddManual(cmd *cobra.Command, id string) error {
 	return svc.SaveUserSkill(manifest, force)
 }
 
-func newConfigSkillRemoveCommand() *cobra.Command {
+func newSkillRemoveCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "remove <skill-id...>",
 		Short: "Delete user-defined agent skills (built-ins cannot be removed)",
-		Long: `devcontainer-cli config skill remove — delete one or more of your own agent
+		Long: `devcontainer-cli skill remove — delete one or more of your own agent
 skills from ~/.config/devcontainer-cli/skills/.
 
 Only user-defined skills can be removed; attempting to remove a built-in
 errors out. Every id is validated before anything is deleted, so a bad id
 aborts the whole operation. Skill ids tab-complete.`,
-		Example: `  devcontainer-cli config skill remove my-skill
-  devcontainer-cli config skill remove old-skill another --yes`,
+		Example: `  devcontainer-cli skill remove my-skill
+  devcontainer-cli skill remove old-skill another --yes`,
 		Args:              cobra.MinimumNArgs(1),
 		SilenceUsage:      true,
 		RunE:              runConfigSkillRemove,
@@ -500,11 +495,11 @@ func completeAgentSkillArgs(_ *cobra.Command, args []string, toComplete string) 
 	return catalog.AgentSkillIDs(domain.SkillDirs()...), cobra.ShellCompDirectiveNoFileComp
 }
 
-func newConfigSkillInstallCommand() *cobra.Command {
+func newSkillInstallCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "install [skill-ids...]",
 		Short: "Install agent skills at project level in an ephemeral container",
-		Long: `devcontainer-cli config skill install — install agent skills into the project workspace
+		Long: `devcontainer-cli skill install — install agent skills into the project workspace
 using a temporary lightweight Node container ('npx --yes skills add').
 
 No devcontainer stack or docker-compose services are started. Files written to the
@@ -518,19 +513,19 @@ If no skill IDs are specified:
 
 Use --all to install all available agent skills (both built-in and user-defined).`,
 		Example: `  # Install specific skills
-  devcontainer-cli config skill install agent-browser
+  devcontainer-cli skill install agent-browser
 
   # Install all available skills
-  devcontainer-cli config skill install --all
+  devcontainer-cli skill install --all
 
   # Install skills configured in the current project
-  devcontainer-cli config skill install
+  devcontainer-cli skill install
 
   # Target a specific project directory
-  devcontainer-cli config skill install --dir /path/to/project
+  devcontainer-cli skill install --dir /path/to/project
 
   # Use a custom container image
-  devcontainer-cli config skill install --image node:22-slim`,
+  devcontainer-cli skill install --image node:22-slim`,
 		SilenceUsage:      true,
 		ValidArgsFunction: completeInstallSkillArgs,
 		RunE:              runConfigSkillInstall,
@@ -541,7 +536,7 @@ Use --all to install all available agent skills (both built-in and user-defined)
 }
 
 func addSkillInstallFlags(cmd *cobra.Command) {
-	cmd.Flags().Bool("all", false, "Install all available agent skills (built-in and user-defined)")
+	cmd.Flags().BoolP("all", "a", false, "Install all available agent skills (built-in and user-defined)")
 	cmd.Flags().String("image", service.DefaultSkillInstallerImage, "Docker image to run the skill installer in")
 	cmd.Flags().String("dir", "", "Target project directory (default: current directory)")
 }

@@ -8,12 +8,12 @@
 
 ### Actor 1: Desarrollador Humano
 - **Objetivo**: Iniciar proyectos rápidamente en múltiples stacks (Node.js, Go, Python, Java, Rust) sin instalar compiladores, runtimes o bases de datos en su sistema operativo.
-- **Canal de Interacción**: Asistente interactivo en terminal (`devcontainer-cli`), comandos de ciclo de vida (`workspace up`, `workspace down`, `container start`, `container stop`, `container restart`), conexión SSH nativa para VS Code Remote o Neovim (`access ssh`), y multiplexación de terminal con Zellij.
+- **Canal de Interacción**: Asistente interactivo en terminal (`devcontainer-cli workspace init`), comandos de ciclo de vida (`workspace up`, `workspace down`, `workspace start`, `workspace stop`, `workspace restart`; `container start|stop|restart <contenedor>` para uno individual), conexión SSH nativa para VS Code Remote o Neovim (`access ssh`), y multiplexación de terminal con Zellij.
 - **Expectativa**: Cero conflictos de dependencias entre proyectos, conservación de configuraciones personales (alias, claves SSH, tokens de Git/IA) y mínima latencia al iniciar contenedores mediante imágenes precompiladas o caché de capas inteligente.
 
 ### Actor 2: Agente Autónomo de Inteligencia Artificial (Antigravity, Claude Code, Codex, Copilot)
 - **Objetivo**: Ejecutar compilaciones, pruebas, formateo y diagnósticos de forma desatendida dentro del contenedor, sin tocar el sistema de archivos del anfitrión ni arriesgar la estabilidad del host.
-- **Canal de Interacción**: Fachada `devcontainer-cli agent` (`agent create`, `agent run`, `agent exec`, `agent forward`, `agent destroy`) y lectura del inventario dinámico en `~/CONTEXT.md` / `devcontainer-cli inspect context --json`, con estado y archivos legibles por máquina (`inspect status --json`, `inspect ls --json`).
+- **Canal de Interacción**: Fachada `devcontainer-cli agent` (`agent create`, `agent run`, `agent exec`, `agent forward`, `agent destroy`) y lectura del inventario dinámico en `~/CONTEXT.md` / `devcontainer-cli inspect context --json`, con estado y archivos legibles por máquina (`inspect status --json`, `access files --json`).
 - **Expectativa**: Comportamiento determinista, salida limpia, ejecución obligatoria como usuario regular `devuser` (para no dejar archivos propiedad de `root` en el workspace), fallos inmediatos y explícitos en modo no interactivo (sin bloqueos por confirmaciones pendientes), e instrucciones precisas de recuperación.
 
 ---
@@ -45,7 +45,7 @@
 
 ### Flujo 3: Aprovisionamiento y Colaboración de Agentes de IA
 
-1. **Sembrado de Credenciales y Cachés (`config volume sync`)**:
+1. **Sembrado de Credenciales y Cachés (`volume sync`)**:
    - Las sesiones de GitHub CLI, Claude Code, Antigravity y OpenAI autenticadas en el host se sincronizan en sus volúmenes persistentes por módulo (`devcontainer-vol-<id>`), montados bajo demanda mediante `--shared-volumes`.
 2. **Aislamiento de Sesiones por Proyecto**:
    - Cada proyecto monta su propio workspace en `/workspaces/<workspace>`. Los agentes inician sus sesiones en este directorio, impidiendo que el historial de chat o contexto de un repositorio se filtre a otro.
@@ -56,4 +56,4 @@
 
 1. **Detención**: `devcontainer-cli workspace down` detiene y remueve los contenedores y redes del proyecto actual. Si el `docker-compose.yml` generado ya no es válido para Docker (por ejemplo, un puerto mal escrito en una configuración antigua o editada a mano), reintenta con `docker compose -p <workspace> down`, que localiza los recursos por la etiqueta del proyecto sin leer el archivo. `workspace destroy` usa el mismo mecanismo, de modo que un proyecto roto siempre puede detenerse o destruirse.
 2. **Destrucción Completa**: `devcontainer-cli workspace destroy` detiene el stack, remueve volúmenes asociados, elimina el bloque de alias en la configuración SSH de la CLI, desasigna claves en `known_hosts` y borra el directorio `.dc_<workspace>/`.
-3. **Recolección de Basura Global**: `devcontainer-cli config clean` ofrece subcomandos especializados para limpiar imágenes huérfanas, contenedores detenidos, redes en desuso, bloques SSH obsoletos y la caché de compilación del builder propio de la CLI (D33).
+3. **Recolección de Basura Global**: `devcontainer-cli system clean` ofrece subcomandos especializados para limpiar imágenes huérfanas, contenedores detenidos, redes en desuso, bloques SSH obsoletos y la caché de compilación del builder propio de la CLI (D33).

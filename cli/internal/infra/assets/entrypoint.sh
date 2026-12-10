@@ -30,7 +30,7 @@
 #                                                the volume is never wired up
 
 # ── The shared-volumes module ────────────────────────────────────────────────
-# Its implementation is one library shared with the host-side `config volume
+# Its implementation is one library shared with the host-side `volume
 # sync`, so the volume layout has a single definition instead of one copy per
 # caller. The catalogue it reads is rendered from catalog.AllSharedVolumes() at
 # generate time, so Go is the only place an entry is declared.
@@ -222,7 +222,7 @@ stage_user_aliases() {
 # NOTE: the `aliases` shared volume is not mounted in this container, so this
 # file is local to it and is lost when the container is recreated. Configure
 # aliases on the host with `devcontainer-cli config alias set` (and
-# `devcontainer-cli config volume sync aliases`) to share them across opted-in
+# `devcontainer-cli volume sync aliases`) to share them across opted-in
 # containers.
 USER_ALIASES
     chown "$DEV_UID:$DEV_GID" "$DEV_HOME/.alias.sh" 2>/dev/null || true

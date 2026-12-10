@@ -45,7 +45,7 @@ curl -fsSL https://raw.githubusercontent.com/Joacohbc/my-devcontainer-installer/
 cd mi-proyecto
 
 # 1. Elige lenguajes, bases de datos y herramientas en el asistente interactivo
-devcontainer-cli
+devcontainer-cli workspace init
 
 # 2. Levanta los contenedores
 devcontainer-cli workspace up
@@ -59,7 +59,7 @@ devcontainer-cli access shell
 Si quieres saltar la compilación local, usa una imagen precompilada de GHCR:
 
 ```bash
-devcontainer-cli --profile nodejs
+devcontainer-cli workspace init --profile nodejs
 ```
 
 ### Opción B: Contenedor temporal sin archivos de proyecto
@@ -255,18 +255,18 @@ graph LR
 
 ```bash
 # Actualizar la CLI
-devcontainer-cli config upgrade-cli
+devcontainer-cli system upgrade
 
 # Desinstalar la CLI
 curl -fsSL https://raw.githubusercontent.com/Joacohbc/my-devcontainer-installer/main/cli/uninstall.sh | sh
 
 # Limpiar entradas SSH antiguas o recursos Docker sin uso
-devcontainer-cli config clean ssh -y
-devcontainer-cli config clean all
+devcontainer-cli system clean ssh -y
+devcontainer-cli system clean all
 ```
 
 - **Permission denied (publickey) / host key changed**: ejecuta `devcontainer-cli access ssh` para reparar claves o actualizar la IP registrada.
-- **Credenciales compartidas entre contenedores**: usa `devcontainer-cli config volume sync` para persistir sesiones (`.claude`, `.codex`, `.gemini`, `.config/gh`, `.config/herdr`) en sus volúmenes compartidos por módulo.
+- **Credenciales compartidas entre contenedores**: usa `devcontainer-cli volume sync` para persistir sesiones (`.claude`, `.codex`, `.gemini`, `.config/gh`, `.config/herdr`) en sus volúmenes compartidos por módulo.
 - **Error de Docker socket (`dod`)**: verifica que el módulo `dod` esté activo y que `devuser` pertenezca al grupo `docker`.
 
 </details>

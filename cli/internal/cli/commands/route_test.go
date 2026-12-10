@@ -10,7 +10,7 @@ func TestNewRouteCommand_Structure(t *testing.T) {
 		t.Errorf("command name = %q, want route", cmd.Name())
 	}
 
-	wantSubcommands := []string{"add", "ls", "rm", "status", "stop"}
+	wantSubcommands := []string{"add", "list", "remove", "status", "stop"}
 	have := map[string]bool{}
 	for _, sub := range cmd.Commands() {
 		have[sub.Name()] = true

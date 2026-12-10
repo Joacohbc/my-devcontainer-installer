@@ -10,7 +10,7 @@ This file holds the constitutional rules an agent must follow. Detailed document
 |---|---|
 | Product purpose, personas, and end-to-end flows | `.docs/product.md` |
 | Practical use cases handbook (human and agentic) | `MANUAL.md` |
-| 4-layer architecture, boundaries, and decisions D1–D39 | `.docs/architecture.md` |
+| 4-layer architecture, boundaries, and decisions D1–D40 | `.docs/architecture.md` |
 | Entities, Dockerfile modules, compose services, profiles | `.docs/domain-model.md` |
 | Domain vocabulary (ubiquitous language) | `.docs/context.md` |
 | Code conventions, `hbc-code-design`, command authoring | `.docs/code-conventions.md` |
@@ -105,6 +105,7 @@ When operating on devcontainer workspaces, agents must strictly use the provided
 | `doc-editor` | Keeping `.docs/*.md`, `README.md`, `AGENTS.md`, skills, and subagents 100% synchronized with code |
 | `docker-optimizer` | Auditing Dockerfile generators, layer caching, `apt-get --no-install-recommends`, and compose topology |
 | `contract-auditor` | Auditing multi-file synchronization contracts (remote variants, release triplets, shared volumes, labels, CLI reference) |
+| `command-help-auditor` | Auditing the help (`Short`/`Long`/`Example`, flag help, hints) of every command a change adds, moves or alters, against the code and the domain tree |
 
 ## Workflow
 

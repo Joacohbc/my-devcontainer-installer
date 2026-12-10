@@ -415,7 +415,7 @@ func ContainerStoppedError(containerName, via string) error {
 func ContainerNotFoundError(containerName, via string, withAlias bool) error {
 	aliasHint := ""
 	if withAlias {
-		aliasHint = ", or remove its alias with 'devcontainer-cli config clean ssh --yes'"
+		aliasHint = ", or remove its alias with 'devcontainer-cli system clean ssh --yes'"
 	}
 	if via != "" {
 		return fmt.Errorf("container '%s' not found on %s; create or start it on that Docker host%s", containerName, via, aliasHint)

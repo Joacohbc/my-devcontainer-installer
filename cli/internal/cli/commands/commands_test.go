@@ -29,7 +29,7 @@ import (
 func TestNewRootCommand_RegistersAllSubcommands(t *testing.T) {
 	root := NewRootCommand("test")
 	want := []string{
-		"workspace", "container", "access", "inspect", "profile", "image", "config", "agent",
+		"workspace", "container", "access", "inspect", "profile", "image", "skill", "volume", "system", "config", "agent",
 	}
 	have := map[string]bool{}
 	for _, c := range root.Commands() {
@@ -58,9 +58,8 @@ func TestCLIParadigmInvariants(t *testing.T) {
 	root := NewRootCommand("test")
 
 	// 1. Top-level boundary:
-	// Root command only registers the 7 canonical resource domains (workspace, container,
-	// access, inspect, profile, image, config), the agent facade,
-	// plus Cobra built-ins (help, completion).
+	// Root command only registers the canonical resource domains (D40), the
+	// agent facade, plus Cobra built-ins (help, completion).
 	allowedTopLevel := map[string]bool{
 		"workspace":  true,
 		"container":  true,
@@ -68,6 +67,9 @@ func TestCLIParadigmInvariants(t *testing.T) {
 		"inspect":    true,
 		"profile":    true,
 		"image":      true,
+		"skill":      true,
+		"volume":     true,
+		"system":     true,
 		"config":     true,
 		"agent":      true,
 		"help":       true,
@@ -75,7 +77,7 @@ func TestCLIParadigmInvariants(t *testing.T) {
 	}
 	for _, c := range root.Commands() {
 		if !allowedTopLevel[c.Name()] {
-			t.Errorf("top-level command %q violates canonical domain boundary (workspace, container, access, inspect, profile, image, config, agent)", c.Name())
+			t.Errorf("top-level command %q violates canonical domain boundary (D40)", c.Name())
 		}
 	}
 
@@ -128,7 +130,7 @@ func TestCLIParadigmInvariants(t *testing.T) {
 		for _, banned := range bannedFlags {
 			// Exempt legitimate single-entity selector / target parameters on specific non-generation commands:
 			// --service on 'forward' specifies a target compose service host for port forwarding.
-			// --skill on 'config skill add' selects a specific skill from a multi-skill repository.
+			// --skill on 'skill add' selects a specific skill from a multi-skill repository.
 			if banned == "service" && cmd.Name() == "forward" {
 				continue
 			}
@@ -247,13 +249,9 @@ func TestCompleteComposeArgs(t *testing.T) {
 
 func TestCleanSubcommands_ZeroAliases(t *testing.T) {
 	root := NewRootCommand("test")
-	cfgCmd := findSubcommand(root, "config")
-	if cfgCmd == nil {
-		t.Fatal("config command not registered")
-	}
-	clean := findSubcommand(cfgCmd, "clean")
+	clean := findSubcommand(findSubcommand(root, "system"), "clean")
 	if clean == nil {
-		t.Fatal("clean command not registered under config")
+		t.Fatal("clean command not registered under system")
 	}
 
 	for _, sub := range clean.Commands() {
@@ -265,13 +263,9 @@ func TestCleanSubcommands_ZeroAliases(t *testing.T) {
 
 func TestCleanCommands_AcceptArgsAndComplete(t *testing.T) {
 	root := NewRootCommand("test")
-	cfgCmd := findSubcommand(root, "config")
-	if cfgCmd == nil {
-		t.Fatal("config command not registered")
-	}
-	clean := findSubcommand(cfgCmd, "clean")
+	clean := findSubcommand(findSubcommand(root, "system"), "clean")
 	if clean == nil {
-		t.Fatal("clean command not registered under config")
+		t.Fatal("clean command not registered under system")
 	}
 
 	byName := map[string]*cobra.Command{}
@@ -297,13 +291,9 @@ func TestCleanCommands_AcceptArgsAndComplete(t *testing.T) {
 
 func TestCleanCommand_HasResourceSubcommands(t *testing.T) {
 	root := NewRootCommand("test")
-	cfgCmd := findSubcommand(root, "config")
-	if cfgCmd == nil {
-		t.Fatal("config command not registered")
-	}
-	clean := findSubcommand(cfgCmd, "clean")
+	clean := findSubcommand(findSubcommand(root, "system"), "clean")
 	if clean == nil {
-		t.Fatal("clean command not registered under config")
+		t.Fatal("clean command not registered under system")
 	}
 	have := map[string]bool{}
 	for _, c := range clean.Commands() {
@@ -350,13 +340,9 @@ func TestNetworkCommand_HasConnectAndDisconnect(t *testing.T) {
 
 func TestCleanAndSubcommands_HaveAllFlag(t *testing.T) {
 	root := NewRootCommand("test")
-	cfgCmd := findSubcommand(root, "config")
-	if cfgCmd == nil {
-		t.Fatal("config command not registered")
-	}
-	clean := findSubcommand(cfgCmd, "clean")
+	clean := findSubcommand(findSubcommand(root, "system"), "clean")
 	if clean == nil {
-		t.Fatal("clean command not registered under config")
+		t.Fatal("clean command not registered under system")
 	}
 	if clean.Flags().Lookup("include-active") == nil {
 		t.Error("expected clean command to have --include-active flag")
@@ -385,16 +371,17 @@ func TestCleanAndSubcommands_HaveAllFlag(t *testing.T) {
 	}
 }
 
-func TestRootCommand_HasGenerateFlags(t *testing.T) {
+func TestWorkspaceInit_HasGenerateFlags(t *testing.T) {
 	root := NewRootCommand("test")
-	for _, name := range []string{"mode", "profile", "modules", "services", "skills", "image", "workspace", "force", "build", "version"} {
-		if root.Flags().Lookup(name) == nil {
-			t.Errorf("expected root flag --%s", name)
+	initCmd := findSubcommand(findSubcommand(root, "workspace"), "init")
+	for _, name := range []string{"mode", "profile", "modules", "services", "skills", "image", "workspace", "force", "build"} {
+		if initCmd.Flags().Lookup(name) == nil {
+			t.Errorf("expected workspace init flag --%s", name)
 		}
 	}
 	for _, name := range []string{"with", "service", "skill", "no-build", "preset", "non-interactive"} {
-		if root.Flags().Lookup(name) != nil {
-			t.Errorf("expected root flag --%s to be permanently removed per D4", name)
+		if initCmd.Flags().Lookup(name) != nil {
+			t.Errorf("expected workspace init flag --%s to be permanently removed per D4", name)
 		}
 	}
 }
@@ -426,13 +413,9 @@ func TestParseGenFlags_PluralCSVFlags(t *testing.T) {
 
 func TestCleanSshCommand_Flags(t *testing.T) {
 	root := NewRootCommand("test")
-	cfgCmd := findSubcommand(root, "config")
-	if cfgCmd == nil {
-		t.Fatal("config command not registered")
-	}
-	clean := findSubcommand(cfgCmd, "clean")
+	clean := findSubcommand(findSubcommand(root, "system"), "clean")
 	if clean == nil {
-		t.Fatal("clean command not registered under config")
+		t.Fatal("clean command not registered under system")
 	}
 	var sshSub *cobra.Command
 	for _, c := range clean.Commands() {
@@ -718,50 +701,39 @@ func TestShellInteractiveDefaults(t *testing.T) {
 	}
 }
 
-func TestCleanVolumesCommand_HasSharedFlag(t *testing.T) {
+func TestCleanVolumesCommand_HasNoSharedFlag(t *testing.T) {
 	root := NewRootCommand("test")
-	cfgCmd := findSubcommand(root, "config")
-	if cfgCmd == nil {
-		t.Fatal("config command not found")
-	}
-	clean := findSubcommand(cfgCmd, "clean")
+	clean := findSubcommand(findSubcommand(root, "system"), "clean")
 	if clean == nil {
-		t.Fatal("clean command not found under config")
+		t.Fatal("clean command not found under system")
 	}
-	vol := findSubcommand(clean, "volumes")
-	if vol == nil {
-		t.Fatal("clean volumes subcommand not found")
-	}
-	if vol.Flags().Lookup("shared") == nil {
-		t.Error("expected clean volumes --shared flag")
+	for _, c := range []*cobra.Command{clean, findSubcommand(clean, "volumes"), findSubcommand(clean, "all")} {
+		if c.Flags().Lookup("shared") != nil {
+			t.Errorf("%q must not offer --shared; shared volumes are removed with 'volume remove'", c.CommandPath())
+		}
 	}
 }
 
-// configVolumeSubcommand resolves `config volume <name>`, failing the test if any
+// volumeSubcommand resolves `volume <name>`, failing the test if any
 // level of the group is missing.
-func configVolumeSubcommand(t *testing.T, name string) *cobra.Command {
+func volumeSubcommand(t *testing.T, name string) *cobra.Command {
 	t.Helper()
-	root := NewRootCommand("test")
-	configCmd := findSubcommand(root, "config")
-	if configCmd == nil {
-		t.Fatal("config command not found")
-	}
-	volCmd := findSubcommand(configCmd, "volume")
+	volCmd := findSubcommand(NewRootCommand("test"), "volume")
 	if volCmd == nil {
-		t.Fatal("'config volume' command not found")
+		t.Fatal("'volume' command not found")
 	}
 	sub := findSubcommand(volCmd, name)
 	if sub == nil {
-		t.Fatalf("'config volume %s' command not found", name)
+		t.Fatalf("'volume %s' command not found", name)
 	}
 	return sub
 }
 
 func TestSyncConfigCommand_FlagsAndArgs(t *testing.T) {
-	sync := configVolumeSubcommand(t, "sync")
+	sync := volumeSubcommand(t, "sync")
 	for _, name := range []string{"all", "force", "yes", "no-interactive"} {
 		if sync.Flags().Lookup(name) == nil {
-			t.Errorf("expected config volume sync flag --%s", name)
+			t.Errorf("expected volume sync flag --%s", name)
 		}
 	}
 
@@ -783,58 +755,54 @@ func TestSyncConfigCommand_FlagsAndArgs(t *testing.T) {
 }
 
 func TestBackupConfigCommand_FlagsAndArgs(t *testing.T) {
-	backup := configVolumeSubcommand(t, "backup")
+	backup := volumeSubcommand(t, "backup")
 	for _, name := range []string{"output", "all"} {
 		if backup.Flags().Lookup(name) == nil {
-			t.Errorf("expected config volume backup flag --%s", name)
+			t.Errorf("expected volume backup flag --%s", name)
 		}
 	}
 }
 
 func TestRestoreConfigCommand_FlagsAndArgs(t *testing.T) {
-	restore := configVolumeSubcommand(t, "restore")
+	restore := volumeSubcommand(t, "restore")
 	for _, name := range []string{"force", "yes", "no-interactive"} {
 		if restore.Flags().Lookup(name) == nil {
-			t.Errorf("expected config volume restore flag --%s", name)
+			t.Errorf("expected volume restore flag --%s", name)
 		}
 	}
 	if restore.Args == nil {
-		t.Fatal("expected config volume restore to require at least the zip-file argument")
+		t.Fatal("expected volume restore to require at least the zip-file argument")
 	}
 	if err := restore.Args(restore, nil); err == nil {
-		t.Error("expected config volume restore to reject invocation with no arguments")
+		t.Error("expected volume restore to reject invocation with no arguments")
 	}
 }
 
-func TestConfigVolumeCommand_Exists(t *testing.T) {
+func TestVolumeCommand_Exists(t *testing.T) {
 	root := NewRootCommand("test")
-	configCmd := findSubcommand(root, "config")
-	if configCmd == nil {
-		t.Fatal("expected 'config' command to be registered")
-	}
-	if findSubcommand(configCmd, "shared") != nil {
+	if findSubcommand(findSubcommand(root, "config"), "shared") != nil {
 		t.Fatal("expected legacy 'config shared' command to be removed")
 	}
-	volCmd := findSubcommand(configCmd, "volume")
+	volCmd := findSubcommand(root, "volume")
 	if volCmd == nil {
-		t.Fatal("expected 'config volume' command to be registered")
+		t.Fatal("expected 'volume' command to be registered")
 	}
-	for _, name := range []string{"list", "create", "clean", "sync", "backup", "restore"} {
+	for _, name := range []string{"list", "create", "remove", "sync", "backup", "restore"} {
 		if findSubcommand(volCmd, name) == nil {
-			t.Errorf("expected 'config volume %s' subcommand", name)
+			t.Errorf("expected 'volume %s' subcommand", name)
 		}
 	}
 
-	createCmd := configVolumeSubcommand(t, "create")
+	createCmd := volumeSubcommand(t, "create")
 	for _, name := range []string{"all", "no-interactive"} {
 		if createCmd.Flags().Lookup(name) == nil {
-			t.Errorf("expected config volume create flag --%s", name)
+			t.Errorf("expected volume create flag --%s", name)
 		}
 	}
-	cleanCmd := configVolumeSubcommand(t, "clean")
+	removeCmd := volumeSubcommand(t, "remove")
 	for _, name := range []string{"all", "dry-run", "yes", "no-interactive"} {
-		if cleanCmd.Flags().Lookup(name) == nil {
-			t.Errorf("expected config volume clean flag --%s", name)
+		if removeCmd.Flags().Lookup(name) == nil {
+			t.Errorf("expected volume remove flag --%s", name)
 		}
 	}
 
@@ -843,15 +811,15 @@ func TestConfigVolumeCommand_Exists(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := runVolumeCreate(standaloneCreate, nil); err == nil {
-		t.Error("expected config volume create without args/--all in non-interactive mode to fail")
+		t.Error("expected volume create without args/--all in non-interactive mode to fail")
 	}
 
-	standaloneClean := newVolumeCleanCommand()
-	if err := standaloneClean.Flags().Set(flagNoInteractive, "true"); err != nil {
+	standaloneRemove := newVolumeRemoveCommand()
+	if err := standaloneRemove.Flags().Set(flagNoInteractive, "true"); err != nil {
 		t.Fatal(err)
 	}
-	if err := runVolumeClean(standaloneClean, nil); err == nil {
-		t.Error("expected config volume clean without args/--all in non-interactive mode to fail")
+	if err := runVolumeRemove(standaloneRemove, nil); err == nil {
+		t.Error("expected volume remove without args/--all in non-interactive mode to fail")
 	}
 }
 
@@ -885,7 +853,7 @@ func TestConfigAliasCommand_Structure(t *testing.T) {
 	if aliasCmd.RunE != nil {
 		t.Error("expected bare 'config alias' to have no RunE so it shows help")
 	}
-	for _, name := range []string{"list", "set", "unset"} {
+	for _, name := range []string{"list", "set", "remove"} {
 		if findSubcommand(aliasCmd, name) == nil {
 			t.Errorf("expected 'config alias %s' subcommand", name)
 		}
@@ -897,14 +865,14 @@ func TestConfigAliasCommand_Structure(t *testing.T) {
 		}
 	}
 	if findSubcommand(aliasCmd, "sync") != nil {
-		t.Error("expected 'config alias sync' to be folded into 'config volume sync' and removed")
+		t.Error("expected 'config alias sync' to be folded into 'volume sync' and removed")
 	}
-	// set takes a name plus a command; unset takes exactly the name.
+	// set takes a name plus a command; remove takes exactly the name.
 	if err := findSubcommand(aliasCmd, "set").Args(nil, []string{"only-name"}); err == nil {
 		t.Error("expected 'config alias set' to require a name and a command")
 	}
-	if err := findSubcommand(aliasCmd, "unset").Args(nil, []string{"a", "b"}); err == nil {
-		t.Error("expected 'config alias unset' to accept exactly one argument")
+	if err := findSubcommand(aliasCmd, "remove").Args(nil, []string{"a", "b"}); err == nil {
+		t.Error("expected 'config alias remove' to accept exactly one argument")
 	}
 	// It is not a top-level command.
 	if findSubcommand(root, "alias") != nil {
@@ -962,10 +930,13 @@ func TestContextCommand_Flags(t *testing.T) {
 
 func TestSharedVolumeCommands_NotTopLevel(t *testing.T) {
 	root := NewRootCommand("test")
-	for _, name := range []string{"sync-config", "backup-config", "restore-config", "volume"} {
+	for _, name := range []string{"sync-config", "backup-config", "restore-config"} {
 		if findSubcommand(root, name) != nil {
-			t.Errorf("expected no top-level %q command; it lives under 'config volume'", name)
+			t.Errorf("expected no top-level %q command; it lives under 'volume'", name)
 		}
+	}
+	if findSubcommand(findSubcommand(root, "config"), "volume") != nil {
+		t.Error("expected no 'config volume'; shared volumes live under top-level 'volume'")
 	}
 }
 
@@ -1637,13 +1608,9 @@ func TestStatusCommand_Exists(t *testing.T) {
 
 func TestLsCommand_HasFlags(t *testing.T) {
 	root := NewRootCommand("test")
-	inspectCmd := findSubcommand(root, "inspect")
-	if inspectCmd == nil {
-		t.Fatal("inspect command not found")
-	}
-	lsCmd := findSubcommand(inspectCmd, "ls")
+	lsCmd := findSubcommand(findSubcommand(root, "access"), "files")
 	if lsCmd == nil {
-		t.Fatal("ls command not found under inspect")
+		t.Fatal("files command not found under access")
 	}
 	for _, name := range []string{"all", "long"} {
 		if lsCmd.Flags().Lookup(name) == nil {
@@ -1666,7 +1633,7 @@ func TestAllCommands_HaveContainerFlag(t *testing.T) {
 	cmds := []lookup{
 		{accessCmd, "copy"},
 		{workspaceCmd, "update"},
-		{inspectCmd, "ls"},
+		{accessCmd, "files"},
 		{inspectCmd, "logs"},
 		{inspectCmd, "status"},
 		{accessCmd, "shell"},
@@ -1714,7 +1681,7 @@ func TestOperationalCommands_HaveNoWorkspaceFlag(t *testing.T) {
 		{inspectCmd, "info"},
 		{inspectCmd, "status"},
 		{inspectCmd, "logs"},
-		{inspectCmd, "ls"},
+		{accessCmd, "files"},
 	}
 	for _, l := range cmds {
 		if l.parent == nil {
@@ -1875,27 +1842,23 @@ func TestProfileCommand_Exists(t *testing.T) {
 	}
 }
 
-func TestConfigSkillCommand_Exists(t *testing.T) {
+func TestSkillCommand_Exists(t *testing.T) {
 	root := NewRootCommand("test")
-	configCmd := findSubcommand(root, "config")
-	if configCmd == nil {
-		t.Fatal("expected 'config' command to be registered")
-	}
-	skillCmd := findSubcommand(configCmd, "skill")
+	skillCmd := findSubcommand(root, "skill")
 	if skillCmd == nil {
-		t.Fatal("expected 'config skill' command to be registered")
+		t.Fatal("expected 'skill' command to be registered")
 	}
 	if findSubcommand(skillCmd, "list") == nil {
-		t.Error("expected 'config skill list' subcommand")
+		t.Error("expected 'skill list' subcommand")
 	}
 	if findSubcommand(skillCmd, "info") == nil {
-		t.Error("expected 'config skill info' subcommand")
+		t.Error("expected 'skill info' subcommand")
 	}
 	if findSubcommand(skillCmd, "add") == nil {
-		t.Error("expected 'config skill add' subcommand")
+		t.Error("expected 'skill add' subcommand")
 	}
 	if findSubcommand(skillCmd, "remove") == nil {
-		t.Error("expected 'config skill remove' subcommand")
+		t.Error("expected 'skill remove' subcommand")
 	}
 }
 
@@ -1942,7 +1905,7 @@ func TestRunConfigSkillInfo_KnownSkillSucceeds(t *testing.T) {
 	}
 }
 
-// A user-defined skill must resolve through 'config skill info' the same way
+// A user-defined skill must resolve through 'skill info' the same way
 // a built-in does.
 func TestRunConfigSkillInfo_UserDefinedSkill(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
@@ -2328,7 +2291,7 @@ ports:
 		t.Fatal(err)
 	}
 
-	cmd := NewRootCommand("dev")
+	cmd := newInitCommand()
 	if err := cmd.Flags().Set("profile", "python,my-tools"); err != nil {
 		t.Fatal(err)
 	}
@@ -2352,7 +2315,7 @@ ports:
 }
 
 func TestParseGenFlags_ModeProfilesRejectsMultipleProfiles(t *testing.T) {
-	cmd := NewRootCommand("dev")
+	cmd := newInitCommand()
 	if err := cmd.Flags().Set("mode", "profiles"); err != nil {
 		t.Fatal(err)
 	}
@@ -2744,9 +2707,9 @@ func TestContainerCommand_Subcommands(t *testing.T) {
 	if wsCmd == nil {
 		t.Fatal("workspace command not registered")
 	}
-	for _, moved := range []string{"start", "stop", "restart"} {
-		if findSubcommand(wsCmd, moved) != nil {
-			t.Errorf("workspace must NOT register %q (moved to container)", moved)
+	for _, verb := range []string{"start", "stop", "restart"} {
+		if findSubcommand(wsCmd, verb) == nil {
+			t.Errorf("workspace must register %q for the project stack (D40)", verb)
 		}
 	}
 	wsDestroy := findSubcommand(wsCmd, "destroy")
@@ -2820,7 +2783,7 @@ func TestContainerDestroyRequiresContainerName(t *testing.T) {
 	}
 }
 
-func TestContainerLifecycle_PositionalFlagAndFallback(t *testing.T) {
+func TestLifecycle_ContainerTargetsAndWorkspaceStack(t *testing.T) {
 	tempDir := t.TempDir()
 	t.Chdir(tempDir)
 	workspace := resolveWorkspace(tempDir)
@@ -2874,7 +2837,7 @@ func TestContainerLifecycle_PositionalFlagAndFallback(t *testing.T) {
 			}
 		})
 
-		t.Run(verb+"/workspace_fallback", func(t *testing.T) {
+		t.Run(verb+"/no_target_fails", func(t *testing.T) {
 			runner := &buildStatusRunner{buildStatus: 0}
 			docker.SetRunner(runner)
 			docker.ResetDockerCache()
@@ -2884,6 +2847,27 @@ func TestContainerLifecycle_PositionalFlagAndFallback(t *testing.T) {
 			})
 
 			cmd := newContainerCommand()
+			cmd.SetArgs([]string{verb})
+			cmd.SetOut(io.Discard)
+			cmd.SetErr(io.Discard)
+			if err := cmd.Execute(); err == nil {
+				t.Fatal("container lifecycle without a target must fail")
+			}
+			if len(runner.calls) != 0 {
+				t.Errorf("no docker call expected, got %v", runner.calls)
+			}
+		})
+
+		t.Run(verb+"/workspace_stack", func(t *testing.T) {
+			runner := &buildStatusRunner{buildStatus: 0}
+			docker.SetRunner(runner)
+			docker.ResetDockerCache()
+			t.Cleanup(func() {
+				docker.ResetRunner()
+				docker.ResetDockerCache()
+			})
+
+			cmd := newWorkspaceCommand()
 			cmd.SetArgs([]string{verb})
 			if err := cmd.Execute(); err != nil {
 				t.Fatalf("Execute: %v", err)

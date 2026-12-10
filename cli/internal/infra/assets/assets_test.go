@@ -16,7 +16,7 @@ import (
 const embeddedScript = "entrypoint.sh"
 
 // sharedVolumesLib holds the shared-volumes module: the volume layout the
-// entrypoint sources and the `config volume sync` helper concatenates.
+// entrypoint sources and the `volume sync` helper concatenates.
 const sharedVolumesLib = "shared-volumes.sh"
 
 func TestAssetExists(t *testing.T) {
@@ -1197,8 +1197,8 @@ func TestSharedVolumesApply(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(home, ".codex", "sessions")); err != nil {
 		t.Errorf("contents of the kept directory must survive: %v", err)
 	}
-	if !strings.Contains(string(out), "config volume sync codex-cli") {
-		t.Errorf("keeping real config must point at 'config volume sync codex-cli', got %q", out)
+	if !strings.Contains(string(out), "volume sync codex-cli") {
+		t.Errorf("keeping real config must point at 'volume sync codex-cli', got %q", out)
 	}
 
 	// Verify set -u works when SC_OWNER is completely unset (not just empty).

@@ -11,27 +11,10 @@ Generate and manage reproducible Docker devcontainers
 
 | Bandera | Atajo | Tipo | Por defecto | Descripción |
 |---|---|---|---|---|
-| `--build` |  | bool | `false` | Run 'docker compose build/pull' after generating |
-| `--force` |  | bool | `false` | Overwrite existing files without prompting |
-| `--force-prompt` |  | bool | `false` | Prompt even if config file exists |
-| `--forward-ports` |  | string | - | Ports 'access forward' tunnels when called with no argument (e.g. 3000,8080:80, reverse:5432 for a host port reachable inside the container); 'none' clears them |
-| `--image` |  | string | - | Image to run under mode=image: an image definition name (see 'image list'; a build definition must be built first, a remote one is pulled and verified) or a registry reference. Ignored for mode=custom, whose image is named by origin and content: devcontainer-cli/<profiles>-<hash> |
 | `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
-| `--mode` |  | string | - | Build mode: custom (default, full local build), profiles (pull a prebuilt image), or image (use a reusable image) |
-| `--modules` |  | string | - | Comma-separated dockerfile modules (e.g. nodejs,golang,rust) |
 | `--no-interactive` |  | bool | `false` | Fail if any value is missing instead of prompting |
-| `--ports` |  | string | - | Ports to publish on the devcontainer (e.g. 8080:80,5432:5432); bound to 127.0.0.1 unless an IP is given; 'none' clears them |
-| `--profile` |  | string | - | Apply profile(s): comma-separated module bundles for mode=custom (e.g. 'nodejs,my-tools'), or a single pull target for mode=profiles (must be [remote]-tagged). See 'profile list'. |
-| `--registry` |  | string | - | Container registry prefix for remote images (overrides global) |
-| `--script` |  | stringArray | `[]` | Custom script to add, as <path>[:build\|start\|service\|manual] (default build); repeatable. build bakes it into the image, start runs once per container, service runs as background service on every start, manual only copies it to ~/post-script/ |
-| `--services` |  | string | - | Comma-separated compose services (e.g. mongo,postgres,redis) |
-| `--shared-volumes` |  | string | - | Comma-separated reusable module shared volumes to mount (e.g. java,claude-code); all = every volume the selected modules offer, none = no shared volumes; see 'config volume list' |
-| `--skills` |  | string | - | Comma-separated agent skills installed into the project workspace; implies the nodejs module. See 'config skill list' (built-in + your own) |
-| `--skills-mode` |  | string | - | How the project's agent skills get installed: manual (default — you run 'install-skills') or auto (on every container start, writing into the workspace unprompted) |
 | `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
 | `--version` |  | bool | `false` | Print the CLI version |
-| `--volumes` |  | string | - | Extra volume mounts on the devcontainer (e.g. myvol:/data,./cache:/cache); 'none' clears them |
-| `--workspace` |  | string | - | Workspace name (default: current dir name) |
 
 ## `devcontainer-cli access`
 
@@ -56,6 +39,22 @@ Copy files or directories between the host and the container
 | `--asset` |  | string | - | Copy a built-in script asset into the container instead of a local path |
 | `--container` | -c | string | - | Explicit target container name (managed by devcontainer-cli) |
 | `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
+| `--no-interactive` |  | bool | `false` | Fail if any value is missing instead of prompting |
+| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
+
+## `devcontainer-cli access files`
+
+List files inside the devcontainer
+
+### Banderas
+
+| Bandera | Atajo | Tipo | Por defecto | Descripción |
+|---|---|---|---|---|
+| `--all` | -a | bool | `false` | Show hidden files (ls -a) |
+| `--container` | -c | string | - | Explicit target container name (managed by devcontainer-cli) |
+| `--json` |  | bool | `false` | Emit one JSON object per entry (name, dir) instead of the raw ls listing |
+| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
+| `--long` | -l | bool | `false` | Use a long listing format (ls -l) |
 | `--no-interactive` |  | bool | `false` | Fail if any value is missing instead of prompting |
 | `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
 
@@ -198,7 +197,7 @@ Route a domain to a container port in foreground
 | `--no-interactive` |  | bool | `false` | Fail if any value is missing instead of prompting |
 | `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
 
-## `devcontainer-cli access route ls`
+## `devcontainer-cli access route list`
 
 List active domain routes
 
@@ -210,7 +209,7 @@ List active domain routes
 | `--no-interactive` |  | bool | `false` | Fail if any value is missing instead of prompting |
 | `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
 
-## `devcontainer-cli access route rm`
+## `devcontainer-cli access route remove`
 
 Remove a domain route from the router
 
@@ -363,8 +362,8 @@ Generate, build and start a devcontainer for the current directory
 | `--registry` |  | string | - | Container registry prefix for remote images (overrides global) |
 | `--script` |  | stringArray | `[]` | Custom script to add, as <path>[:build\|start\|service\|manual] (default build); repeatable. build bakes it into the image, start runs once per container, service runs as background service on every start, manual only copies it to ~/post-script/ |
 | `--services` |  | string | - | Comma-separated compose services (e.g. mongo,postgres,redis) |
-| `--shared-volumes` |  | string | - | Comma-separated reusable module shared volumes to mount (e.g. java,claude-code); all = every volume the selected modules offer, none = no shared volumes; see 'config volume list' |
-| `--skills` |  | string | - | Comma-separated agent skills installed into the project workspace; implies the nodejs module. See 'config skill list' (built-in + your own) |
+| `--shared-volumes` |  | string | - | Comma-separated reusable module shared volumes to mount (e.g. java,claude-code); all = every volume the selected modules offer, none = no shared volumes; see 'volume list' |
+| `--skills` |  | string | - | Comma-separated agent skills installed into the project workspace; implies the nodejs module. See 'skill list' (built-in + your own) |
 | `--skills-mode` |  | string | - | How the project's agent skills get installed: manual (default — you run 'install-skills') or auto (on every container start, writing into the workspace unprompted) |
 | `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
 | `--volumes` |  | string | - | Extra volume mounts on the devcontainer (e.g. myvol:/data,./cache:/cache); 'none' clears them |
@@ -469,13 +468,13 @@ Spin up an ephemeral container from a prebuilt or named image (no project files)
 | `--ports` |  | stringSlice | `[]` | Port mappings (e.g. 2222:22); bound to 127.0.0.1 unless --expose-all; repeatable or comma-separated |
 | `--profile` |  | string | - | Single [remote]-tagged profile id to run as a prebuilt image, e.g. base, nodejs, python (it or --image is required); see 'profile list' |
 | `--registry` |  | string | - | Registry prefix override for --profile |
-| `--shared-volumes` |  | string | - | Comma-separated reusable module shared volumes to mount (e.g. java,claude-code); all = every volume the selected modules offer, none = no shared volumes; see 'config volume list' |
+| `--shared-volumes` |  | string | - | Comma-separated reusable module shared volumes to mount (e.g. java,claude-code); all = every volume the selected modules offer, none = no shared volumes; see 'volume list' |
 | `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
 | `--volumes` |  | stringSlice | `[]` | Volume mounts (e.g. myvol:/workspace); repeatable or comma-separated |
 
 ## `devcontainer-cli config`
 
-Manage global CLI settings, skills, shared volumes, and maintenance
+Manage global CLI settings applied to every project
 
 ### Banderas
 
@@ -509,19 +508,7 @@ List configured shell aliases
 | `--no-interactive` |  | bool | `false` | Fail if any value is missing instead of prompting |
 | `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
 
-## `devcontainer-cli config alias set`
-
-Add or update an alias in the CLI config
-
-### Banderas
-
-| Bandera | Atajo | Tipo | Por defecto | Descripción |
-|---|---|---|---|---|
-| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
-| `--no-interactive` |  | bool | `false` | Fail if any value is missing instead of prompting |
-| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
-
-## `devcontainer-cli config alias unset`
+## `devcontainer-cli config alias remove`
 
 Remove an alias from the CLI config
 
@@ -533,21 +520,9 @@ Remove an alias from the CLI config
 | `--no-interactive` |  | bool | `false` | Fail if any value is missing instead of prompting |
 | `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
 
-## `devcontainer-cli config builder`
+## `devcontainer-cli config alias set`
 
-Inspect the devcontainer-cli BuildKit builder and its build cache
-
-### Banderas
-
-| Bandera | Atajo | Tipo | Por defecto | Descripción |
-|---|---|---|---|---|
-| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
-| `--no-interactive` |  | bool | `false` | Fail if any value is missing instead of prompting |
-| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
-
-## `devcontainer-cli config builder status`
-
-Show the devcontainer-cli builder state and build cache usage
+Add or update an alias in the CLI config
 
 ### Banderas
 
@@ -556,139 +531,6 @@ Show the devcontainer-cli builder state and build cache usage
 | `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
 | `--no-interactive` |  | bool | `false` | Fail if any value is missing instead of prompting |
 | `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
-
-## `devcontainer-cli config clean`
-
-Clean up CLI-managed resources and stale configuration entries
-
-### Banderas
-
-| Bandera | Atajo | Tipo | Por defecto | Descripción |
-|---|---|---|---|---|
-| `--dry-run` |  | bool | `false` | Preview items that would be removed without executing |
-| `--include-active` |  | bool | `false` | Remove active/running resources in addition to unused ones |
-| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
-| `--no-interactive` |  | bool | `false` | Non-interactive mode (fail instead of prompting) |
-| `--shared` |  | bool | `false` | Also remove reusable per-module shared volumes (devcontainer-vol-*) |
-| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
-| `--yes` | -y | bool | `false` | Skip confirmation prompts |
-
-## `devcontainer-cli config clean all`
-
-Sweep every category (catalog, containers, images, ssh, networks, volumes, build cache)
-
-### Banderas
-
-| Bandera | Atajo | Tipo | Por defecto | Descripción |
-|---|---|---|---|---|
-| `--dry-run` |  | bool | `false` | List items that would be removed without executing |
-| `--include-active` |  | bool | `false` | Remove active/running resources in addition to unused ones |
-| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
-| `--no-interactive` |  | bool | `false` | Non-interactive mode (fail instead of prompting) |
-| `--shared` |  | bool | `false` | Also remove reusable per-module shared volumes (devcontainer-vol-*) |
-| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
-| `--yes` | -y | bool | `false` | Skip confirmation prompts |
-
-## `devcontainer-cli config clean build-cache`
-
-Prune the build cache of the devcontainer-cli BuildKit builder
-
-### Banderas
-
-| Bandera | Atajo | Tipo | Por defecto | Descripción |
-|---|---|---|---|---|
-| `--dry-run` |  | bool | `false` | Show the build cache usage without pruning it |
-| `--include-active` |  | bool | `false` | Also prune internal and frontend cache records (buildx prune --all) |
-| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
-| `--no-interactive` |  | bool | `false` | Non-interactive mode (fail instead of prompting) |
-| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
-| `--yes` | -y | bool | `false` | Skip confirmation prompts |
-
-## `devcontainer-cli config clean catalog`
-
-Prune entries in images.json whose project directory no longer exists
-
-### Banderas
-
-| Bandera | Atajo | Tipo | Por defecto | Descripción |
-|---|---|---|---|---|
-| `--dry-run` |  | bool | `false` | List stale catalog entries without removing them |
-| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
-| `--no-interactive` |  | bool | `false` | Non-interactive mode (fail instead of prompting) |
-| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
-| `--yes` | -y | bool | `false` | Skip confirmation prompts |
-
-## `devcontainer-cli config clean containers`
-
-Remove CLI-managed containers (by name, non-running, or --include-active)
-
-### Banderas
-
-| Bandera | Atajo | Tipo | Por defecto | Descripción |
-|---|---|---|---|---|
-| `--include-active` |  | bool | `false` | Remove active/running resources in addition to unused ones |
-| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
-| `--no-interactive` |  | bool | `false` | Non-interactive mode (fail instead of prompting) |
-| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
-| `--yes` | -y | bool | `false` | Skip confirmation prompts |
-
-## `devcontainer-cli config clean images`
-
-Remove CLI-managed images (by reference, unused, or --include-active)
-
-### Banderas
-
-| Bandera | Atajo | Tipo | Por defecto | Descripción |
-|---|---|---|---|---|
-| `--include-active` |  | bool | `false` | Remove active/running resources in addition to unused ones |
-| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
-| `--no-interactive` |  | bool | `false` | Non-interactive mode (fail instead of prompting) |
-| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
-| `--yes` | -y | bool | `false` | Skip confirmation prompts |
-
-## `devcontainer-cli config clean networks`
-
-Remove CLI-managed Docker networks
-
-### Banderas
-
-| Bandera | Atajo | Tipo | Por defecto | Descripción |
-|---|---|---|---|---|
-| `--include-active` |  | bool | `false` | Remove active/running resources in addition to unused ones |
-| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
-| `--no-interactive` |  | bool | `false` | Non-interactive mode (fail instead of prompting) |
-| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
-| `--yes` | -y | bool | `false` | Skip confirmation prompts |
-
-## `devcontainer-cli config clean ssh`
-
-Prune stale SSH config blocks and their pinned host keys
-
-### Banderas
-
-| Bandera | Atajo | Tipo | Por defecto | Descripción |
-|---|---|---|---|---|
-| `--dry-run` |  | bool | `false` | List stale blocks and orphaned host keys without removing them |
-| `--include-active` |  | bool | `false` | Also list every managed block regardless of status, including alive ones (never auto-removed by --yes) |
-| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
-| `--no-interactive` |  | bool | `false` | Non-interactive mode (fail instead of prompting) |
-| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
-| `--yes` | -y | bool | `false` | Skip confirmation prompts |
-
-## `devcontainer-cli config clean volumes`
-
-Remove CLI-managed Docker volumes (--shared includes reusable module shared volumes)
-
-### Banderas
-
-| Bandera | Atajo | Tipo | Por defecto | Descripción |
-|---|---|---|---|---|
-| `--include-active` |  | bool | `false` | Remove active/running resources in addition to unused ones |
-| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
-| `--no-interactive` |  | bool | `false` | Non-interactive mode (fail instead of prompting) |
-| `--shared` |  | bool | `false` | Also remove reusable per-module shared volumes (devcontainer-vol-*) |
-| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
-| `--yes` | -y | bool | `false` | Skip confirmation prompts |
 
 ## `devcontainer-cli config db-password`
 
@@ -742,91 +584,6 @@ Get, set or unset the default image registry
 | `--unset` |  | bool | `false` | Remove the registry key (revert to default) |
 | `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
 
-## `devcontainer-cli config skill`
-
-List built-in and user-defined agent skills
-
-### Banderas
-
-| Bandera | Atajo | Tipo | Por defecto | Descripción |
-|---|---|---|---|---|
-| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
-| `--no-interactive` |  | bool | `false` | Fail if any value is missing instead of prompting |
-| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
-
-## `devcontainer-cli config skill add`
-
-Add a user-defined agent skill or discover skills from a source
-
-### Banderas
-
-| Bandera | Atajo | Tipo | Por defecto | Descripción |
-|---|---|---|---|---|
-| `--all` |  | bool | `false` | Select all discovered skills from source |
-| `--context-body` |  | string | - | Body of its ~/CONTEXT.md entry (optional; a title with no body is dropped) |
-| `--context-title` |  | string | - | Title of its ~/CONTEXT.md entry (optional; defaults to the label or id) |
-| `--force` |  | bool | `false` | Overwrite an existing user-defined skill with the same id |
-| `--label` |  | string | - | Human-readable label |
-| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
-| `--no-interactive` |  | bool | `false` | Non-interactive mode (fail instead of prompting) |
-| `--pick` |  | string | - | Comma-separated list of discovered skill names or IDs to save |
-| `--ref` |  | string | - | Install source the Skills CLI resolves (owner/repo, or a repository URL) |
-| `--requires-modules` |  | string | - | Comma-separated Dockerfile module ids this skill's tooling needs |
-| `--skill` |  | string | - | Skill selector, only needed when --ref holds more than one skill |
-| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
-
-## `devcontainer-cli config skill info`
-
-Show one agent skill's full resolved definition
-
-### Banderas
-
-| Bandera | Atajo | Tipo | Por defecto | Descripción |
-|---|---|---|---|---|
-| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
-| `--no-interactive` |  | bool | `false` | Fail if any value is missing instead of prompting |
-| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
-
-## `devcontainer-cli config skill install`
-
-Install agent skills at project level in an ephemeral container
-
-### Banderas
-
-| Bandera | Atajo | Tipo | Por defecto | Descripción |
-|---|---|---|---|---|
-| `--all` |  | bool | `false` | Install all available agent skills (built-in and user-defined) |
-| `--dir` |  | string | - | Target project directory (default: current directory) |
-| `--image` |  | string | `ghcr.io/joacohbc/devcontainer-utils:latest` | Docker image to run the skill installer in |
-| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
-| `--no-interactive` |  | bool | `false` | Non-interactive mode (fail instead of prompting) |
-| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
-
-## `devcontainer-cli config skill list`
-
-List built-in and user-defined agent skills
-
-### Banderas
-
-| Bandera | Atajo | Tipo | Por defecto | Descripción |
-|---|---|---|---|---|
-| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
-| `--no-interactive` |  | bool | `false` | Fail if any value is missing instead of prompting |
-| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
-
-## `devcontainer-cli config skill remove`
-
-Delete user-defined agent skills (built-ins cannot be removed)
-
-### Banderas
-
-| Bandera | Atajo | Tipo | Por defecto | Descripción |
-|---|---|---|---|---|
-| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
-| `--no-interactive` |  | bool | `false` | Non-interactive mode (fail instead of prompting) |
-| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
-| `--yes` | -y | bool | `false` | Skip confirmation prompts |
-
 ## `devcontainer-cli config ssh-config-file`
 
 Get, set or unset the default CLI-managed SSH config file
@@ -857,119 +614,9 @@ Manage the single shared SSH key reused by every devcontainer
 | `--unset` |  | bool | `false` | Remove the ssh-key path (revert to default) |
 | `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
 
-## `devcontainer-cli config upgrade-cli`
-
-Self-update the CLI binary from the latest GitHub release
-
-### Banderas
-
-| Bandera | Atajo | Tipo | Por defecto | Descripción |
-|---|---|---|---|---|
-| `--check` |  | bool | `false` | Print current vs latest CLI and host skill status and exit (no download) |
-| `--force` |  | bool | `false` | Reinstall even if the current version matches latest |
-| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
-| `--no-interactive` |  | bool | `false` | Non-interactive mode (fail instead of prompting) |
-| `--pre-release` |  | bool | `false` | Install the latest pre-release (testing) if it is newer |
-| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
-
-## `devcontainer-cli config volume`
-
-Manage reusable per-module shared Docker volumes
-
-### Banderas
-
-| Bandera | Atajo | Tipo | Por defecto | Descripción |
-|---|---|---|---|---|
-| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
-| `--no-interactive` |  | bool | `false` | Fail if any value is missing instead of prompting |
-| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
-
-## `devcontainer-cli config volume backup`
-
-Back up shared volumes to a zip file
-
-### Banderas
-
-| Bandera | Atajo | Tipo | Por defecto | Descripción |
-|---|---|---|---|---|
-| `--all` | -a | bool | `false` | Include cache-category volumes in addition to config volumes (large; may include credentials such as ~/.m2/settings.xml) |
-| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
-| `--no-interactive` |  | bool | `false` | Fail if any value is missing instead of prompting |
-| `--output` | -o | string | - | Destination zip file, which must not exist yet (default: shared-volumes-backup-<timestamp>.zip in the current directory) |
-| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
-
-## `devcontainer-cli config volume clean`
-
-Remove reusable per-module shared volumes from Docker
-
-### Banderas
-
-| Bandera | Atajo | Tipo | Por defecto | Descripción |
-|---|---|---|---|---|
-| `--all` | -a | bool | `false` | Target all existing shared volumes |
-| `--dry-run` |  | bool | `false` | List shared volumes that would be removed without executing |
-| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
-| `--no-interactive` |  | bool | `false` | Non-interactive mode (fail instead of prompting) |
-| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
-| `--yes` | -y | bool | `false` | Skip confirmation prompts |
-
-## `devcontainer-cli config volume create`
-
-Create reusable per-module shared volumes in Docker
-
-### Banderas
-
-| Bandera | Atajo | Tipo | Por defecto | Descripción |
-|---|---|---|---|---|
-| `--all` | -a | bool | `false` | Create every shared volume declared in the catalog |
-| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
-| `--no-interactive` |  | bool | `false` | Non-interactive mode (fail instead of prompting) |
-| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
-
-## `devcontainer-cli config volume list`
-
-List reusable per-module shared volumes
-
-### Banderas
-
-| Bandera | Atajo | Tipo | Por defecto | Descripción |
-|---|---|---|---|---|
-| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
-| `--no-interactive` |  | bool | `false` | Fail if any value is missing instead of prompting |
-| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
-
-## `devcontainer-cli config volume restore`
-
-Restore shared volumes from a zip backup
-
-### Banderas
-
-| Bandera | Atajo | Tipo | Por defecto | Descripción |
-|---|---|---|---|---|
-| `--force` |  | bool | `false` | Replace entries that already have data in the volume with the zip's copy |
-| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
-| `--no-interactive` |  | bool | `false` | Non-interactive mode (fail instead of prompting) |
-| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
-| `--yes` | -y | bool | `false` | Skip confirmation prompts |
-
-## `devcontainer-cli config volume sync`
-
-Seed shared volumes from this machine's tool configs or caches
-
-### Banderas
-
-| Bandera | Atajo | Tipo | Por defecto | Descripción |
-|---|---|---|---|---|
-| `--all` | -a | bool | `false` | Include cache-category volumes in addition to config volumes (large; may copy credentials such as ~/.m2/settings.xml) |
-| `--force` |  | bool | `false` | Replace entries that already have data in the volume with the host copy |
-| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
-| `--no-interactive` |  | bool | `false` | Non-interactive mode (fail instead of prompting) |
-| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
-| `--yes` | -y | bool | `false` | Skip confirmation prompts |
-
 ## `devcontainer-cli container`
 
-Run, start, stop, restart, and destroy containers
+Run, start, stop, restart, and destroy individual containers
 
 ### Banderas
 
@@ -995,7 +642,7 @@ Stop and remove a standalone or individual container
 
 ## `devcontainer-cli container restart`
 
-Restart containers for the current project or a named container
+Restart one container by name without recreating it
 
 ### Banderas
 
@@ -1022,13 +669,13 @@ Spin up a container from a prebuilt or named image (no project files)
 | `--ports` |  | stringSlice | `[]` | Port mappings (e.g. 2222:22); bound to 127.0.0.1 unless --expose-all; repeatable or comma-separated |
 | `--profile` |  | string | - | Single [remote]-tagged profile id to run as a prebuilt image, e.g. base, nodejs, python (it or --image is required with --no-interactive); see 'profile list' |
 | `--registry` |  | string | - | Registry prefix override for --profile |
-| `--shared-volumes` |  | string | - | Comma-separated reusable module shared volumes to mount (e.g. java,claude-code); all = every volume the selected modules offer, none = no shared volumes; see 'config volume list' |
+| `--shared-volumes` |  | string | - | Comma-separated reusable module shared volumes to mount (e.g. java,claude-code); all = every volume the selected modules offer, none = no shared volumes; see 'volume list' |
 | `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
 | `--volumes` |  | stringSlice | `[]` | Volume mounts (e.g. myvol:/workspace); repeatable or comma-separated |
 
 ## `devcontainer-cli container start`
 
-Start stopped containers for the current project or a named container
+Start one stopped container by name
 
 ### Banderas
 
@@ -1041,7 +688,7 @@ Start stopped containers for the current project or a named container
 
 ## `devcontainer-cli container stop`
 
-Stop running containers (without removing them)
+Stop one running container by name, without removing it
 
 ### Banderas
 
@@ -1209,22 +856,6 @@ View logs from the project's containers
 | `--tail` |  | string | `all` | Number of lines to show from the end of the logs |
 | `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
 
-## `devcontainer-cli inspect ls`
-
-List files inside the devcontainer
-
-### Banderas
-
-| Bandera | Atajo | Tipo | Por defecto | Descripción |
-|---|---|---|---|---|
-| `--all` | -a | bool | `false` | Show hidden files (ls -a) |
-| `--container` | -c | string | - | Explicit target container name (managed by devcontainer-cli) |
-| `--json` |  | bool | `false` | Emit one JSON object per entry (name, dir) instead of the raw ls listing |
-| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
-| `--long` | -l | bool | `false` | Use a long listing format (ls -l) |
-| `--no-interactive` |  | bool | `false` | Fail if any value is missing instead of prompting |
-| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
-
 ## `devcontainer-cli inspect status`
 
 Show a status table for the project's containers
@@ -1313,6 +944,367 @@ Delete user profiles (built-ins cannot be removed)
 | `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
 | `--yes` | -y | bool | `false` | Skip confirmation prompts |
 
+## `devcontainer-cli skill`
+
+Manage agent skills installed into projects
+
+### Banderas
+
+| Bandera | Atajo | Tipo | Por defecto | Descripción |
+|---|---|---|---|---|
+| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
+| `--no-interactive` |  | bool | `false` | Fail if any value is missing instead of prompting |
+| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
+
+## `devcontainer-cli skill add`
+
+Add a user-defined agent skill or discover skills from a source
+
+### Banderas
+
+| Bandera | Atajo | Tipo | Por defecto | Descripción |
+|---|---|---|---|---|
+| `--all` | -a | bool | `false` | Select all discovered skills from source |
+| `--context-body` |  | string | - | Body of its ~/CONTEXT.md entry (optional; a title with no body is dropped) |
+| `--context-title` |  | string | - | Title of its ~/CONTEXT.md entry (optional; defaults to the label or id) |
+| `--force` |  | bool | `false` | Overwrite an existing user-defined skill with the same id |
+| `--label` |  | string | - | Human-readable label |
+| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
+| `--no-interactive` |  | bool | `false` | Non-interactive mode (fail instead of prompting) |
+| `--pick` |  | string | - | Comma-separated list of discovered skill names or IDs to save |
+| `--ref` |  | string | - | Install source the Skills CLI resolves (owner/repo, or a repository URL) |
+| `--requires-modules` |  | string | - | Comma-separated Dockerfile module ids this skill's tooling needs |
+| `--skill` |  | string | - | Skill selector, only needed when --ref holds more than one skill |
+| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
+
+## `devcontainer-cli skill info`
+
+Show one agent skill's full resolved definition
+
+### Banderas
+
+| Bandera | Atajo | Tipo | Por defecto | Descripción |
+|---|---|---|---|---|
+| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
+| `--no-interactive` |  | bool | `false` | Fail if any value is missing instead of prompting |
+| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
+
+## `devcontainer-cli skill install`
+
+Install agent skills at project level in an ephemeral container
+
+### Banderas
+
+| Bandera | Atajo | Tipo | Por defecto | Descripción |
+|---|---|---|---|---|
+| `--all` | -a | bool | `false` | Install all available agent skills (built-in and user-defined) |
+| `--dir` |  | string | - | Target project directory (default: current directory) |
+| `--image` |  | string | `ghcr.io/joacohbc/devcontainer-utils:latest` | Docker image to run the skill installer in |
+| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
+| `--no-interactive` |  | bool | `false` | Non-interactive mode (fail instead of prompting) |
+| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
+
+## `devcontainer-cli skill list`
+
+List built-in and user-defined agent skills
+
+### Banderas
+
+| Bandera | Atajo | Tipo | Por defecto | Descripción |
+|---|---|---|---|---|
+| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
+| `--no-interactive` |  | bool | `false` | Fail if any value is missing instead of prompting |
+| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
+
+## `devcontainer-cli skill remove`
+
+Delete user-defined agent skills (built-ins cannot be removed)
+
+### Banderas
+
+| Bandera | Atajo | Tipo | Por defecto | Descripción |
+|---|---|---|---|---|
+| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
+| `--no-interactive` |  | bool | `false` | Non-interactive mode (fail instead of prompting) |
+| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
+| `--yes` | -y | bool | `false` | Skip confirmation prompts |
+
+## `devcontainer-cli system`
+
+Clean up CLI-managed resources, inspect the builder, and upgrade the CLI
+
+### Banderas
+
+| Bandera | Atajo | Tipo | Por defecto | Descripción |
+|---|---|---|---|---|
+| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
+| `--no-interactive` |  | bool | `false` | Fail if any value is missing instead of prompting |
+| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
+
+## `devcontainer-cli system builder`
+
+Inspect the devcontainer-cli BuildKit builder and its build cache
+
+### Banderas
+
+| Bandera | Atajo | Tipo | Por defecto | Descripción |
+|---|---|---|---|---|
+| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
+| `--no-interactive` |  | bool | `false` | Fail if any value is missing instead of prompting |
+| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
+
+## `devcontainer-cli system builder status`
+
+Show the devcontainer-cli builder state and build cache usage
+
+### Banderas
+
+| Bandera | Atajo | Tipo | Por defecto | Descripción |
+|---|---|---|---|---|
+| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
+| `--no-interactive` |  | bool | `false` | Fail if any value is missing instead of prompting |
+| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
+
+## `devcontainer-cli system clean`
+
+Clean up CLI-managed resources and stale configuration entries
+
+### Banderas
+
+| Bandera | Atajo | Tipo | Por defecto | Descripción |
+|---|---|---|---|---|
+| `--dry-run` |  | bool | `false` | Preview items that would be removed without executing |
+| `--include-active` |  | bool | `false` | Remove active/running resources in addition to unused ones |
+| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
+| `--no-interactive` |  | bool | `false` | Non-interactive mode (fail instead of prompting) |
+| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
+| `--yes` | -y | bool | `false` | Skip confirmation prompts |
+
+## `devcontainer-cli system clean all`
+
+Sweep every category (catalog, containers, images, ssh, networks, volumes, build cache)
+
+### Banderas
+
+| Bandera | Atajo | Tipo | Por defecto | Descripción |
+|---|---|---|---|---|
+| `--dry-run` |  | bool | `false` | List items that would be removed without executing |
+| `--include-active` |  | bool | `false` | Remove active/running resources in addition to unused ones |
+| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
+| `--no-interactive` |  | bool | `false` | Non-interactive mode (fail instead of prompting) |
+| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
+| `--yes` | -y | bool | `false` | Skip confirmation prompts |
+
+## `devcontainer-cli system clean build-cache`
+
+Prune the build cache of the devcontainer-cli BuildKit builder
+
+### Banderas
+
+| Bandera | Atajo | Tipo | Por defecto | Descripción |
+|---|---|---|---|---|
+| `--dry-run` |  | bool | `false` | Show the build cache usage without pruning it |
+| `--include-active` |  | bool | `false` | Also prune internal and frontend cache records (buildx prune --all) |
+| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
+| `--no-interactive` |  | bool | `false` | Non-interactive mode (fail instead of prompting) |
+| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
+| `--yes` | -y | bool | `false` | Skip confirmation prompts |
+
+## `devcontainer-cli system clean catalog`
+
+Prune entries in images.json whose project directory no longer exists
+
+### Banderas
+
+| Bandera | Atajo | Tipo | Por defecto | Descripción |
+|---|---|---|---|---|
+| `--dry-run` |  | bool | `false` | List stale catalog entries without removing them |
+| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
+| `--no-interactive` |  | bool | `false` | Non-interactive mode (fail instead of prompting) |
+| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
+| `--yes` | -y | bool | `false` | Skip confirmation prompts |
+
+## `devcontainer-cli system clean containers`
+
+Remove CLI-managed containers (by name, non-running, or --include-active)
+
+### Banderas
+
+| Bandera | Atajo | Tipo | Por defecto | Descripción |
+|---|---|---|---|---|
+| `--include-active` |  | bool | `false` | Remove active/running resources in addition to unused ones |
+| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
+| `--no-interactive` |  | bool | `false` | Non-interactive mode (fail instead of prompting) |
+| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
+| `--yes` | -y | bool | `false` | Skip confirmation prompts |
+
+## `devcontainer-cli system clean images`
+
+Remove CLI-managed images (by reference, unused, or --include-active)
+
+### Banderas
+
+| Bandera | Atajo | Tipo | Por defecto | Descripción |
+|---|---|---|---|---|
+| `--include-active` |  | bool | `false` | Remove active/running resources in addition to unused ones |
+| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
+| `--no-interactive` |  | bool | `false` | Non-interactive mode (fail instead of prompting) |
+| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
+| `--yes` | -y | bool | `false` | Skip confirmation prompts |
+
+## `devcontainer-cli system clean networks`
+
+Remove CLI-managed Docker networks
+
+### Banderas
+
+| Bandera | Atajo | Tipo | Por defecto | Descripción |
+|---|---|---|---|---|
+| `--include-active` |  | bool | `false` | Remove active/running resources in addition to unused ones |
+| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
+| `--no-interactive` |  | bool | `false` | Non-interactive mode (fail instead of prompting) |
+| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
+| `--yes` | -y | bool | `false` | Skip confirmation prompts |
+
+## `devcontainer-cli system clean ssh`
+
+Prune stale SSH config blocks and their pinned host keys
+
+### Banderas
+
+| Bandera | Atajo | Tipo | Por defecto | Descripción |
+|---|---|---|---|---|
+| `--dry-run` |  | bool | `false` | List stale blocks and orphaned host keys without removing them |
+| `--include-active` |  | bool | `false` | Also list every managed block regardless of status, including alive ones (never auto-removed by --yes) |
+| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
+| `--no-interactive` |  | bool | `false` | Non-interactive mode (fail instead of prompting) |
+| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
+| `--yes` | -y | bool | `false` | Skip confirmation prompts |
+
+## `devcontainer-cli system clean volumes`
+
+Remove CLI-managed Docker volumes, except reusable module shared volumes
+
+### Banderas
+
+| Bandera | Atajo | Tipo | Por defecto | Descripción |
+|---|---|---|---|---|
+| `--include-active` |  | bool | `false` | Remove active/running resources in addition to unused ones |
+| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
+| `--no-interactive` |  | bool | `false` | Non-interactive mode (fail instead of prompting) |
+| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
+| `--yes` | -y | bool | `false` | Skip confirmation prompts |
+
+## `devcontainer-cli system upgrade`
+
+Self-update the CLI binary from the latest GitHub release
+
+### Banderas
+
+| Bandera | Atajo | Tipo | Por defecto | Descripción |
+|---|---|---|---|---|
+| `--check` |  | bool | `false` | Print current vs latest CLI and host skill status and exit (no download) |
+| `--force` |  | bool | `false` | Reinstall even if the current version matches latest |
+| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
+| `--no-interactive` |  | bool | `false` | Non-interactive mode (fail instead of prompting) |
+| `--pre-release` |  | bool | `false` | Install the latest pre-release (testing) if it is newer |
+| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
+
+## `devcontainer-cli volume`
+
+Manage reusable per-module shared Docker volumes
+
+### Banderas
+
+| Bandera | Atajo | Tipo | Por defecto | Descripción |
+|---|---|---|---|---|
+| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
+| `--no-interactive` |  | bool | `false` | Fail if any value is missing instead of prompting |
+| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
+
+## `devcontainer-cli volume backup`
+
+Back up shared volumes to a zip file
+
+### Banderas
+
+| Bandera | Atajo | Tipo | Por defecto | Descripción |
+|---|---|---|---|---|
+| `--all` | -a | bool | `false` | Include cache-category volumes in addition to config volumes (large; may include credentials such as ~/.m2/settings.xml) |
+| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
+| `--no-interactive` |  | bool | `false` | Fail if any value is missing instead of prompting |
+| `--output` | -o | string | - | Destination zip file, which must not exist yet (default: shared-volumes-backup-<timestamp>.zip in the current directory) |
+| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
+
+## `devcontainer-cli volume create`
+
+Create reusable per-module shared volumes in Docker
+
+### Banderas
+
+| Bandera | Atajo | Tipo | Por defecto | Descripción |
+|---|---|---|---|---|
+| `--all` | -a | bool | `false` | Create every shared volume declared in the catalog |
+| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
+| `--no-interactive` |  | bool | `false` | Non-interactive mode (fail instead of prompting) |
+| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
+
+## `devcontainer-cli volume list`
+
+List reusable per-module shared volumes
+
+### Banderas
+
+| Bandera | Atajo | Tipo | Por defecto | Descripción |
+|---|---|---|---|---|
+| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
+| `--no-interactive` |  | bool | `false` | Fail if any value is missing instead of prompting |
+| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
+
+## `devcontainer-cli volume remove`
+
+Remove reusable per-module shared volumes from Docker
+
+### Banderas
+
+| Bandera | Atajo | Tipo | Por defecto | Descripción |
+|---|---|---|---|---|
+| `--all` | -a | bool | `false` | Target all existing shared volumes |
+| `--dry-run` |  | bool | `false` | List shared volumes that would be removed without executing |
+| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
+| `--no-interactive` |  | bool | `false` | Non-interactive mode (fail instead of prompting) |
+| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
+| `--yes` | -y | bool | `false` | Skip confirmation prompts |
+
+## `devcontainer-cli volume restore`
+
+Restore shared volumes from a zip backup
+
+### Banderas
+
+| Bandera | Atajo | Tipo | Por defecto | Descripción |
+|---|---|---|---|---|
+| `--force` |  | bool | `false` | Replace entries that already have data in the volume with the zip's copy |
+| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
+| `--no-interactive` |  | bool | `false` | Non-interactive mode (fail instead of prompting) |
+| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
+| `--yes` | -y | bool | `false` | Skip confirmation prompts |
+
+## `devcontainer-cli volume sync`
+
+Seed shared volumes from this machine's tool configs or caches
+
+### Banderas
+
+| Bandera | Atajo | Tipo | Por defecto | Descripción |
+|---|---|---|---|---|
+| `--all` | -a | bool | `false` | Include cache-category volumes in addition to config volumes (large; may copy credentials such as ~/.m2/settings.xml) |
+| `--force` |  | bool | `false` | Replace entries that already have data in the volume with the host copy |
+| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
+| `--no-interactive` |  | bool | `false` | Non-interactive mode (fail instead of prompting) |
+| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
+| `--yes` | -y | bool | `false` | Skip confirmation prompts |
+
 ## `devcontainer-cli workspace`
 
 Manage project workspace lifecycle and containers
@@ -1344,7 +1336,7 @@ Auto-initialize a devcontainer by detecting project stack or cloning a repositor
 | `--profile` |  | string | - | Apply profile bundle(s) (comma-separated for custom builds) |
 | `--registry` |  | string | - | Container registry prefix for remote images |
 | `--services` |  | string | - | Additional compose services (e.g. mongo,postgres,redis) |
-| `--shared-volumes` |  | string | - | Comma-separated reusable module shared volumes to mount (e.g. java,claude-code); all = every volume the selected modules offer, none = no shared volumes; see 'config volume list' |
+| `--shared-volumes` |  | string | - | Comma-separated reusable module shared volumes to mount (e.g. java,claude-code); all = every volume the selected modules offer, none = no shared volumes; see 'volume list' |
 | `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
 | `--volumes` |  | string | - | Extra volume mounts on the devcontainer |
 | `--workspace` |  | string | - | Workspace name (default: directory name or repo name) |
@@ -1436,12 +1428,48 @@ Create a devcontainer for the current project with the interactive wizard
 | `--registry` |  | string | - | Container registry prefix for remote images (overrides global) |
 | `--script` |  | stringArray | `[]` | Custom script to add, as <path>[:build\|start\|service\|manual] (default build); repeatable. build bakes it into the image, start runs once per container, service runs as background service on every start, manual only copies it to ~/post-script/ |
 | `--services` |  | string | - | Comma-separated compose services (e.g. mongo,postgres,redis) |
-| `--shared-volumes` |  | string | - | Comma-separated reusable module shared volumes to mount (e.g. java,claude-code); all = every volume the selected modules offer, none = no shared volumes; see 'config volume list' |
-| `--skills` |  | string | - | Comma-separated agent skills installed into the project workspace; implies the nodejs module. See 'config skill list' (built-in + your own) |
+| `--shared-volumes` |  | string | - | Comma-separated reusable module shared volumes to mount (e.g. java,claude-code); all = every volume the selected modules offer, none = no shared volumes; see 'volume list' |
+| `--skills` |  | string | - | Comma-separated agent skills installed into the project workspace; implies the nodejs module. See 'skill list' (built-in + your own) |
 | `--skills-mode` |  | string | - | How the project's agent skills get installed: manual (default — you run 'install-skills') or auto (on every container start, writing into the workspace unprompted) |
 | `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
 | `--volumes` |  | string | - | Extra volume mounts on the devcontainer (e.g. myvol:/data,./cache:/cache); 'none' clears them |
 | `--workspace` |  | string | - | Workspace name (default: current dir name) |
+
+## `devcontainer-cli workspace restart`
+
+Restart the current project's containers without recreating them
+
+### Banderas
+
+| Bandera | Atajo | Tipo | Por defecto | Descripción |
+|---|---|---|---|---|
+| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
+| `--no-interactive` |  | bool | `false` | Fail if any value is missing instead of prompting |
+| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
+
+## `devcontainer-cli workspace start`
+
+Start the current project's stopped containers
+
+### Banderas
+
+| Bandera | Atajo | Tipo | Por defecto | Descripción |
+|---|---|---|---|---|
+| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
+| `--no-interactive` |  | bool | `false` | Fail if any value is missing instead of prompting |
+| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
+
+## `devcontainer-cli workspace stop`
+
+Stop the current project's running containers without removing them
+
+### Banderas
+
+| Bandera | Atajo | Tipo | Por defecto | Descripción |
+|---|---|---|---|---|
+| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
+| `--no-interactive` |  | bool | `false` | Fail if any value is missing instead of prompting |
+| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
 
 ## `devcontainer-cli workspace up`
 

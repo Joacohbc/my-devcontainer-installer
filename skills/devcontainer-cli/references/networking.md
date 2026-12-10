@@ -93,8 +93,8 @@ background if you need the terminal back:
 
     devcontainer-cli access route add 3000                  # http://<workspace>-3000.devcli.localhost
     devcontainer-cli access route add 8000 --domain api     # http://api.devcli.localhost
-    devcontainer-cli access route ls                        # list active routes
-    devcontainer-cli access route rm api.devcli.localhost   # remove a route manually
+    devcontainer-cli access route list                        # list active routes
+    devcontainer-cli access route remove api.devcli.localhost   # remove a route manually
     devcontainer-cli access route status                    # check global Caddy router status
     devcontainer-cli access route stop                      # stop global devcli-router
 

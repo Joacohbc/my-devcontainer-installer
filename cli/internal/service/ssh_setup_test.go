@@ -388,7 +388,7 @@ func TestEnsureStack_GoneContainerIsNotToldToStart(t *testing.T) {
 
 	req := SshSetupRequest{Container: "box", ContainerExplicit: true}
 	err := SshSetupService{UI: stdoutSetupUI{}}.ensureStack(&req)
-	if err == nil || !strings.Contains(err.Error(), "not found") || strings.Contains(err.Error(), "container start") || strings.Contains(err.Error(), "config clean ssh") {
+	if err == nil || !strings.Contains(err.Error(), "not found") || strings.Contains(err.Error(), "container start") || strings.Contains(err.Error(), "system clean ssh") {
 		t.Fatalf("error = %v, want the gone-container hint", err)
 	}
 }

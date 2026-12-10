@@ -56,7 +56,7 @@ func useLocalImages(t *testing.T, images ...string) *localImagesRunner {
 
 func applyImageMode(t *testing.T, image string) (string, error) {
 	t.Helper()
-	cmd := NewRootCommand("dev")
+	cmd := newInitCommand()
 	for k, v := range map[string]string{flagMode: "image", flagImage: image} {
 		if err := cmd.Flags().Set(k, v); err != nil {
 			t.Fatal(err)

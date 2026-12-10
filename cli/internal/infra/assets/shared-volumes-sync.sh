@@ -1,6 +1,6 @@
 #!/bin/sh
 # The host-side half of the shared-volumes module: the symlink pass that only
-# the `config volume sync` helper runs.
+# the `volume sync` helper runs.
 #
 # Loaded ON TOP of shared-volumes.sh (service/sharedvolume.go concatenates
 # shared-volumes.sh + this file + the per-entry body).

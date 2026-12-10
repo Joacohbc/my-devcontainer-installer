@@ -248,7 +248,7 @@ func registryResolves(ref string) bool {
 
 // projectImageMissing reports whether `compose up` would have to build the
 // stack's project image (a CLI-tagged image absent from the daemon, e.g. after
-// 'config clean images').
+// 'system clean images').
 func projectImageMissing(composeFile string) bool {
 	for _, ref := range captureLines([]string{"compose", "-f", composeFile, "config", "--images"}) {
 		if domain.IsCLIImageRef(ref) && !domain.LocalImageExists(ref, captureFunc()) {

@@ -42,7 +42,6 @@ func addGenerateFlags(cmd *cobra.Command) {
 	f.Bool(flagForcePrompt, false, "Prompt even if config file exists")
 	f.Bool(flagForce, false, "Overwrite existing files without prompting")
 	addBuildFlag(cmd, false, "Run 'docker compose build/pull' after generating")
-	f.Bool(flagVersion, false, "Print the CLI version")
 }
 
 // addConfigFlags declares the flags that describe a project config, shared by
@@ -61,7 +60,7 @@ func addConfigFlags(cmd *cobra.Command) {
 	addSharedVolumesFlag(cmd)
 	f.String(flagProfile, "", "Apply profile(s): comma-separated module bundles for mode=custom (e.g. 'nodejs,my-tools'), or a single pull target for mode=profiles (must be [remote]-tagged). See 'profile list'.")
 	f.StringArray(flagScript, nil, "Custom script to add, as <path>[:build|start|service|manual] (default build); repeatable. build bakes it into the image, start runs once per container, service runs as background service on every start, manual only copies it to ~/post-script/")
-	f.String(flagSkills, "", "Comma-separated agent skills installed into the project workspace; implies the nodejs module. See 'config skill list' (built-in + your own)")
+	f.String(flagSkills, "", "Comma-separated agent skills installed into the project workspace; implies the nodejs module. See 'skill list' (built-in + your own)")
 	f.String(flagSkillsMode, "", "How the project's agent skills get installed: manual (default — you run 'install-skills') or auto (on every container start, writing into the workspace unprompted)")
 
 	completeProfileFunc := func(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
@@ -155,7 +154,7 @@ func splitCSV(s string) []string {
 // addSharedVolumesFlag adds --shared-volumes with one wording and completion
 // on every command that mounts module shared volumes.
 func addSharedVolumesFlag(cmd *cobra.Command) {
-	cmd.Flags().String(flagSharedVolumes, "", "Comma-separated reusable module shared volumes to mount (e.g. java,claude-code); all = every volume the selected modules offer, none = no shared volumes; see 'config volume list'")
+	cmd.Flags().String(flagSharedVolumes, "", "Comma-separated reusable module shared volumes to mount (e.g. java,claude-code); all = every volume the selected modules offer, none = no shared volumes; see 'volume list'")
 	_ = cmd.RegisterFlagCompletionFunc(flagSharedVolumes, func(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
 		return completeCSV(toComplete, append([]string{"all", "none"}, catalog.SharedVolumeIDs()...)), cobra.ShellCompDirectiveNoFileComp
 	})
@@ -315,11 +314,6 @@ func parseGenFlags(cmd *cobra.Command) (*genFlags, error) {
 
 // runGenerate orchestrates the default config/generation/build workflow.
 func runGenerate(cmd *cobra.Command, _ []string) error {
-	if v, _ := cmd.Flags().GetBool(flagVersion); v {
-		console.Info("%s", version)
-		return nil
-	}
-
 	flags, err := parseGenFlags(cmd)
 	if err != nil {
 		return err
@@ -402,7 +396,7 @@ func initAndConfigure(cwd string, flags *genFlags, svc service.GenerateService) 
 	// still ask when nothing already decided them — no --skill, and no
 	// --profile (which is its own quick shortcut and already skips the
 	// build-mode/variant prompts the same way; a profile's own skills, if any,
-	// stand as the answer) — so a bare 'devcontainer-cli --with nodejs' does
+	// stand as the answer) — so a bare 'devcontainer-cli workspace init --modules nodejs' does
 	// not silently skip the question the wizard would have asked. Setting
 	// config.Skills directly (not flags.skills) is what lets an explicit
 	// "none" answer clear an existing selection: applyGenFlags only overrides
