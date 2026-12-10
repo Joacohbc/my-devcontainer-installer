@@ -379,3 +379,12 @@ El orden es estricto: `stage_workspace` determina el UID/GID de devuser; `stage_
   4. `addConfigFlags` declara una sola vez las banderas de configuración de `workspace init` y `agent create`.
   5. Se retira `agent ssh` (enmienda D36.5).
 - **Consecuencias**: `setup_ssh.go` queda en traducir banderas. Cambio incompatible: `agent ssh` pasa a `access ssh --no-interactive`. El mensaje de `--profile` con varios perfiles es común a `mode=profiles` y `container run`.
+
+### D39: Un Solo Canal de Generación y Subred Verificada al Levantar
+- **Contexto**: D34 unificó la validación y la escritura, pero `runGenerate` y `InitService.Init` seguían repitiendo cada uno validar → preparar → planificar → escribir → guardar → registrar, y `commands/generate.go` leía y escribía `.gitignore` por su cuenta. Además, un proyecto con una subred guardada que otra red Docker ocupa (generado antes de D34 o en otra máquina) llegaba a `compose up` y fallaba con un "Pool overlaps" sin explicación.
+- **Decisión**:
+  1. `GenerateService.Generate(cwd, config, GenerateRequest)` es el único recorrido; devuelve `GenerateResult` (plan, rutas, post-scripts). El asistente y `auto-init` lo llaman; las preguntas (asistente, compilar, `.gitignore`, menú de acceso D23) quedan en `commands`.
+  2. `GitRepoService.MissingGitignoreEntries` y `AppendGitignore` hacen la E/S de `.gitignore`; el comando solo pregunta.
+  3. `LifecycleService.Up` lee `DOCKER_SUBNET` del `.env` generado y, si otra red que no es del workspace la ocupa, falla antes de `compose up` con una subred libre y el arreglo sin preguntas (`compose.subnet` + `workspace init --no-interactive`).
+  4. `TestDocumentedSpansNameRealCommands` revisa los comandos citados en prosa sin prefijo; los nombres retirados se listan de forma explícita.
+- **Consecuencias**: `generate.go` queda en traducir banderas, conducir prompts y mostrar resultados. Con Docker caído la verificación de subred no bloquea (`ListUsedSubnets` devuelve vacío).

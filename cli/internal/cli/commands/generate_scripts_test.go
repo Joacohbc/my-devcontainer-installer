@@ -43,7 +43,7 @@ func TestPrepareBuildDirMaterializesCustomScripts(t *testing.T) {
 	config := scriptTestConfig(types.CustomScript{File: "setup.sh", Source: src})
 	paths := project.ProjectPaths(cwd, config.Workspace)
 
-	copyContents, _, err := prepareBuildDir(cwd, config, paths)
+	copyContents, _, err := generateService().PrepareBuildDir(config, paths)
 	if err != nil {
 		t.Fatalf("prepareBuildDir: %v", err)
 	}
@@ -74,7 +74,7 @@ func TestPrepareBuildDirCustomScriptFeedsFingerprint(t *testing.T) {
 
 			firstCwd := t.TempDir()
 			first := scriptTestConfig(types.CustomScript{File: "setup.sh", When: when, Source: src})
-			firstContents, _, err := prepareBuildDir(firstCwd, first, project.ProjectPaths(firstCwd, first.Workspace))
+			firstContents, _, err := generateService().PrepareBuildDir(first, project.ProjectPaths(firstCwd, first.Workspace))
 			if err != nil {
 				t.Fatalf("prepareBuildDir: %v", err)
 			}
@@ -82,7 +82,7 @@ func TestPrepareBuildDirCustomScriptFeedsFingerprint(t *testing.T) {
 			writeScript(t, profileDir, "setup.sh", "#!/bin/sh\necho two\n")
 			secondCwd := t.TempDir()
 			second := scriptTestConfig(types.CustomScript{File: "setup.sh", When: when, Source: src})
-			secondContents, _, err := prepareBuildDir(secondCwd, second, project.ProjectPaths(secondCwd, second.Workspace))
+			secondContents, _, err := generateService().PrepareBuildDir(second, project.ProjectPaths(secondCwd, second.Workspace))
 			if err != nil {
 				t.Fatalf("prepareBuildDir: %v", err)
 			}
@@ -103,7 +103,7 @@ func TestPrepareBuildDirKeepsPersistedCustomScript(t *testing.T) {
 	cwd := t.TempDir()
 	config := scriptTestConfig(types.CustomScript{File: "setup.sh", Source: src})
 	paths := project.ProjectPaths(cwd, config.Workspace)
-	if _, _, err := prepareBuildDir(cwd, config, paths); err != nil {
+	if _, _, err := generateService().PrepareBuildDir(config, paths); err != nil {
 		t.Fatalf("prepareBuildDir: %v", err)
 	}
 
@@ -113,7 +113,7 @@ func TestPrepareBuildDirKeepsPersistedCustomScript(t *testing.T) {
 		t.Fatal(err)
 	}
 	persisted := scriptTestConfig(types.CustomScript{File: "setup.sh"})
-	contents, _, err := prepareBuildDir(cwd, persisted, paths)
+	contents, _, err := generateService().PrepareBuildDir(persisted, paths)
 	if err != nil {
 		t.Fatalf("prepareBuildDir after the profile is gone: %v", err)
 	}
@@ -129,7 +129,7 @@ func TestPrepareBuildDirFailsOnMissingCustomScript(t *testing.T) {
 	config := scriptTestConfig(types.CustomScript{File: "gone.sh"})
 	paths := project.ProjectPaths(cwd, config.Workspace)
 
-	if _, _, err := prepareBuildDir(cwd, config, paths); err == nil {
+	if _, _, err := generateService().PrepareBuildDir(config, paths); err == nil {
 		t.Fatal("expected an error for a custom script that is nowhere to be found")
 	}
 }
@@ -141,7 +141,7 @@ func TestPrepareBuildDirSkipsCustomScriptsForRemote(t *testing.T) {
 	config.Mode = types.BuildModeProfiles
 	paths := project.ProjectPaths(cwd, config.Workspace)
 
-	contents, _, err := prepareBuildDir(cwd, config, paths)
+	contents, _, err := generateService().PrepareBuildDir(config, paths)
 	if err != nil {
 		t.Fatalf("remote mode must ignore custom scripts: %v", err)
 	}

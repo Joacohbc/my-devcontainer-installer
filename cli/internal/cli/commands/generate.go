@@ -2,15 +2,12 @@ package commands
 
 import (
 	"fmt"
-	"os"
-	"path/filepath"
 	"strings"
 
 	"github.com/joacohbc/my-devcontainer-installer/cli/internal/cli/logger"
 	"github.com/joacohbc/my-devcontainer-installer/cli/internal/domain"
 	"github.com/joacohbc/my-devcontainer-installer/cli/internal/domain/catalog"
 	"github.com/joacohbc/my-devcontainer-installer/cli/internal/domain/types"
-	"github.com/joacohbc/my-devcontainer-installer/cli/internal/infra/project"
 	"github.com/joacohbc/my-devcontainer-installer/cli/internal/service"
 	"github.com/spf13/cobra"
 )
@@ -333,36 +330,17 @@ func runGenerate(cmd *cobra.Command, _ []string) error {
 		return err
 	}
 
-	// Stage 2: Validate the configuration and check for name or subnet overlaps
-	if err := validateConfig(cwd, config, flags, svc); err != nil {
-		return err
-	}
-
-	paths := project.ProjectPaths(cwd, config.Workspace)
-
-	// Stage 3: Prepare the workspace build directory and assets
-	copyContents, postScriptFiles, err := prepareBuildDir(cwd, config, paths)
+	// Stage 2: Validate, write the generated files, save and register the project
+	result, err := svc.Generate(cwd, config, generateRequest(flags))
 	if err != nil {
 		return err
 	}
-
-	plan, err := svc.Plan(config, copyContents)
-	if err != nil {
-		return err
-	}
-	config.Fingerprint = plan.Fingerprint
-	config.Image = plan.Image
-	if plan.CachedImageHit {
-		logger.Std().Debug("cache hit", "image", config.Image, "fp", plan.Fingerprint[:12])
+	if result.Plan.CachedImageHit {
+		logger.Std().Debug("cache hit", "image", config.Image, "fp", result.Plan.Fingerprint[:12])
 	}
 
-	// Stage 4: Write Dockerfile, docker-compose.yml, and .env files
-	if err := writeGeneratedFiles(config, &plan, paths, flags); err != nil {
-		return err
-	}
-
-	// Stage 5: Save project status, update .gitignore, and trigger docker compose build/pull
-	return saveAndPostProcess(cwd, config, &plan, paths, flags, svc, postScriptFiles)
+	// Stage 3: Repository, .gitignore and the optional build/pull
+	return postProcess(cwd, config, result, flags, svc)
 }
 
 // initAndConfigure initializes config models and resolves variants and wizard flows.
@@ -435,34 +413,23 @@ func initAndConfigure(cwd string, flags *genFlags, svc service.GenerateService) 
 	return config, nil
 }
 
-// validateConfig runs the shared generation gate (service.GenerateService.Validate)
-// with the options the parsed flags imply.
-func validateConfig(cwd string, config *types.DevcontainerConfig, flags *genFlags, svc service.GenerateService) error {
-	svc.Report, svc.Prompt = console, console
-	return svc.Validate(cwd, config, service.ValidateOptions{
-		Interactive:   flags.interactive,
-		KeepWorkspace: flags.keepWorkspace,
-		ProfileArg:    flags.profile,
-		Registry:      flags.registry,
-	})
-}
-
-// prepareBuildDir constructs the build target filesystem structure and validates dependencies.
-func prepareBuildDir(_ string, config *types.DevcontainerConfig, paths project.Paths) (map[string]string, []string, error) {
-	return generateService().PrepareBuildDir(config, paths)
-}
-
-func writeGeneratedFiles(config *types.DevcontainerConfig, plan *service.GeneratePlan, paths project.Paths, flags *genFlags) error {
-	return generateService().WriteFiles(paths, plan, config, service.WriteOptions{Interactive: flags.interactive, Force: flags.force})
-}
-
-// saveAndPostProcess finalizes local configurations and optionally triggers local build pipelines.
-func saveAndPostProcess(cwd string, config *types.DevcontainerConfig, plan *service.GeneratePlan, paths project.Paths, flags *genFlags, svc service.GenerateService, postScriptFiles []string) error {
-	if err := domain.SaveConfig(config, cwd); err != nil {
-		return err
+// generateRequest maps the parsed flags onto the generation gates.
+func generateRequest(flags *genFlags) service.GenerateRequest {
+	return service.GenerateRequest{
+		Validate: service.ValidateOptions{
+			Interactive:   flags.interactive,
+			KeepWorkspace: flags.keepWorkspace,
+			ProfileArg:    flags.profile,
+			Registry:      flags.registry,
+		},
+		Write: service.WriteOptions{Interactive: flags.interactive, Force: flags.force},
 	}
-	console.Success("Saved devcontainer.config.json")
+}
 
+// postProcess runs the steps after generation that ask the user: repository
+// creation, .gitignore entries, the build/pull confirmation and the access menu.
+func postProcess(cwd string, config *types.DevcontainerConfig, result service.GenerateResult, flags *genFlags, svc service.GenerateService) error {
+	plan, paths := result.Plan, result.Paths
 	if _, err := (service.GitRepoService{Report: console, Prompt: console}).EnsureRepo(cwd, flags.interactive); err != nil {
 		return err
 	}
@@ -471,12 +438,12 @@ func saveAndPostProcess(cwd string, config *types.DevcontainerConfig, plan *serv
 	// and --no-interactive means no prompts. A repository created just above by
 	// an explicit opt-in still gets its entries on the next interactive run.
 	if flags.interactive {
-		if err := maybeUpdateGitignore(cwd, config.Workspace); err != nil {
+		if err := maybeUpdateGitignore(cwd); err != nil {
 			return err
 		}
 	}
 
-	printLayoutMessage(config.Workspace, len(postScriptFiles) > 0)
+	printLayoutMessage(config.Workspace, len(result.PostScripts) > 0)
 
 	isRemote := config.Mode == types.BuildModeProfiles
 	build := flags.build
@@ -501,10 +468,6 @@ func saveAndPostProcess(cwd string, config *types.DevcontainerConfig, plan *serv
 		build = &ans
 	}
 
-	// Recorded before building: the build garbage-collects project images no
-	// registered project references, and this project's new image must already
-	// be one of them.
-	domain.RecordProject(cwd, config, "")
 	if build != nil && *build {
 		// A failed build is a failed command. It used to be reported as a
 		// warning with a zero exit, which reads as success to anything that is
@@ -709,61 +672,25 @@ func applyGenFlags(config *types.DevcontainerConfig, flags *genFlags) error {
 	return nil
 }
 
-// gitignoreEntries are the patterns added when the user accepts the gitignore prompt.
-var gitignoreEntries = []string{
-	".dc_*/",
-	"devcontainer.config.json",
-}
-
-// maybeUpdateGitignore checks whether cwd is a git repo and, if so, offers to
-// append devcontainer-cli patterns to .gitignore.
-func maybeUpdateGitignore(cwd, workspace string) error {
-	if _, err := os.Stat(filepath.Join(cwd, ".git")); err != nil {
-		return nil // not a git repo
-	}
-
-	gitignorePath := filepath.Join(cwd, ".gitignore")
-
-	// Read existing content (file may not exist yet).
-	existing := ""
-	if data, err := os.ReadFile(gitignorePath); err == nil {
-		existing = string(data)
-	}
-
-	// Collect entries that are not already present.
-	var missing []string
-	for _, entry := range gitignoreEntries {
-		if !strings.Contains(existing, entry) {
-			missing = append(missing, entry)
-		}
-	}
+// maybeUpdateGitignore offers to append the devcontainer-cli patterns a git
+// repository's .gitignore is missing.
+func maybeUpdateGitignore(cwd string) error {
+	repo := service.GitRepoService{Report: console}
+	missing := repo.MissingGitignoreEntries(cwd)
 	if len(missing) == 0 {
-		return nil // nothing to add
+		return nil
 	}
-
-	_ = workspace // workspace is available if we want per-workspace entries later
 	console.NewLine()
 	console.Warn("Git repo detected. The following patterns are not in .gitignore:")
 	for _, e := range missing {
 		console.Warn("  %s", e)
 	}
-
 	ok, err := console.ConfirmDefault("Add them to .gitignore?", true)
-	if err != nil {
+	if err != nil || !ok {
 		return err
 	}
-	if !ok {
-		return nil
-	}
-
-	block := "\n# devcontainer-cli\n" + strings.Join(missing, "\n") + "\n"
-	f, err := os.OpenFile(gitignorePath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
-	if err != nil {
-		return fmt.Errorf("could not open .gitignore: %w", err)
-	}
-	defer f.Close()
-	if _, err := f.WriteString(block); err != nil {
-		return fmt.Errorf("could not write .gitignore: %w", err)
+	if err := repo.AppendGitignore(cwd, missing); err != nil {
+		return err
 	}
 	console.Success(".gitignore updated.")
 	return nil

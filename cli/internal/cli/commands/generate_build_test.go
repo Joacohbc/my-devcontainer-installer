@@ -49,7 +49,7 @@ func runSaveAndPostProcess(t *testing.T, status int) error {
 	build := true
 	flags := &genFlags{build: &build, interactive: false}
 
-	return saveAndPostProcess(cwd, config, &service.GeneratePlan{}, project.ProjectPaths(cwd, config.Workspace), flags, generateService(), nil)
+	return postProcess(cwd, config, service.GenerateResult{Paths: project.ProjectPaths(cwd, config.Workspace)}, flags, generateService())
 }
 
 // A build that failed is not a generate that succeeded. Reporting it as a
@@ -111,7 +111,7 @@ func TestBuildFalseDoesNotTriggerComposeBuild(t *testing.T) {
 		Compose:    types.ComposeConfig{},
 	}
 
-	if err := saveAndPostProcess(cwd, config, &service.GeneratePlan{}, project.ProjectPaths(cwd, config.Workspace), flags, generateService(), nil); err != nil {
+	if err := postProcess(cwd, config, service.GenerateResult{Paths: project.ProjectPaths(cwd, config.Workspace)}, flags, generateService()); err != nil {
 		t.Fatalf("saveAndPostProcess failed: %v", err)
 	}
 	if len(runner.calls) != 0 {

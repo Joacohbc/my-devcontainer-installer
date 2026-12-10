@@ -28,7 +28,7 @@ func TestPrepareBuildDirWritesContextFile(t *testing.T) {
 	config := contextTestConfig()
 	paths := project.ProjectPaths(cwd, config.Workspace)
 
-	copyContents, _, err := prepareBuildDir(cwd, config, paths)
+	copyContents, _, err := generateService().PrepareBuildDir(config, paths)
 	if err != nil {
 		t.Fatalf("prepareBuildDir: %v", err)
 	}
@@ -54,7 +54,7 @@ func TestPrepareBuildDirContextVariesWithServices(t *testing.T) {
 	bare := contextTestConfig()
 	bareCwd := t.TempDir()
 	barePaths := project.ProjectPaths(bareCwd, bare.Workspace)
-	bareContents, _, err := prepareBuildDir(bareCwd, bare, barePaths)
+	bareContents, _, err := generateService().PrepareBuildDir(bare, barePaths)
 	if err != nil {
 		t.Fatalf("prepareBuildDir (bare): %v", err)
 	}
@@ -63,7 +63,7 @@ func TestPrepareBuildDirContextVariesWithServices(t *testing.T) {
 	withDB.Compose.Services = []types.SelectedService{{ID: types.ServicePostgres}}
 	dbCwd := t.TempDir()
 	dbPaths := project.ProjectPaths(dbCwd, withDB.Workspace)
-	dbContents, _, err := prepareBuildDir(dbCwd, withDB, dbPaths)
+	dbContents, _, err := generateService().PrepareBuildDir(withDB, dbPaths)
 	if err != nil {
 		t.Fatalf("prepareBuildDir (with postgres): %v", err)
 	}
@@ -85,7 +85,7 @@ func TestPrepareBuildDirWritesContextForRemote(t *testing.T) {
 	config.Mode = types.BuildModeProfiles
 	paths := project.ProjectPaths(cwd, config.Workspace)
 
-	if _, _, err := prepareBuildDir(cwd, config, paths); err != nil {
+	if _, _, err := generateService().PrepareBuildDir(config, paths); err != nil {
 		t.Fatalf("prepareBuildDir: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(paths.BuildDir, types.ContextFileName)); err != nil {

@@ -49,6 +49,9 @@ func (s LifecycleService) Up(composeFile, workspace string, build bool) error {
 	if build {
 		args = append(args, "--build")
 	}
+	if err := checkSubnetFree(composeFile, workspace); err != nil {
+		return err
+	}
 	s.Report.Warn("\nBringing up '%s'...", workspace)
 	if err := EnsureComposeSharedVolumes(composeFile); err != nil {
 		return err
