@@ -10,7 +10,6 @@ import (
 	"github.com/joacohbc/my-devcontainer-installer/cli/internal/domain/catalog"
 	"github.com/joacohbc/my-devcontainer-installer/cli/internal/domain/types"
 	"github.com/joacohbc/my-devcontainer-installer/cli/internal/infra/git"
-	"github.com/joacohbc/my-devcontainer-installer/cli/internal/infra/project"
 	"github.com/joacohbc/my-devcontainer-installer/cli/internal/infra/sshdefaults"
 )
 
@@ -61,37 +60,15 @@ func (s InitService) Init(opts InitOptions) (*types.DevcontainerConfig, error) {
 	}
 
 	genSvc := GenerateService{Report: s.Report, Prompt: s.Prompt}
-	if err := genSvc.Validate(targetDir, config, ValidateOptions{
+	result, err := genSvc.Generate(targetDir, config, GenerateRequest{Validate: ValidateOptions{
 		KeepWorkspace: opts.Workspace != "",
 		ProfileArg:    opts.Profile,
 		Registry:      opts.Registry,
-	}); err != nil {
-		return nil, err
-	}
-	paths := project.ProjectPaths(targetDir, config.Workspace)
-
-	copyContents, _, err := genSvc.PrepareBuildDir(config, paths)
+	}})
 	if err != nil {
 		return nil, err
 	}
-
-	plan, err := genSvc.Plan(config, copyContents)
-	if err != nil {
-		return nil, err
-	}
-	config.Fingerprint = plan.Fingerprint
-	config.Image = plan.Image
-
-	if err := genSvc.WriteFiles(paths, &plan, config, WriteOptions{}); err != nil {
-		return nil, err
-	}
-
-	if err := domain.SaveConfig(config, targetDir); err != nil {
-		return nil, err
-	}
-	s.Report.Success("Saved devcontainer.config.json")
-
-	domain.RecordProject(targetDir, config, "")
+	paths := result.Paths
 
 	isRemote := config.Mode == types.BuildModeProfiles
 	if !opts.NoBuild {

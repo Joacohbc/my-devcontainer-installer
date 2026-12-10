@@ -271,3 +271,47 @@ func TestValidateWorkspaceCollision(t *testing.T) {
 		}
 	}
 }
+
+// Generate is the one pipeline behind every generation path: it saves the
+// config and registers the project before any build.
+func TestGenerateSavesAndRegistersTheProject(t *testing.T) {
+	dir := initGoProject(t)
+	defer useFakeDocker(&fakeRunner{})()
+	config := domain.DefaultConfig(dir)
+
+	result, err := (GenerateService{Report: nopReporter{}, Prompt: scriptedPrompter{}}).Generate(dir, config, GenerateRequest{})
+	if err != nil {
+		t.Fatalf("Generate: %v", err)
+	}
+	if _, err := os.Stat(result.Paths.ComposeFile); err != nil {
+		t.Errorf("compose file not written: %v", err)
+	}
+	saved, err := domain.LoadConfig(dir)
+	if err != nil || saved == nil || saved.Fingerprint == "" {
+		t.Errorf("saved config = %+v, %v; want it persisted with its fingerprint", saved, err)
+	}
+	if len(domain.LoadRegistry()) == 0 {
+		t.Error("project not registered before any build")
+	}
+}
+
+func TestGitignoreEntries(t *testing.T) {
+	dir := t.TempDir()
+	repo := GitRepoService{Report: nopReporter{}}
+	if got := repo.MissingGitignoreEntries(dir); got != nil {
+		t.Errorf("not a repo, got %v", got)
+	}
+	if err := os.Mkdir(filepath.Join(dir, ".git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	missing := repo.MissingGitignoreEntries(dir)
+	if len(missing) != 2 {
+		t.Fatalf("missing = %v, want both entries", missing)
+	}
+	if err := repo.AppendGitignore(dir, missing); err != nil {
+		t.Fatal(err)
+	}
+	if got := repo.MissingGitignoreEntries(dir); len(got) != 0 {
+		t.Errorf("after append, missing = %v", got)
+	}
+}

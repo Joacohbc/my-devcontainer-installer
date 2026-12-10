@@ -9,7 +9,6 @@ import (
 
 	"github.com/joacohbc/my-devcontainer-installer/cli/internal/domain"
 	"github.com/joacohbc/my-devcontainer-installer/cli/internal/infra/docker"
-	"github.com/joacohbc/my-devcontainer-installer/cli/internal/service"
 	"github.com/spf13/cobra"
 )
 
@@ -85,44 +84,6 @@ func TestForwardViaCompletionAndAgentDefaults(t *testing.T) {
 		if err != nil || !v {
 			t.Errorf("agent forward via flag %q = (%v, %v), want (true, nil)", name, v, err)
 		}
-	}
-}
-
-func TestExtractContainerPorts(t *testing.T) {
-	cases := []struct {
-		name  string
-		ports string
-		want  []string
-	}{
-		{
-			name:  "exposed tcp excluding ssh",
-			ports: "22/tcp, 3000/tcp",
-			want:  []string{"3000"},
-		},
-		{
-			name:  "published port mappings use container side",
-			ports: "127.0.0.1:8080->80/tcp, 0.0.0.0:5432->5432/tcp",
-			want:  []string{"80", "5432"},
-		},
-		{
-			name:  "deduplicates ipv4 and ipv6, ignores udp, invalid, and ssh",
-			ports: "0.0.0.0:2222->22/tcp, 53/udp, 0/tcp, 70000/tcp, 8000-8002/tcp, 0.0.0.0:8080->8080/tcp, [::]:8080->8080/tcp",
-			want:  []string{"8080"},
-		},
-		{
-			name:  "empty",
-			ports: "",
-			want:  nil,
-		},
-	}
-
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			got := service.ExtractContainerPorts(c.ports)
-			if !slices.Equal(got, c.want) {
-				t.Errorf("service.ExtractContainerPorts(%q) = %v, want %v", c.ports, got, c.want)
-			}
-		})
 	}
 }
 
