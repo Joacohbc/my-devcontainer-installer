@@ -235,7 +235,7 @@ graph LR
 
 | Comando | Para qué sirve |
 |---|---|
-| `devcontainer-cli` | Abre el asistente para configurar el proyecto actual |
+| `devcontainer-cli workspace init` | Abre el asistente para configurar el proyecto actual |
 | `devcontainer-cli workspace up` | Construye (si hace falta) y levanta los contenedores |
 | `devcontainer-cli access ssh` | Conecta por SSH (efímero por defecto; usa `--setup` para configurar `~/.ssh/devcontainer-cli.config` para VS Code) |
 | `devcontainer-cli access shell` | Abre una terminal Zsh directa dentro del contenedor |
