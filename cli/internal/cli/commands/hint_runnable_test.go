@@ -26,7 +26,8 @@ var promptGuards = []struct {
 	{path: "workspace destroy", anyOf: []string{"--yes", "-y"}},
 	{path: "container run", anyOf: []string{"--no-interactive"}},
 	{path: "workspace init", anyOf: []string{"--no-interactive"}},
-	{path: "access ssh", when: "--setup", anyOf: []string{"--no-interactive", "--yes", "-y"}},
+	{path: "access ssh", anyOf: []string{"--no-interactive", "--ports"}},
+	{path: "config upgrade-cli", anyOf: []string{"--no-interactive", "--pre-release"}},
 }
 
 func TestRuntimeHintsAreRunnable(t *testing.T) {
@@ -55,7 +56,8 @@ func TestCheckRunnable_CatchesIncompleteAndPromptingHints(t *testing.T) {
 		" container run --image <name> --no-interactive": true,
 		" access ssh --setup":                            false,
 		" access ssh --setup --no-interactive -- true":   true,
-		" access ssh":                                    true,
+		" access ssh":                                    false,
+		" access ssh --setup --yes -- true":              false,
 		" container start %s":                            true,
 		" workspace update -c <container>":               true,
 	}
