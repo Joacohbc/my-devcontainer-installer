@@ -105,6 +105,7 @@ When operating on devcontainer workspaces, agents must strictly use the provided
 | `doc-editor` | Keeping `.docs/*.md`, `README.md`, `AGENTS.md`, skills, and subagents 100% synchronized with code |
 | `docker-optimizer` | Auditing Dockerfile generators, layer caching, `apt-get --no-install-recommends`, and compose topology |
 | `contract-auditor` | Auditing multi-file synchronization contracts (remote variants, release triplets, shared volumes, labels, CLI reference) |
+| `command-help-auditor` | Auditing the help (`Short`/`Long`/`Example`, flag help, hints) of every command a change adds, moves or alters, against the code and the domain tree |
 
 ## Workflow
 
