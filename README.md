@@ -45,7 +45,7 @@ curl -fsSL https://raw.githubusercontent.com/Joacohbc/my-devcontainer-installer/
 cd mi-proyecto
 
 # 1. Elige lenguajes, bases de datos y herramientas en el asistente interactivo
-devcontainer-cli
+devcontainer-cli workspace init
 
 # 2. Levanta los contenedores
 devcontainer-cli workspace up

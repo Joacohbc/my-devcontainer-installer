@@ -15,8 +15,7 @@ func newSystemUpgradeCommand() *cobra.Command {
 release published on GitHub.
 
 It fetches the release list, picks the right asset for your OS/architecture,
-verifies its SHA-256 checksum, and atomically swaps the binary in place. By
-default it installs the latest STABLE release; pre-releases are opt-in. Restart
+verifies its SHA-256 checksum, and atomically swaps the binary in place. Restart
 any running session afterwards to use the new binary.
 
 By default the latest stable release is installed; a newer pre-release is only

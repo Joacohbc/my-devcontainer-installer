@@ -95,7 +95,7 @@ func (s RunService) Run(spec QuickRunSpec) error {
 	}
 	if len(spec.SharedVolumes) > 0 {
 		// Fail instead of letting 'docker run -v' create an unlabelled volume
-		// that 'volume list/clean' would never see.
+		// that 'volume list/remove' would never see.
 		if err := EnsureSharedVolumes(spec.SharedVolumes); err != nil {
 			return fmt.Errorf("%w (create them with 'devcontainer-cli volume create %s')", err, strings.Join(spec.SharedVolumes, " "))
 		}

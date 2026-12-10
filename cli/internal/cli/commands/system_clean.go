@@ -12,7 +12,7 @@ func newCleanCommand() *cobra.Command {
 		Long: `devcontainer-cli system clean — unified cleanup command for Docker resources and configuration entries.
 
 Run with no subcommand to interactively select cleanup actions or pass --include-active / --yes
-to sweep across all categories at once.
+(or run with --no-interactive) to sweep across all categories at once.
 
 Subcommands:
   clean catalog      Prune entries in images.json whose project directory no longer exists.

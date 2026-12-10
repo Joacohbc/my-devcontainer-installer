@@ -10,8 +10,9 @@ import (
 
 // A recovery hint is the highest-signal documentation there is: it arrives at
 // the exact moment the caller is stuck. Pointing one at the bare
-// 'devcontainer-cli' — the interactive wizard — is therefore the worst possible
-// advice for a non-interactive caller, which hangs on it with no way to answer.
+// 'devcontainer-cli' — which only prints help, and once opened the wizard — is
+// therefore useless advice, and a prompting command hangs a non-interactive
+// caller with no way to answer.
 // Every hint must name a command that does not prompt: 'workspace up', 'workspace start',
 // 'agent create'.
 //
@@ -21,7 +22,7 @@ func TestErrorMessagesDoNotPointAtTheWizard(t *testing.T) {
 	// The bare binary name inside quotes, not followed by a subcommand.
 	bareInvocation := regexp.MustCompile(`'devcontainer-cli'`)
 	// Obsolete flat root commands or displaced workspace lifecycle commands.
-	legacyFlatCmds := regexp.MustCompile(`'devcontainer-cli (up|start|down|ssh|config profile list|destroy|run|workspace (start|stop|restart))(?:'| )`)
+	legacyFlatCmds := regexp.MustCompile(`'devcontainer-cli (up|start|down|ssh|config profile list|destroy|run)(?:'| )`)
 	// Removed or obsolete flags that must never be suggested to callers.
 	removedFlags := []string{"--with", "--service ", "--skill ", "--no-build", "--preset", "--non-interactive", "ssh -f"}
 

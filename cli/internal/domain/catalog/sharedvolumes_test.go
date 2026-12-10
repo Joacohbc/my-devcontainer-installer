@@ -203,7 +203,7 @@ func TestSharedVolumeModulesAndDefaults(t *testing.T) {
 	}
 	for _, s := range defaults {
 		if s.Category != types.SharedVolumeConfig {
-			t.Errorf("DefaultSyncSharedVolumes included non-volume %q (%s)", s.ID, s.Category)
+			t.Errorf("DefaultSyncSharedVolumes included non-config volume %q (%s)", s.ID, s.Category)
 		}
 	}
 }

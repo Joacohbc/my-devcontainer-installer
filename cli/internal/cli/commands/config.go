@@ -19,13 +19,13 @@ func newConfigCommand() *cobra.Command {
 		Long: `devcontainer-cli config — manage global settings.
 
 These defaults are applied to every project so you don't repeat them on each
-generate (e.g. a default registry, DB credentials, the shared SSH key). Run a
+'workspace init' (e.g. a default registry, DB credentials, the shared SSH key). Run a
 key subcommand with no value to print the current value, with a value to set it,
 or with --unset to revert to the built-in default.
 
 Subcommands:
   registry            Default container registry prefix for remote images.
-  git-init            Whether generate offers to 'git init' a project directory
+  git-init            Whether 'workspace init' offers to 'git init' a project directory
                       that is not a repository yet (true/false, default false).
   db-user             Default database user for DB services.
   db-password         Default database password for DB services.

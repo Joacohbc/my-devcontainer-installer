@@ -28,7 +28,7 @@ Este manual proporciona una guía directa, exhaustiva y orientada a la práctica
    ```
 2. Ejecute el asistente interactivo:
    ```bash
-   devcontainer-cli
+   devcontainer-cli workspace init
    ```
 3. El asistente TUI (`charmbracelet/huh`) le guiará a través de las opciones:
    - **Modo**: Seleccione `custom` (para personalizar módulos a medida).

@@ -11,7 +11,7 @@ import (
 
 type lifecycleVerb struct {
 	name           string
-	projectSummary string
+	projectShort   string
 	projectLong    string
 	containerShort string
 	containerLong  string
@@ -21,8 +21,8 @@ type lifecycleVerb struct {
 
 var lifecycleVerbs = []lifecycleVerb{
 	{
-		name:           "start",
-		projectSummary: "Start the current project's stopped containers",
+		name:         "start",
+		projectShort: "Start the current project's stopped containers",
 		projectLong: `devcontainer-cli workspace start — resume the current project's stopped
 containers by wrapping 'docker compose -f .dc_<workspace>/build/docker-compose.yml start'.
 
@@ -37,8 +37,8 @@ To resume the whole project stack use 'workspace start'.`,
 		containerOp: service.LifecycleService.StartContainer,
 	},
 	{
-		name:           "stop",
-		projectSummary: "Stop the current project's running containers without removing them",
+		name:         "stop",
+		projectShort: "Stop the current project's running containers without removing them",
 		projectLong: `devcontainer-cli workspace stop — stop the current project's running
 containers by wrapping 'docker compose -f .dc_<workspace>/build/docker-compose.yml stop'.
 
@@ -55,8 +55,8 @@ To stop the whole project stack use 'workspace stop'; to remove a container use
 		containerOp: service.LifecycleService.StopContainer,
 	},
 	{
-		name:           "restart",
-		projectSummary: "Restart the current project's containers without recreating them",
+		name:         "restart",
+		projectShort: "Restart the current project's containers without recreating them",
 		projectLong: `devcontainer-cli workspace restart — restart the current project's containers
 by wrapping 'docker compose -f .dc_<workspace>/build/docker-compose.yml restart'.
 
@@ -77,7 +77,7 @@ func newWorkspaceLifecycleCommands() []*cobra.Command {
 	for _, v := range lifecycleVerbs {
 		cmds = append(cmds, &cobra.Command{
 			Use:          v.name,
-			Short:        v.projectSummary,
+			Short:        v.projectShort,
 			Long:         v.projectLong,
 			Example:      "  devcontainer-cli workspace " + v.name,
 			Args:         cobra.NoArgs,

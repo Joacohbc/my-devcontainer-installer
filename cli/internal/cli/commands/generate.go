@@ -396,7 +396,7 @@ func initAndConfigure(cwd string, flags *genFlags, svc service.GenerateService) 
 	// still ask when nothing already decided them — no --skill, and no
 	// --profile (which is its own quick shortcut and already skips the
 	// build-mode/variant prompts the same way; a profile's own skills, if any,
-	// stand as the answer) — so a bare 'devcontainer-cli workspace init --with nodejs' does
+	// stand as the answer) — so a bare 'devcontainer-cli workspace init --modules nodejs' does
 	// not silently skip the question the wizard would have asked. Setting
 	// config.Skills directly (not flags.skills) is what lets an explicit
 	// "none" answer clear an existing selection: applyGenFlags only overrides

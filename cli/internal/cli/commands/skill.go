@@ -18,7 +18,7 @@ import (
 func newSkillCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "skill",
-		Short: "List built-in and user-defined agent skills",
+		Short: "Manage agent skills installed into projects",
 		Long: `devcontainer-cli skill — the agent skills selectable with --skills (or
 in the interactive wizard), installed project-scoped into the workspace via
 the Skills CLI ('npx skills add').
@@ -230,7 +230,7 @@ overwrites) a single user-defined skill definition. --ref is required in this mo
 	cmd.Flags().String("context-title", "", "Title of its ~/CONTEXT.md entry (optional; defaults to the label or id)")
 	cmd.Flags().String("context-body", "", "Body of its ~/CONTEXT.md entry (optional; a title with no body is dropped)")
 	cmd.Flags().Bool("force", false, "Overwrite an existing user-defined skill with the same id")
-	cmd.Flags().Bool("all", false, "Select all discovered skills from source")
+	cmd.Flags().BoolP("all", "a", false, "Select all discovered skills from source")
 	cmd.Flags().String("pick", "", "Comma-separated list of discovered skill names or IDs to save")
 	addInteractiveFlag(cmd)
 	_ = cmd.RegisterFlagCompletionFunc("requires-modules", func(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
@@ -536,7 +536,7 @@ Use --all to install all available agent skills (both built-in and user-defined)
 }
 
 func addSkillInstallFlags(cmd *cobra.Command) {
-	cmd.Flags().Bool("all", false, "Install all available agent skills (built-in and user-defined)")
+	cmd.Flags().BoolP("all", "a", false, "Install all available agent skills (built-in and user-defined)")
 	cmd.Flags().String("image", service.DefaultSkillInstallerImage, "Docker image to run the skill installer in")
 	cmd.Flags().String("dir", "", "Target project directory (default: current directory)")
 }

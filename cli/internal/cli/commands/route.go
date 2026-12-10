@@ -21,11 +21,11 @@ func newRouteCommand() *cobra.Command {
 directly to devcontainer services over Docker's internal network using a global Caddy router.
 
 Subcommands:
-  route add <port>       Route a domain to a container port in foreground (cleans up on Ctrl+C)
-  route list               List active domain routes
-  route remove <id-or-domain> Remove a route manually
-  route status           Show status of the global Caddy router container
-  route stop             Stop and remove the global Caddy router container`,
+  route add <port>              Route a domain to a container port in foreground (cleans up on Ctrl+C)
+  route list                    List active domain routes
+  route remove <id-or-domain>   Remove a route manually
+  route status                  Show status of the global Caddy router container
+  route stop                    Stop and remove the global Caddy router container`,
 		Example: `  # Route http://myproject-3000.devcli.localhost -> container:3000
   devcontainer-cli access route add 3000
 

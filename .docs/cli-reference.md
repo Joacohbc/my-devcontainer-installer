@@ -946,7 +946,7 @@ Delete user profiles (built-ins cannot be removed)
 
 ## `devcontainer-cli skill`
 
-List built-in and user-defined agent skills
+Manage agent skills installed into projects
 
 ### Banderas
 
@@ -964,7 +964,7 @@ Add a user-defined agent skill or discover skills from a source
 
 | Bandera | Atajo | Tipo | Por defecto | Descripción |
 |---|---|---|---|---|
-| `--all` |  | bool | `false` | Select all discovered skills from source |
+| `--all` | -a | bool | `false` | Select all discovered skills from source |
 | `--context-body` |  | string | - | Body of its ~/CONTEXT.md entry (optional; a title with no body is dropped) |
 | `--context-title` |  | string | - | Title of its ~/CONTEXT.md entry (optional; defaults to the label or id) |
 | `--force` |  | bool | `false` | Overwrite an existing user-defined skill with the same id |
@@ -997,7 +997,7 @@ Install agent skills at project level in an ephemeral container
 
 | Bandera | Atajo | Tipo | Por defecto | Descripción |
 |---|---|---|---|---|
-| `--all` |  | bool | `false` | Install all available agent skills (built-in and user-defined) |
+| `--all` | -a | bool | `false` | Install all available agent skills (built-in and user-defined) |
 | `--dir` |  | string | - | Target project directory (default: current directory) |
 | `--image` |  | string | `ghcr.io/joacohbc/devcontainer-utils:latest` | Docker image to run the skill installer in |
 | `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |

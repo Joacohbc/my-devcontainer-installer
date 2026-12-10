@@ -83,7 +83,7 @@ var AliasesModule = &ModuleSpec{
 				"- `~/"+BakedAliasFile+"` — the CLI's defaults, baked into the image.",
 				"  Editing it inside the container is pointless; the change is lost on recreate.",
 				"- `~/"+UserAliasFile+"` — **the user's own aliases**. These are managed on the host",
-				"  with `devcontainer-cli config alias set/unset` (stored in the CLI config, not",
+				"  with `devcontainer-cli config alias set/remove` (stored in the CLI config, not",
 				"  in a file you edit here) and pushed to containers that mount the `aliases`",
 				"  shared volume. Sourced last, so they override the defaults.",
 				"",

@@ -84,7 +84,7 @@ Las siguientes banderas y reglas de nomenclatura son obligatorias en todos los c
 La CLI estructura todas sus operaciones en 10 dominios canónicos orientados a recursos, junto con una fachada `agent` especializada:
 
 1. **`workspace`**: Ciclo de vida completo del proyecto y su stack Compose (`init` con wizard, `auto-init` con detección de stack sin prompts, `up`, `down`, `start`, `stop`, `restart`, `destroy`, `compose`, `update`, `export`, `import`).
-2. **`container`**: Contenedores desechables y ciclo de vida por contenedor (`run`, `start`, `stop`, `restart`, `destroy`). `run` inicia un contenedor desechable directamente a partir de la imagen publicada de un perfil (`--profile`) o de una definición de imagen (`--image`, D27), sin archivos de proyecto ni `devcontainer.json`; `start`, `stop` y `restart` aceptan `[container]` o `-c/--container` (y operan sobre el stack del proyecto actual si se omite), mientras `destroy` exige un contenedor explícito.
+2. **`container`**: Contenedores desechables y ciclo de vida por contenedor (`run`, `start`, `stop`, `restart`, `destroy`). `run` inicia un contenedor desechable directamente a partir de la imagen publicada de un perfil (`--profile`) o de una definición de imagen (`--image`, D27), sin archivos de proyecto ni `devcontainer.json`; `start`, `stop`, `restart` y `destroy` exigen siempre un contenedor (`[container]` o `-c/--container`); el stack del proyecto se opera con `workspace start|stop|restart` (D40).
 3. **`access`**: Sesiones interactivas y conectividad de red con el contenedor (`shell`, `ssh`, `forward`, `route`, `network`, `copy`, `files`, `password`).
 4. **`inspect`**: Observabilidad, inspección y telemetría de recursos (`status`, `info`, `logs`, `context`). Listar archivos del contenedor es `access files`.
 5. **`profile`**: Gestión, catálogo y autoría de perfiles y plantillas modulares (`list`, `info`, `create`, `copy`, `remove`).
@@ -113,8 +113,8 @@ La CLI estructura todas sus operaciones en 10 dominios canónicos orientados a r
 Los mensajes de error que instruyen al usuario o al agente sobre qué comando ejecutar a continuación representan la documentación de mayor valor en tiempo de ejecución.
 - **Regla Inviolable**: Las sugerencias de recuperación deben nombrar comandos que **no abran prompts interactivos** (ej. sugerir `devcontainer-cli workspace up`, `devcontainer-cli workspace start` o `devcontainer-cli agent create`).
 - **Ejecutable tal cual**: la sugerencia incluye los argumentos obligatorios (`image build <name>`, `container start <name>`) y la bandera que evita la pregunta (`system clean ssh --yes`, `container run … --no-interactive`). `TestRuntimeHintsAreRunnable` lo verifica en los avisos en tiempo de ejecución.
-- **Prohibido**: Sugerir el comando raíz interactivo `devcontainer-cli`, ya que provocaría que un agente o script desatendido se bloquee indefinidamente sin capacidad de respuesta.
-- La suite de pruebas `TestErrorMessagesDoNotPointAtTheWizard` (`commands/recovery_hints_test.go`) valida automáticamente que ninguna cadena de error sugiera la invocación del wizard interactivo desnudo.
+- **Prohibido**: Sugerir el comando raíz desnudo `devcontainer-cli` (solo muestra la ayuda) o un comando que pregunta sin la bandera que lo evita, ya que un agente o script desatendido se bloquearía sin capacidad de respuesta.
+- La suite de pruebas `TestErrorMessagesDoNotPointAtTheWizard` (`commands/recovery_hints_test.go`) valida automáticamente que ninguna cadena de error sugiera el comando raíz desnudo ni comandos planos heredados.
 
 ---
 
