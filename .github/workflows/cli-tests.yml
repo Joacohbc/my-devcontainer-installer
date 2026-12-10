@@ -5,12 +5,12 @@ on:
     branches: [ "main" ]
     paths:
       - 'cli/**'
-      - '.github/workflows/cli-tests.yml'
+      - '.github/workflows/**'
   pull_request:
     branches: [ "main" ]
     paths:
       - 'cli/**'
-      - '.github/workflows/cli-tests.yml'
+      - '.github/workflows/**'
   workflow_dispatch:
 
 permissions:
