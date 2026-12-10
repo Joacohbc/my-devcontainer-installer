@@ -12,7 +12,7 @@ const (
 )
 
 // SharedVolumeCategory classifies a shared volume as tool configuration (synced
-// by default with `config volume sync`) or build/dependency cache.
+// by default with `volume sync`) or build/dependency cache.
 type SharedVolumeCategory string
 
 const (

@@ -26,7 +26,7 @@ type GlobalConfig struct {
 	// Aliases are the user's own shell aliases, name → command. They are the
 	// single source of truth for ~/.alias.sh in containers mounting the aliases
 	// shared volume: rendered by RenderUserAliases and pushed with
-	// `config volume sync aliases`. Managed with `config alias set/unset`, never by hand.
+	// `volume sync aliases`. Managed with `config alias set/unset`, never by hand.
 	Aliases map[string]string `json:"aliases,omitempty"`
 	// GitInit opts into `generate` offering to run `git init` when the project
 	// directory is not a repository yet. Off by default: the directory is the
@@ -193,7 +193,7 @@ func RenderUserAliases(aliases map[string]string) string {
 	b.WriteString("#!/bin/sh\n")
 	b.WriteString("# devcontainer-cli — your own shell aliases.\n")
 	b.WriteString("# GENERATED from the CLI config; edit with `devcontainer-cli config alias set/unset`\n")
-	b.WriteString("# and apply with `devcontainer-cli config volume sync aliases`. Manual edits are overwritten.\n")
+	b.WriteString("# and apply with `devcontainer-cli volume sync aliases`. Manual edits are overwritten.\n")
 
 	names := make([]string, 0, len(aliases))
 	for name := range aliases {

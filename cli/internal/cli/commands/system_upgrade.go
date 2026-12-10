@@ -7,11 +7,11 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func newUpgradeCliCommand() *cobra.Command {
+func newSystemUpgradeCommand() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "upgrade-cli",
+		Use:   "upgrade",
 		Short: "Self-update the CLI binary from the latest GitHub release",
-		Long: `devcontainer-cli config upgrade-cli — replace the running CLI binary with the latest
+		Long: `devcontainer-cli system upgrade — replace the running CLI binary with the latest
 release published on GitHub.
 
 It fetches the release list, picks the right asset for your OS/architecture,
@@ -26,13 +26,13 @@ itself — to update a project's container images use 'devcontainer-cli workspac
 Environment:
   GITHUB_TOKEN    Optional token to avoid GitHub's 60 req/hour anonymous limit.`,
 		Example: `  # See whether an update is available
-  devcontainer-cli config upgrade-cli --check
+  devcontainer-cli system upgrade --check
 
   # Install the latest stable release
-  devcontainer-cli config upgrade-cli
+  devcontainer-cli system upgrade
 
   # Opt into the latest pre-release
-  devcontainer-cli config upgrade-cli --pre-release`,
+  devcontainer-cli system upgrade --pre-release`,
 		SilenceUsage: true,
 		RunE:         runSelfUpdate,
 	}
@@ -51,7 +51,7 @@ func runSelfUpdate(cmd *cobra.Command, _ []string) error {
 
 	svc := service.UpgradeService{Report: console}
 
-	console.Debug("Note: 'devcontainer-cli workspace update' now manages container images. Self-update lives at 'devcontainer-cli config upgrade-cli'.")
+	console.Debug("Note: 'devcontainer-cli workspace update' now manages container images. Self-update lives at 'devcontainer-cli system upgrade'.")
 
 	current := version
 	console.Info("Current version: %s", current)

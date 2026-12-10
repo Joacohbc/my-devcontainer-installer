@@ -15,8 +15,8 @@ func init() { register(newConfigCommand()) }
 func newConfigCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "config",
-		Short: "Manage global CLI settings, skills, shared volumes, and maintenance",
-		Long: `devcontainer-cli config — manage global settings, skills, shared volumes, and maintenance.
+		Short: "Manage global CLI settings applied to every project",
+		Long: `devcontainer-cli config — manage global settings.
 
 These defaults are applied to every project so you don't repeat them on each
 generate (e.g. a default registry, DB credentials, the shared SSH key). Run a
@@ -33,23 +33,17 @@ Subcommands:
   ssh-config-file     Path of the CLI-managed SSH config file (Include'd from
                       ~/.ssh/config, which the CLI otherwise leaves alone).
   alias               Your own shell aliases, applied to containers mounting the aliases volume.
-  volume              List/create/clean/sync/backup/restore reusable module shared volumes.
-  skill               List built-in and user-defined agent skills, selectable
-                      with --skills.
-  builder             Inspect the devcontainer-cli BuildKit builder and its build cache.
-  clean               Clean up CLI-managed resources and stale configuration entries.
-  upgrade-cli         Self-update the CLI binary from the latest GitHub release.
+
+Agent skills live under 'skill', shared volumes under 'volume', and cleanup,
+the BuildKit builder and self-update under 'system'.
 
 Config file: ` + domain.GlobalConfigPath(),
 		Example: `  # Show or set the default registry
   devcontainer-cli config registry
   devcontainer-cli config registry ghcr.io/myuser
 
-  # Clean up unused Docker resources
-  devcontainer-cli config clean
-
-  # Upgrade CLI binary
-  devcontainer-cli config upgrade-cli`,
+  # Add a shell alias for every container mounting the aliases volume
+  devcontainer-cli config alias set ll 'ls -la'`,
 		SilenceUsage: true,
 	}
 	cmd.AddCommand(newConfigKeyCommand("registry", "image registry"))
@@ -59,11 +53,6 @@ Config file: ` + domain.GlobalConfigPath(),
 	cmd.AddCommand(newConfigSSHKeyCommand())
 	cmd.AddCommand(newConfigKeyCommand("ssh-config-file", "CLI-managed SSH config file"))
 	cmd.AddCommand(newConfigAliasCommand())
-	cmd.AddCommand(newConfigVolumeCommand())
-	cmd.AddCommand(newConfigSkillCommand())
-	cmd.AddCommand(newConfigBuilderCommand())
-	cmd.AddCommand(newCleanCommand())
-	cmd.AddCommand(newUpgradeCliCommand())
 	return cmd
 }
 

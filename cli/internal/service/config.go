@@ -153,7 +153,7 @@ func (s ConfigService) Aliases() map[string]string {
 
 // SetAlias validates and persists a single alias in the global config. An
 // existing name is overwritten. It does not touch any container — call
-// SharedVolumeService.SyncAliases (or `config volume sync aliases`) to apply it.
+// SharedVolumeService.SyncAliases (or `volume sync aliases`) to apply it.
 func (s ConfigService) SetAlias(name, command string) error {
 	if !domain.IsValidAliasName(name) {
 		return fmt.Errorf("invalid alias name %q: use letters, digits, '_', '-' or '.', starting with a letter or '_'", name)
@@ -173,9 +173,9 @@ func (s ConfigService) SetAlias(name, command string) error {
 	return nil
 }
 
-// UnsetAlias removes an alias from the global config, reporting whether it was
+// RemoveAlias removes an alias from the global config, reporting whether it was
 // present. Removing an absent alias is a no-op, not an error.
-func (s ConfigService) UnsetAlias(name string) (existed bool, err error) {
+func (s ConfigService) RemoveAlias(name string) (existed bool, err error) {
 	cfg := domain.LoadGlobalConfig()
 	if _, ok := cfg.Aliases[name]; !ok {
 		return false, nil

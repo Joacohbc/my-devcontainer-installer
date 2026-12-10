@@ -14,8 +14,8 @@ func newVolumeRestoreCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "restore <zip-file> [volume...]",
 		Short: "Restore shared volumes from a zip backup",
-		Long: `devcontainer-cli config volume restore — load a zip file produced by
-'config volume backup' back into the corresponding per-module shared volumes.
+		Long: `devcontainer-cli volume restore — load a zip file produced by
+'volume backup' back into the corresponding per-module shared volumes.
 
 Pass one or more volume IDs to restore only those; with no arguments every
 catalog volume present in the zip is restored. By default only empty entries are
@@ -23,10 +23,10 @@ filled — use --force to overwrite existing data.
 
 Known volumes: ` + strings.Join(catalog.SharedVolumeIDs(), ", ") + `.`,
 		Example: `  # Restore everything from a backup, without touching existing data
-  devcontainer-cli config volume restore shared-volumes-backup.zip
+  devcontainer-cli volume restore shared-volumes-backup.zip
 
   # Restore only specific volumes, overwriting existing volume data
-  devcontainer-cli config volume restore shared-volumes-backup.zip claude-code github-cli --force --yes`,
+  devcontainer-cli volume restore shared-volumes-backup.zip claude-code github-cli --force --yes`,
 		Args:         cobra.MinimumNArgs(1),
 		SilenceUsage: true,
 		RunE:         runVolumeRestore,

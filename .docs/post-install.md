@@ -3,7 +3,7 @@
 Acciones y comandos para conectar y trabajar dentro del contenedor una vez iniciado el entorno de desarrollo.
 
 > [!TIP]
-> Antes de realizar inicios de sesión manuales: si activó los volúmenes compartidos por módulo, ejecute `devcontainer-cli config volume sync` en la máquina anfitriona (*host*) para sembrar las credenciales y sesiones que ya posee (GitHub CLI, Claude Code, Codex, Antigravity). De este modo, los contenedores arrancan ya autenticados.
+> Antes de realizar inicios de sesión manuales: si activó los volúmenes compartidos por módulo, ejecute `devcontainer-cli volume sync` en la máquina anfitriona (*host*) para sembrar las credenciales y sesiones que ya posee (GitHub CLI, Claude Code, Codex, Antigravity). De este modo, los contenedores arrancan ya autenticados.
 
 ---
 

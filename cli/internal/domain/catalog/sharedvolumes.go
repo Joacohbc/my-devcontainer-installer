@@ -46,7 +46,7 @@ func SharedVolumeIDs() []string {
 }
 
 // DefaultSyncSharedVolumes returns all shared volumes of category config
-// (the default set synced by `config volume sync`).
+// (the default set synced by `volume sync`).
 func DefaultSyncSharedVolumes() []types.SharedVolumeSpec {
 	var out []types.SharedVolumeSpec
 	for _, s := range AllSharedVolumes() {

@@ -1,7 +1,7 @@
 # goreleaser config for the Go devcontainer CLI.
 # Produces one raw binary per target named devcontainer-cli-<triplet>
 # plus a per-binary <name>.sha256 checksum file. This naming is a contract
-# shared with install.sh and the upgrade-cli self-updater
+# shared with install.sh and the system upgrade self-updater
 # (getTargetTriplet); changing it here means changing all of those too.
 version: 2
 
@@ -48,7 +48,7 @@ release:
   # GitHub pre-releases. NOTE: this is only the value GoReleaser writes while
   # publishing — the CLI Release workflow re-applies the pre-release checkbox
   # set in the GitHub UI afterwards, so that manual flag is the real source of
-  # truth. upgrade-cli treats pre-releases as opt-in and defaults to stable.
+  # truth. system upgrade treats pre-releases as opt-in and defaults to stable.
   prerelease: auto
 
 changelog:

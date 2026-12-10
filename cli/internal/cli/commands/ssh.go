@@ -299,9 +299,9 @@ func refreshExistingTarget(ssh service.SshService, alias, containerName string) 
 
 	switch state {
 	case service.TargetAbsent:
-		return fmt.Errorf("container '%s' no longer exists; alias '%s' is stale — run 'devcontainer-cli access ssh --setup' to reconfigure it, or 'devcontainer-cli config clean ssh' to remove it", containerName, alias)
+		return fmt.Errorf("container '%s' no longer exists; alias '%s' is stale — run 'devcontainer-cli access ssh --setup' to reconfigure it, or 'devcontainer-cli system clean ssh' to remove it", containerName, alias)
 	case service.TargetStopped:
-		console.Warn("Container '%s' is not running; start it before connecting (e.g. 'devcontainer-cli container start').", containerName)
+		console.Warn("Container '%s' is not running; start it before connecting with 'devcontainer-cli container start %s'.", containerName, containerName)
 		return nil
 	}
 

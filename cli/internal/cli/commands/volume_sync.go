@@ -15,7 +15,7 @@ func newVolumeSyncCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "sync [volume...]",
 		Short: "Seed shared volumes from this machine's tool configs or caches",
-		Long: `devcontainer-cli config volume sync — copy configs/caches already on this
+		Long: `devcontainer-cli volume sync — copy configs/caches already on this
 machine (e.g. ~/.claude, ~/.config/gh, ~/.m2) into their per-module shared
 volumes (` + types.SharedVolumePrefix + `<id>).
 
@@ -31,13 +31,13 @@ can be several GB and may hold credentials: ~/.m2/settings.xml and
 
 Known volumes: ` + strings.Join(catalog.SharedVolumeIDs(), ", ") + `.`,
 		Example: `  # Seed all config shared volumes not yet populated
-  devcontainer-cli config volume sync
+  devcontainer-cli volume sync
 
   # Sync specific volumes (including caches)
-  devcontainer-cli config volume sync claude-code github-cli java
+  devcontainer-cli volume sync claude-code github-cli java
 
   # Overwrite existing volume data unattended
-  devcontainer-cli config volume sync --force --yes`,
+  devcontainer-cli volume sync --force --yes`,
 		SilenceUsage:      true,
 		RunE:              runVolumeSync,
 		ValidArgsFunction: staticCompletion(catalog.SharedVolumeIDs()...),

@@ -85,8 +85,8 @@ Subcommands:
   devcontainer-cli profile info nodejs
   devcontainer-cli profile create
   devcontainer-cli profile copy nodejs my-node
-  devcontainer-cli --profile my-node
-  devcontainer-cli --profile nodejs,my-tools`,
+  devcontainer-cli workspace init --profile my-node
+  devcontainer-cli workspace init --profile nodejs,my-tools`,
 	}
 	cmd.AddCommand(newProfileListCommand())
 	cmd.AddCommand(newProfileInfoCommand())

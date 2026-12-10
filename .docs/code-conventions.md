@@ -54,7 +54,7 @@ func runDown(cmd *cobra.Command, _ []string) error {
 1. **Delegación al Servicio**: `RunE` procesa argumentos, resuelve banderas de Cobra, conduce los prompts propios del comando e invoca el servicio con `ui.Console{}`. La validación, la escritura de archivos generados, los flujos de varios pasos (como la configuración de SSH) y las gramáticas de entrada (como la de túneles) pertenecen a `internal/service` (D34, D38). Si el flujo necesita un selector propio del comando, este se inyecta como función (`SshSetupRequest.PickContainer`). Toda generación pasa por `GenerateService.Generate` (D39); el comando conserva solo las preguntas.
 2. **Prohibición de Docker y Procesos**: Ningún comando bajo `internal/cli/commands` puede importar `internal/infra/docker`, `internal/infra/git` ni `os/exec`. `TestCommandsDoNotImportProcessOrInfraAdapters` lo verifica.
 3. **Reutilización de Ayudantes de Banderas**: Utilizar siempre los ayudantes definidos en `flags.go` (`addYesFlag`, `addInteractiveFlag`, `addWorkspaceFlags`) para mantener descripciones y nombres de banderas unificados. Las banderas que describen una configuración de proyecto se declaran una sola vez en `addConfigFlags`, compartida por `workspace init` y `agent create`.
-4. **Soporte No Interactivo**: Nuevos subcomandos heredan o reciben `--no-interactive` como bandera persistente desde la raíz (no se duplica ni se admite `--non-interactive`). Ante `--no-interactive`, cualquier parámetro obligatorio no provisto debe retornar un error inmediato sin detenerse a consultar. En comandos que efectúan descubrimiento múltiple (como `config skill add <source>`), se exige el uso explícito de `--all` o `--pick <elementos>`.
+4. **Soporte No Interactivo**: Nuevos subcomandos heredan o reciben `--no-interactive` como bandera persistente desde la raíz (no se duplica ni se admite `--non-interactive`). Ante `--no-interactive`, cualquier parámetro obligatorio no provisto debe retornar un error inmediato sin detenerse a consultar. En comandos que efectúan descubrimiento múltiple (como `skill add <source>`), se exige el uso explícito de `--all` o `--pick <elementos>`.
 5. **Composición de Perfiles en `--profile`**: En modo `custom`, la bandera `--profile` acepta listas separadas por comas (`--profile a,b`) con autocompletado mediante `completeCSV`. En `mode=profiles` y en el comando `run`, debe aceptarse estrictamente un único perfil remoto, rechazando cualquier valor CSV con un error explícito y no interactivo (`service.RequireSingleProfile`, `service.ValidatePullProfile`).
 6. **Escritura de Definiciones Versionadas**: Los comandos nunca escriben ni borran perfiles, definiciones de imagen o habilidades de usuario por su cuenta; delegan en `service.ProfileStore`, `service.ImageService` o `service.ConfigService`, que preparan el repositorio de configuración antes de escribir y registran un commit Conventional por operación (D19).
 7. **Invocar un Comando desde Otro**: Cuando un flujo interactivo debe abrir una sesión de otro comando (el menú de acceso de `workspace init`, D23), se construye el comando, se analizan sus banderas con `ParseFlags` y se llama a su `RunE`. Nunca se usa `Execute()`: con argumentos nulos cobra recurre a `os.Args` y la sesión recibiría los argumentos de `init`.
@@ -79,17 +79,20 @@ Las siguientes banderas y reglas de nomenclatura son obligatorias en todos los c
 | `--workdir` | `-w` | Bandera booleana para indicar el directorio de montaje del workspace. |
 | `--version` | *(sin atajo)* | Imprime la versión de la CLI (`-v` está reservado exclusivamente para `down -v` / `--volumes`). |
 
-### Jerarquía de Comandos en 7 Dominios y Fachada de Agente
+### Jerarquía de Comandos en 10 Dominios y Fachada de Agente
 
-La CLI estructura todas sus operaciones en 7 dominios canónicos orientados a recursos, junto con una fachada `agent` especializada:
+La CLI estructura todas sus operaciones en 10 dominios canónicos orientados a recursos, junto con una fachada `agent` especializada:
 
-1. **`workspace`**: Ciclo de vida completo del proyecto y su stack Compose (`init` con wizard, `auto-init` con detección de stack sin prompts, `up`, `down`, `destroy`, `compose`, `update`, `export`, `import`).
+1. **`workspace`**: Ciclo de vida completo del proyecto y su stack Compose (`init` con wizard, `auto-init` con detección de stack sin prompts, `up`, `down`, `start`, `stop`, `restart`, `destroy`, `compose`, `update`, `export`, `import`).
 2. **`container`**: Contenedores desechables y ciclo de vida por contenedor (`run`, `start`, `stop`, `restart`, `destroy`). `run` inicia un contenedor desechable directamente a partir de la imagen publicada de un perfil (`--profile`) o de una definición de imagen (`--image`, D27), sin archivos de proyecto ni `devcontainer.json`; `start`, `stop` y `restart` aceptan `[container]` o `-c/--container` (y operan sobre el stack del proyecto actual si se omite), mientras `destroy` exige un contenedor explícito.
-3. **`access`**: Sesiones interactivas y conectividad de red con el contenedor (`shell`, `ssh`, `forward`, `route`, `network`, `copy`, `password`).
-4. **`inspect`**: Observabilidad, inspección y telemetría de recursos (`status`, `info`, `logs`, `context`, `ls`).
+3. **`access`**: Sesiones interactivas y conectividad de red con el contenedor (`shell`, `ssh`, `forward`, `route`, `network`, `copy`, `files`, `password`).
+4. **`inspect`**: Observabilidad, inspección y telemetría de recursos (`status`, `info`, `logs`, `context`). Listar archivos del contenedor es `access files`.
 5. **`profile`**: Gestión, catálogo y autoría de perfiles y plantillas modulares (`list`, `info`, `create`, `copy`, `remove`).
 6. **`image`**: Ciclo de vida y registro de imágenes independientes de proyecto (`list`, `info`, `create`, `build`, `pull`, `export`, `remove`); actualizar la imagen de un proyecto es `workspace update` (D37).
-7. **`config`**: Parámetros globales y mantenimiento (`registry`, `git-init`, `db-user`, `db-password`, `ssh-key`, `ssh-config-file`, `alias`, `volume`, `skill`, `builder` (`status`), `clean` (incluido `build-cache`), `upgrade-cli`).
+7. **`skill`**: Skills de agente instaladas en proyectos (`list`, `info`, `add`, `remove`, `install`).
+8. **`volume`**: Volúmenes compartidos reutilizables por módulo (`list`, `create`, `remove`, `sync`, `backup`, `restore`).
+9. **`system`**: Mantenimiento de toda la máquina (`clean`, incluido `build-cache`; `builder` (`status`); `upgrade`, que actualiza el binario de la CLI y no debe confundirse con `workspace update`).
+10. **`config`**: Parámetros globales aplicados a todo proyecto (`registry`, `git-init`, `db-user`, `db-password`, `ssh-key`, `ssh-config-file`, `alias`).
 
 **Fachada `agent`**:
 - Contiene exclusivamente comandos que presentan valores predeterminados y semántica inherentemente desatendida para agentes de IA: `exec`, `forward`, `create`, `run`, `destroy`, `cli-info`. Cada uno difiere del comando humano en algo más que no preguntar: `exec` corre como `devuser` en el workspace; `forward` fija el modo efímero; `destroy` nunca sale del proyecto (D36). Para SSH real se usa `access ssh --no-interactive`, ya efímero por defecto.
@@ -108,7 +111,7 @@ La CLI estructura todas sus operaciones en 7 dominios canónicos orientados a re
 
 ### Regla de Oro en Sugerencias de Recuperación (*Recovery Hints*)
 Los mensajes de error que instruyen al usuario o al agente sobre qué comando ejecutar a continuación representan la documentación de mayor valor en tiempo de ejecución.
-- **Regla Inviolable**: Las sugerencias de recuperación deben nombrar comandos que **no abran prompts interactivos** (ej. sugerir `devcontainer-cli workspace up`, `devcontainer-cli container start` o `devcontainer-cli agent create`).
+- **Regla Inviolable**: Las sugerencias de recuperación deben nombrar comandos que **no abran prompts interactivos** (ej. sugerir `devcontainer-cli workspace up`, `devcontainer-cli workspace start` o `devcontainer-cli agent create`).
 - **Prohibido**: Sugerir el comando raíz interactivo `devcontainer-cli`, ya que provocaría que un agente o script desatendido se bloquee indefinidamente sin capacidad de respuesta.
 - La suite de pruebas `TestErrorMessagesDoNotPointAtTheWizard` (`commands/recovery_hints_test.go`) valida automáticamente que ninguna cadena de error sugiera la invocación del wizard interactivo desnudo.
 

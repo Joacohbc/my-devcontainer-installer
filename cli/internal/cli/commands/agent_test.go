@@ -332,21 +332,25 @@ func TestJSONFlags(t *testing.T) {
 	if findCommand(t, agentCommand(t), "cli-info").Flags().Lookup("json") == nil {
 		t.Error("agent cli-info is missing --json")
 	}
-	inspect := findCommand(t, NewRootCommand("test"), "inspect")
-	for _, name := range []string{"ls", "status", "context"} {
+	root := NewRootCommand("test")
+	if findCommand(t, findCommand(t, root, "access"), "files").Flags().Lookup("json") == nil {
+		t.Error("access files is missing --json")
+	}
+	inspect := findCommand(t, root, "inspect")
+	for _, name := range []string{"status", "context"} {
 		if findCommand(t, inspect, name).Flags().Lookup("json") == nil {
 			t.Errorf("inspect %s is missing --json", name)
 		}
 	}
 }
 
-// 'agent list' was a clone of 'inspect ls' with --json; the facade keeps only
+// 'agent list' was a clone of 'access files' with --json; the facade keeps only
 // commands whose defaults differ from the human ones.
 // The facade keeps only commands whose agent defaults change behaviour; a
 // clone that differs by --no-interactive alone is noise (D36).
 func TestAgentHasNoClones(t *testing.T) {
 	replacements := map[string]string{
-		"list": "inspect ls --json",
+		"list": "access files --json",
 		"ssh":  "access ssh --no-interactive",
 	}
 	for _, c := range agentCommand(t).Commands() {
@@ -396,7 +400,7 @@ func TestAgentDestroy_Flags(t *testing.T) {
 		}
 	}
 	if cmd.Flags().Lookup("all") != nil {
-		t.Error("agent destroy must not sweep the whole machine; that is 'config clean all'")
+		t.Error("agent destroy must not sweep the whole machine; that is 'system clean all'")
 	}
 }
 
@@ -413,7 +417,7 @@ func TestExtractedFlagHelpers_KeepTheOriginalFlags(t *testing.T) {
 		{"access", "shell", []string{"user", "type", "no-tty", "workdir", "container"}},
 		{"access", "forward", []string{"alias", "service", "reverse", flagNoInteractive, "ephemeral", "container", "key", "user"}},
 		{"access", "copy", []string{"container", "asset"}},
-		{"inspect", "ls", []string{"all", "long", "container"}},
+		{"access", "files", []string{"all", "long", "container"}},
 		{"inspect", "context", []string{"container", "json"}},
 	}
 	for _, c := range cases {
@@ -514,9 +518,9 @@ func TestAgentGroup_DoesNotReplaceTheHumanCommands(t *testing.T) {
 		{"access", "shell"},
 		{"access", "forward"},
 		{"access", "copy"},
-		{"inspect", "ls"},
+		{"access", "files"},
 		{"workspace", "destroy"},
-		{"config", "clean"},
+		{"system", "clean"},
 	}
 	for _, check := range checks {
 		parent := findCommand(t, root, check.parent)

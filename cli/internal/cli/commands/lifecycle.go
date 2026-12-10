@@ -9,124 +9,122 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func newRestartCommand() *cobra.Command {
-	cmd := &cobra.Command{
-		Use:   "restart [container]",
-		Short: "Restart containers for the current project or a named container",
-		Long: `devcontainer-cli container restart — restart existing containers without
-recreating them.
+type lifecycleVerb struct {
+	name           string
+	projectSummary string
+	projectLong    string
+	containerShort string
+	containerLong  string
+	complete       containerCompletionFunc
+	containerOp    func(service.LifecycleService, string) error
+}
 
-Pass a container name (or --container) to restart that single container via
-'docker restart'. With no container target, wraps
-'docker compose -f .dc_<workspace>/build/docker-compose.yml restart' for the
-current project.
+var lifecycleVerbs = []lifecycleVerb{
+	{
+		name:           "start",
+		projectSummary: "Start the current project's stopped containers",
+		projectLong: `devcontainer-cli workspace start — resume the current project's stopped
+containers by wrapping 'docker compose -f .dc_<workspace>/build/docker-compose.yml start'.
 
-The containers must already exist (run 'workspace up' or 'container run'
-first). Configuration changes in the compose file are NOT applied — use
-'workspace up' for that.`,
-		Example: `  # Restart the current project's containers
-  devcontainer-cli container restart
+Unlike 'workspace up' it never creates or recreates containers: it only resumes
+ones that are stopped. To start one named container use 'container start'.`,
+		containerShort: "Start one stopped container by name",
+		containerLong: `devcontainer-cli container start — start one existing, stopped container via
+'docker start'. Name it as an argument or with --container.
 
-  # Restart a specific container by name or flag
-  devcontainer-cli container restart dc-python
-  devcontainer-cli container restart --container myproject-postgres`,
-		Args:              cobra.MaximumNArgs(1),
-		ValidArgsFunction: completeContainerArg(completeContainers),
-		SilenceUsage:      true,
-		RunE:              runRestart,
+To resume the whole project stack use 'workspace start'.`,
+		complete:    completeStoppedContainers,
+		containerOp: service.LifecycleService.StartContainer,
+	},
+	{
+		name:           "stop",
+		projectSummary: "Stop the current project's running containers without removing them",
+		projectLong: `devcontainer-cli workspace stop — stop the current project's running
+containers by wrapping 'docker compose -f .dc_<workspace>/build/docker-compose.yml stop'.
+
+Containers, volumes and networks stay in place so 'workspace start' can resume
+them. Use 'workspace down' to remove the project's containers instead.`,
+		containerShort: "Stop one running container by name, without removing it",
+		containerLong: `devcontainer-cli container stop — stop one running container via
+'docker stop', leaving it in place so 'container start' can resume it. Name it
+as an argument or with --container.
+
+To stop the whole project stack use 'workspace stop'; to remove a container use
+'container destroy'.`,
+		complete:    completeRunningContainers,
+		containerOp: service.LifecycleService.StopContainer,
+	},
+	{
+		name:           "restart",
+		projectSummary: "Restart the current project's containers without recreating them",
+		projectLong: `devcontainer-cli workspace restart — restart the current project's containers
+by wrapping 'docker compose -f .dc_<workspace>/build/docker-compose.yml restart'.
+
+The containers must already exist (run 'workspace up' first). Configuration
+changes in the compose file are NOT applied: use 'workspace up' for that.`,
+		containerShort: "Restart one container by name without recreating it",
+		containerLong: `devcontainer-cli container restart — restart one existing container via
+'docker restart'. Name it as an argument or with --container.
+
+To restart the whole project stack use 'workspace restart'.`,
+		complete:    completeContainers,
+		containerOp: service.LifecycleService.RestartContainer,
+	},
+}
+
+func newWorkspaceLifecycleCommands() []*cobra.Command {
+	var cmds []*cobra.Command
+	for _, v := range lifecycleVerbs {
+		cmds = append(cmds, &cobra.Command{
+			Use:          v.name,
+			Short:        v.projectSummary,
+			Long:         v.projectLong,
+			Example:      "  devcontainer-cli workspace " + v.name,
+			Args:         cobra.NoArgs,
+			SilenceUsage: true,
+			RunE: func(*cobra.Command, []string) error {
+				return runLifecycle(v.name)
+			},
+		})
 	}
-	// restart applies to running or stopped containers, so complete any managed one.
-	addContainerFlag(cmd)
-	return cmd
+	return cmds
 }
 
-func runRestart(cmd *cobra.Command, args []string) error {
-	svc := service.LifecycleService{Report: ui.Console{}}
-	return runContainerOrProjectLifecycle(cmd, args, "restart", svc.RestartContainer)
-}
-
-func newStartCommand() *cobra.Command {
-	cmd := &cobra.Command{
-		Use:   "start [container]",
-		Short: "Start stopped containers for the current project or a named container",
-		Long: `devcontainer-cli container start — start existing, stopped containers.
-
-Pass a container name (or --container) to start that single container via
-'docker start'. With no container target, wraps
-'docker compose -f .dc_<workspace>/build/docker-compose.yml start' for the
-current project.
-
-Unlike 'workspace up' it never creates or recreates containers — it only resumes
-ones that are stopped.`,
-		Example: `  # Start the current project's stopped containers
-  devcontainer-cli container start
-
-  # Start a specific stopped container by name or flag
-  devcontainer-cli container start dc-python
-  devcontainer-cli container start --container myproject-postgres`,
-		Args:              cobra.MaximumNArgs(1),
-		ValidArgsFunction: completeContainerArg(completeStoppedContainers),
-		SilenceUsage:      true,
-		RunE:              runStart,
+func newContainerLifecycleCommands() []*cobra.Command {
+	var cmds []*cobra.Command
+	for _, v := range lifecycleVerbs {
+		cmd := &cobra.Command{
+			Use:   v.name + " [container]",
+			Short: v.containerShort,
+			Long:  v.containerLong,
+			Example: fmt.Sprintf(`  devcontainer-cli container %[1]s dc-python
+  devcontainer-cli container %[1]s --container myproject-postgres`, v.name),
+			Args:              cobra.MaximumNArgs(1),
+			ValidArgsFunction: completeContainerArg(v.complete),
+			SilenceUsage:      true,
+			RunE: func(cmd *cobra.Command, args []string) error {
+				return runContainerLifecycle(cmd, args, v)
+			},
+		}
+		addContainerFlagFiltered(cmd, v.complete)
+		cmds = append(cmds, cmd)
 	}
-	// start targets a stopped container, so complete only the stopped ones.
-	addContainerFlagFiltered(cmd, completeStoppedContainers)
-	return cmd
+	return cmds
 }
 
-func runStart(cmd *cobra.Command, args []string) error {
-	svc := service.LifecycleService{Report: ui.Console{}}
-	return runContainerOrProjectLifecycle(cmd, args, "start", svc.StartContainer)
-}
-
-func newStopCommand() *cobra.Command {
-	cmd := &cobra.Command{
-		Use:   "stop [container]",
-		Short: "Stop running containers (without removing them)",
-		Long: `devcontainer-cli container stop — stop running containers, leaving containers,
-volumes and networks in place so they can be resumed with 'container start'.
-
-Pass a container name (or --container) to stop that single container via
-'docker stop'. With no container target, wraps
-'docker compose -f .dc_<workspace>/build/docker-compose.yml stop' for the
-current project.
-
-Use 'workspace down' instead when you want to remove the project's containers,
-or 'container destroy' to remove an individual container.`,
-		Example: `  # Stop the current project's running containers
-  devcontainer-cli container stop
-
-  # Stop a specific running container by name or flag
-  devcontainer-cli container stop dc-python
-  devcontainer-cli container stop --container myproject-postgres`,
-		Args:              cobra.MaximumNArgs(1),
-		ValidArgsFunction: completeContainerArg(completeRunningContainers),
-		SilenceUsage:      true,
-		RunE:              runStop,
-	}
-	// stop targets a running container, so complete only the running ones.
-	addContainerFlagFiltered(cmd, completeRunningContainers)
-	return cmd
-}
-
-func runStop(cmd *cobra.Command, args []string) error {
-	svc := service.LifecycleService{Report: ui.Console{}}
-	return runContainerOrProjectLifecycle(cmd, args, "stop", svc.StopContainer)
-}
-
-func runContainerOrProjectLifecycle(cmd *cobra.Command, args []string, verb string, containerOp func(string) error) error {
+func runContainerLifecycle(cmd *cobra.Command, args []string, v lifecycleVerb) error {
 	containerName, err := resolveLifecycleContainer(cmd, args)
 	if err != nil {
 		return err
 	}
-	if containerName != "" {
-		if err := containerOp(containerName); err != nil {
-			return err
-		}
-		ui.Done()
-		return nil
+	if containerName == "" {
+		return fmt.Errorf("no container given: pass its name or --container; to %s the current project's stack run 'devcontainer-cli workspace %s'", v.name, v.name)
 	}
-	return runLifecycle(verb)
+	if err := v.containerOp(service.LifecycleService{Report: ui.Console{}}, containerName); err != nil {
+		return err
+	}
+	ui.Done()
+	return nil
 }
 
 func resolveLifecycleContainer(cmd *cobra.Command, args []string) (string, error) {

@@ -182,7 +182,7 @@ func TestFormatUpdateWarnings(t *testing.T) {
 	if len(warnings) != 2 {
 		t.Fatalf("expected 2 warnings, got %v", warnings)
 	}
-	if !strings.Contains(warnings[0], "devcontainer-cli config upgrade-cli") {
+	if !strings.Contains(warnings[0], "devcontainer-cli system upgrade") {
 		t.Errorf("missing upgrade hint in %q", warnings[0])
 	}
 	if !strings.Contains(warnings[1], "npx skills add") && !strings.Contains(warnings[1], "codeload.github.com") {

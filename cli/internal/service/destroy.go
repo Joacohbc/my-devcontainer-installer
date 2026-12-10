@@ -66,7 +66,7 @@ func (s DestroyService) removeSSHConfigBlock(workspace string) {
 // removeManagedSSH prunes the managed SSH state of one target: its Host block
 // and the host keys pinned for the address that block dialed. Doing both here is
 // what stops a destroyed target from leaving an orphaned key behind until the
-// next 'config clean ssh'. The address must be read before the block goes.
+// next 'system clean ssh'. The address must be read before the block goes.
 func (s DestroyService) removeManagedSSH(kind sshdefaults.Kind, ref string) {
 	if ref == "" {
 		return

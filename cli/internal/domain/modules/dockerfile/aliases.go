@@ -14,7 +14,7 @@ const BakedAliasFile = ".devcontainer_aliases.sh"
 // `aliases` shared volume is mounted, the entrypoint symlinks it into that
 // volume so it persists across every container; its contents come from the CLI
 // config (`config alias set`), pushed into the volume with
-// `config volume sync aliases`. It is sourced AFTER BakedAliasFile so user
+// `volume sync aliases`. It is sourced AFTER BakedAliasFile so user
 // definitions win.
 const UserAliasFile = ".alias.sh"
 

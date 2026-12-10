@@ -17,9 +17,6 @@ import (
 type PruneService struct {
 	Report Reporter
 	Prompt Prompter
-	// IncludeSharedVolumes allows reusable per-module shared volumes
-	// (devcontainer-vol-*) to be selected for removal.
-	IncludeSharedVolumes bool
 }
 
 type CleanOptions struct {
@@ -690,7 +687,7 @@ func (s PruneService) collectCleanTargets(opts CleanOptions) cleanTargets {
 	targets.images, targets.anyImages = s.SelectImages(opts.All)
 	if existsWs, existsCnt, existsRemoteCnt, err := sshSvc.LiveTargetPredicates(); err == nil {
 		// No per-item picker here, so unverified --via blocks are left out —
-		// run 'config clean ssh' directly to review/remove those.
+		// run 'system clean ssh' directly to review/remove those.
 		targets.ssh, _, _, _ = sshSvc.PruneManagedBlocks(existsWs, existsCnt, existsRemoteCnt, true)
 	}
 	targets.networks, targets.anyNetworks = s.SelectNetworks(opts.All)
@@ -790,7 +787,7 @@ func (s PruneService) removeCleanTargets(t cleanTargets) (removedTotal, failedTo
 	return removedTotal, failedTotal
 }
 
-// RunClean drives bare devcontainer-cli config clean.
+// RunClean drives bare devcontainer-cli system clean.
 func (s PruneService) RunClean(opts CleanOptions) error {
 	if opts.All || opts.Yes || !opts.Interactive || s.Prompt == nil {
 		return s.CleanAll(opts)
@@ -987,7 +984,7 @@ func (s PruneService) confirmNamedImages(opts CleanOptions, named []LocalImage) 
 		return nil, nil
 	}
 	if opts.DryRun || !opts.Interactive || s.Prompt == nil {
-		s.Report.Info("Keeping %d named image(s); remove one explicitly with 'devcontainer-cli config clean images <ref>' or 'devcontainer-cli image remove <name>'.", len(named))
+		s.Report.Info("Keeping %d named image(s); remove one explicitly with 'devcontainer-cli system clean images <ref>' or 'devcontainer-cli image remove <name>'.", len(named))
 		return nil, nil
 	}
 	s.Report.Warn("\nNamed images (reusable 'image' definitions) not used by any container (%d):", len(named))
@@ -1026,7 +1023,7 @@ func ownedImageIDs() map[string]bool {
 // projects (the devcontainer-cli/ namespace) and untagged leftovers, and only
 // those this registry built (see ownedImageIDs). A pulled
 // prebuilt image (ghcr.io/...) also carries the managed label, but it is only
-// ever removed by an explicit 'config clean images'.
+// ever removed by an explicit 'system clean images'.
 func collectableImage(img LocalImage) bool {
 	return domain.IsLocalImage(img.Ref) || img.removeArg() == img.ID
 }
@@ -1210,23 +1207,27 @@ func listCliVolumes(unusedOnly bool) []LocalVolume {
 }
 
 func (s PruneService) SelectVolumes(all bool) (toRemove []LocalVolume, anyExist bool) {
-	volumes := s.filterSharedVolumes(listCliVolumes(false))
+	volumes := keepSweepableVolumes(listCliVolumes(false), all)
 	if len(volumes) == 0 {
 		return nil, false
 	}
 	if all {
 		return volumes, true
 	}
-	return s.filterSharedVolumes(listCliVolumes(true)), true
+	return keepSweepableVolumes(listCliVolumes(true), false), true
 }
 
-func (s PruneService) filterSharedVolumes(volumes []LocalVolume) []LocalVolume {
-	if s.IncludeSharedVolumes {
-		return volumes
-	}
+// keepSweepableVolumes drops what a clean sweep must leave alone: shared
+// per-module volumes always (only 'volume remove' deletes them), and the router's
+// certificate volumes unless every managed volume was asked for.
+func keepSweepableVolumes(volumes []LocalVolume, includeRouter bool) []LocalVolume {
 	var out []LocalVolume
 	for _, v := range volumes {
-		if types.IsSharedVolumeName(v.Name) || v.Name == domain.RouterDataVolumeName || v.Name == domain.RouterConfigVolumeName {
+		if types.IsSharedVolumeName(v.Name) {
+			continue
+		}
+		isRouter := v.Name == domain.RouterDataVolumeName || v.Name == domain.RouterConfigVolumeName
+		if isRouter && !includeRouter {
 			continue
 		}
 		out = append(out, v)

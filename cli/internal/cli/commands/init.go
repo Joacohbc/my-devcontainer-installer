@@ -31,6 +31,5 @@ To detect the project stack and generate everything without questions, use
 	}
 
 	addGenerateFlags(cmd)
-	_ = cmd.Flags().MarkHidden(flagVersion)
 	return cmd
 }

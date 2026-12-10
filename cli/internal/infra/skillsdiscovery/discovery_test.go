@@ -34,7 +34,7 @@ func TestIsSupportedNodeVersion(t *testing.T) {
 }
 
 func TestErrNodeRequirementMessage(t *testing.T) {
-	expectedSub := "requires Node >= 22.20 on the host; or add a single skill with 'config skill add <id> --ref <source> --skill <name>'"
+	expectedSub := "requires Node >= 22.20 on the host; or add a single skill with 'skill add <id> --ref <source> --skill <name>'"
 	if !strings.Contains(ErrNodeRequirement.Error(), expectedSub) {
 		t.Errorf("ErrNodeRequirement = %q, want substring %q", ErrNodeRequirement.Error(), expectedSub)
 	}

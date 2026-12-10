@@ -195,7 +195,7 @@ func TestSharedVolumeService_ListCreateClean(t *testing.T) {
 		t.Error("expected error for unknown volume id")
 	}
 
-	dryRemoved, err := svc.Clean([]string{"java"}, CleanOptions{DryRun: true, Interactive: false})
+	dryRemoved, err := svc.Remove([]string{"java"}, CleanOptions{DryRun: true, Interactive: false})
 	if err != nil {
 		t.Fatalf("Clean dry-run: %v", err)
 	}
@@ -206,11 +206,11 @@ func TestSharedVolumeService_ListCreateClean(t *testing.T) {
 		t.Error("dry-run must not invoke docker volume rm")
 	}
 
-	if _, err := svc.Clean([]string{"java"}, CleanOptions{Interactive: false, Yes: false}); err == nil {
+	if _, err := svc.Remove([]string{"java"}, CleanOptions{Interactive: false, Yes: false}); err == nil {
 		t.Error("expected error in non-interactive mode without --yes")
 	}
 
-	removed, err := svc.Clean([]string{"java", "java"}, CleanOptions{Yes: true, Interactive: false})
+	removed, err := svc.Remove([]string{"java", "java"}, CleanOptions{Yes: true, Interactive: false})
 	if err != nil {
 		t.Fatalf("Clean --yes: %v", err)
 	}
@@ -605,8 +605,8 @@ func TestEnsureComposeSharedVolumesFailureNamesRecoveryCommand(t *testing.T) {
 	defer useFakeDocker(runner)()
 
 	err := EnsureComposeSharedVolumes(writeComposeFile(t, composeWithSharedVolumes))
-	if err == nil || !strings.Contains(err.Error(), "devcontainer-cli config volume create java") {
-		t.Fatalf("want error naming 'devcontainer-cli config volume create java', got %v", err)
+	if err == nil || !strings.Contains(err.Error(), "devcontainer-cli volume create java") {
+		t.Fatalf("want error naming 'devcontainer-cli volume create java', got %v", err)
 	}
 }
 

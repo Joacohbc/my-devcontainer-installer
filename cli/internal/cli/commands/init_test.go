@@ -10,8 +10,8 @@ func TestInitCommand_IsTheWizard(t *testing.T) {
 	if err := cmd.Args(cmd, []string{"./dir"}); err == nil {
 		t.Fatal("init must reject positional arguments")
 	}
-	if !cmd.Flags().Lookup(flagVersion).Hidden {
-		t.Error("--version is a root concern and must stay hidden on init")
+	if cmd.Flags().Lookup(flagVersion) != nil {
+		t.Error("--version is a root concern and must not be declared on init")
 	}
 	for _, f := range []string{flagMode, flagModules, flagServices, flagProfile, flagSkills, flagBuild} {
 		if cmd.Flags().Lookup(f) == nil {

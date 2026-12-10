@@ -107,7 +107,7 @@ func FormatUpdateWarnings(status UpdateStatus) []string {
 	var warnings []string
 	if status.CLIOutdated {
 		warnings = append(warnings, fmt.Sprintf(
-			"CLI update available: %s -> %s (run 'devcontainer-cli config upgrade-cli')",
+			"CLI update available: %s -> %s (run 'devcontainer-cli system upgrade')",
 			status.CurrentCLI, status.LatestCLI,
 		))
 	}

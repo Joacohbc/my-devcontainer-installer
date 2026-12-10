@@ -161,7 +161,7 @@ func TestStatusJSON_UnknownContainerIsNotFound(t *testing.T) {
 
 func TestLsRejectsJSONWithLong(t *testing.T) {
 	root := NewRootCommand("test")
-	root.SetArgs([]string{"inspect", "ls", "--json", "-l"})
+	root.SetArgs([]string{"access", "files", "--json", "-l"})
 	if err := root.Execute(); err == nil {
 		t.Fatal("expected --json and --long to be rejected together")
 	}

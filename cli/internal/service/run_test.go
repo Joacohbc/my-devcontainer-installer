@@ -363,8 +363,8 @@ func TestRunFailsWhenSharedVolumeCannotBeCreated(t *testing.T) {
 		Image:         "img",
 		SharedVolumes: []string{"java"},
 	})
-	if err == nil || !strings.Contains(err.Error(), "devcontainer-cli config volume create java") {
-		t.Fatalf("want error naming 'devcontainer-cli config volume create java', got %v", err)
+	if err == nil || !strings.Contains(err.Error(), "devcontainer-cli volume create java") {
+		t.Fatalf("want error naming 'devcontainer-cli volume create java', got %v", err)
 	}
 	for _, call := range runner.calls {
 		if slices.Contains(call, "-d") {

@@ -35,7 +35,7 @@ container, 'config' for global settings.`,
 
   # Work inside it
   devcontainer-cli agent exec -- go test ./...
-  devcontainer-cli inspect ls /home/devuser --json
+  devcontainer-cli access files /home/devuser --json
 
   # Tear it down
   devcontainer-cli agent destroy --yes`,
@@ -363,7 +363,7 @@ Pass -c, --container to instead tear down a standalone or temporal container tha
 isn't part of a workspace project.
 
 Nothing outside this project is touched. Sweeping every managed resource on
-the machine is a human decision: 'config clean all' does it, with its own
+the machine is a human decision: 'system clean all' does it, with its own
 confirmations.
 
 Because it is irreversible it requires --yes. Preview with --dry-run first.`,

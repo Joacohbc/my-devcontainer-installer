@@ -46,7 +46,7 @@ const (
 var CLIVersion = "dev"
 
 // LabelSharedVolume marks a reusable per-module shared volume so prune and
-// `config volume` can identify and protect it.
+// `volume` can identify and protect it.
 const LabelSharedVolume = LabelNamespace + ".shared-volume"
 const SchemaVersion = "1"
 

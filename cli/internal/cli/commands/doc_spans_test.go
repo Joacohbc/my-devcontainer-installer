@@ -15,6 +15,15 @@ var retiredCommands = []string{
 	"agent ssh",
 	"config shared",
 	"image update",
+	"config alias unset",
+	"config builder",
+	"config clean",
+	"config skill",
+	"config upgrade-cli",
+	"config volume",
+	"inspect ls",
+	"route ls",
+	"route rm",
 }
 
 func isRetired(span string) bool {

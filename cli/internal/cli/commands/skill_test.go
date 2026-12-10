@@ -20,7 +20,7 @@ import (
 // so a caller only has to set the flags a given test cares about.
 func newTestConfigSkillAddCmd(t *testing.T) *cobra.Command {
 	t.Helper()
-	cmd := newConfigSkillAddCommand()
+	cmd := newSkillAddCommand()
 	if err := cmd.Flags().Set("no-interactive", "true"); err != nil {
 		t.Fatal(err)
 	}
@@ -135,7 +135,7 @@ func TestRunConfigSkillRemove_DeletesUserSkill(t *testing.T) {
 		t.Fatalf("add: %v", err)
 	}
 
-	rmCmd := newConfigSkillRemoveCommand()
+	rmCmd := newSkillRemoveCommand()
 	rmCmd.Flags().Set("yes", "true")
 	if err := runConfigSkillRemove(rmCmd, []string{"my-skill"}); err != nil {
 		t.Fatalf("runConfigSkillRemove: %v", err)
@@ -147,7 +147,7 @@ func TestRunConfigSkillRemove_DeletesUserSkill(t *testing.T) {
 
 func TestRunConfigSkillRemove_RefusesBuiltin(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	rmCmd := newConfigSkillRemoveCommand()
+	rmCmd := newSkillRemoveCommand()
 	rmCmd.Flags().Set("yes", "true")
 	if err := runConfigSkillRemove(rmCmd, []string{"pdf"}); err == nil {
 		t.Fatal("expected an error removing a built-in skill")
@@ -162,7 +162,7 @@ func TestRunConfigSkillRemove_RequiresConfirmationNonInteractive(t *testing.T) {
 		t.Fatalf("add: %v", err)
 	}
 
-	rmCmd := newConfigSkillRemoveCommand()
+	rmCmd := newSkillRemoveCommand()
 	rmCmd.Flags().Set("no-interactive", "true")
 	if err := runConfigSkillRemove(rmCmd, []string{"my-skill"}); err == nil {
 		t.Fatal("expected an error without --yes in non-interactive mode")
@@ -174,7 +174,7 @@ func TestRunConfigSkillRemove_RequiresConfirmationNonInteractive(t *testing.T) {
 
 func TestRunConfigSkillRemove_UnknownUserSkillFails(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	rmCmd := newConfigSkillRemoveCommand()
+	rmCmd := newSkillRemoveCommand()
 	rmCmd.Flags().Set("yes", "true")
 	if err := runConfigSkillRemove(rmCmd, []string{"no-such-skill"}); err == nil {
 		t.Fatal("expected an error for an id that names no user-defined skill")
@@ -182,23 +182,23 @@ func TestRunConfigSkillRemove_UnknownUserSkillFails(t *testing.T) {
 }
 
 func TestConfigSkillInstall_DocumentedAndRegistered(t *testing.T) {
-	cmd := newConfigSkillInstallCommand()
+	cmd := newSkillInstallCommand()
 	if cmd.Short == "" {
-		t.Error("config skill install has no Short")
+		t.Error("skill install has no Short")
 	}
 	if strings.HasSuffix(cmd.Short, ".") {
-		t.Errorf("config skill install Short should not end with a period: %q", cmd.Short)
+		t.Errorf("skill install Short should not end with a period: %q", cmd.Short)
 	}
 	if cmd.Long == "" {
-		t.Error("config skill install has no Long")
+		t.Error("skill install has no Long")
 	}
 	if cmd.Example == "" {
-		t.Error("config skill install has no Example")
+		t.Error("skill install has no Example")
 	}
 
 	for _, flagName := range []string{"all", "image", "dir", "no-interactive"} {
 		if cmd.Flags().Lookup(flagName) == nil {
-			t.Errorf("config skill install missing --%s", flagName)
+			t.Errorf("skill install missing --%s", flagName)
 		}
 	}
 }
@@ -219,7 +219,7 @@ func TestRunConfigSkillInstall_ExplicitSkill_InvokesDockerRun(t *testing.T) {
 		docker.ResetDockerCache()
 	})
 
-	cmd := newConfigSkillInstallCommand()
+	cmd := newSkillInstallCommand()
 	cmd.Flags().Set("dir", t.TempDir())
 	cmd.Flags().Set("no-interactive", "true")
 
@@ -241,7 +241,7 @@ func TestRunConfigSkillInstall_ExplicitSkill_InvokesDockerRun(t *testing.T) {
 }
 
 func TestRunConfigSkillInstall_UnknownSkill_Fails(t *testing.T) {
-	cmd := newConfigSkillInstallCommand()
+	cmd := newSkillInstallCommand()
 	cmd.Flags().Set("no-interactive", "true")
 
 	err := runConfigSkillInstall(cmd, []string{"unknown-xyz"})
@@ -254,7 +254,7 @@ func TestRunConfigSkillInstall_UnknownSkill_Fails(t *testing.T) {
 }
 
 func TestRunConfigSkillInstall_NonInteractiveNoSkills_FailsActionable(t *testing.T) {
-	cmd := newConfigSkillInstallCommand()
+	cmd := newSkillInstallCommand()
 	cmd.Flags().Set("dir", t.TempDir())
 	cmd.Flags().Set("no-interactive", "true")
 
@@ -276,7 +276,7 @@ func TestRunConfigSkillInstall_AllFlag(t *testing.T) {
 		docker.ResetDockerCache()
 	})
 
-	cmd := newConfigSkillInstallCommand()
+	cmd := newSkillInstallCommand()
 	cmd.Flags().Set("all", "true")
 	cmd.Flags().Set("dir", t.TempDir())
 	cmd.Flags().Set("no-interactive", "true")
@@ -292,7 +292,7 @@ func TestRunConfigSkillInstall_AllFlag(t *testing.T) {
 }
 
 func TestCompleteInstallSkillArgs(t *testing.T) {
-	cmd := newConfigSkillInstallCommand()
+	cmd := newSkillInstallCommand()
 	completions, _ := completeInstallSkillArgs(cmd, []string{"agent-browser"}, "")
 	if slices.Contains(completions, "agent-browser") {
 		t.Error("already passed skill agent-browser should not be in completions")
@@ -303,7 +303,7 @@ func TestCompleteInstallSkillArgs(t *testing.T) {
 }
 
 func TestRunConfigSkillInstall_ExplicitSkillsAndAll_Fails(t *testing.T) {
-	cmd := newConfigSkillInstallCommand()
+	cmd := newSkillInstallCommand()
 	cmd.Flags().Set("all", "true")
 	cmd.Flags().Set("dir", t.TempDir())
 	cmd.Flags().Set("no-interactive", "true")
@@ -318,7 +318,7 @@ func TestRunConfigSkillInstall_ExplicitSkillsAndAll_Fails(t *testing.T) {
 }
 
 func TestRunConfigSkillInstall_InvalidDir_Fails(t *testing.T) {
-	cmd := newConfigSkillInstallCommand()
+	cmd := newSkillInstallCommand()
 	cmd.Flags().Set("dir", filepath.Join(t.TempDir(), "nonexistent-dir"))
 	cmd.Flags().Set("no-interactive", "true")
 
@@ -340,7 +340,7 @@ func TestRunConfigSkillInstall_CustomImage_PassedToRunner(t *testing.T) {
 		docker.ResetDockerCache()
 	})
 
-	cmd := newConfigSkillInstallCommand()
+	cmd := newSkillInstallCommand()
 	cmd.Flags().Set("dir", t.TempDir())
 	cmd.Flags().Set("no-interactive", "true")
 	cmd.Flags().Set("image", "custom-registry.io/custom-utils:v1")
@@ -373,7 +373,7 @@ func TestRunConfigSkillInstall_ProjectConfig_DefaultsToConfiguredSkills(t *testi
 		t.Fatalf("write config: %v", err)
 	}
 
-	cmd := newConfigSkillInstallCommand()
+	cmd := newSkillInstallCommand()
 	cmd.Flags().Set("dir", tempDir)
 	cmd.Flags().Set("no-interactive", "true")
 
@@ -601,7 +601,7 @@ func TestRunConfigSkillAdd_Discovery_UnknownPick_Fails(t *testing.T) {
 
 func TestRunConfigSkillAdd_Discovery_SingleSkillNoPrompt(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	cmd := newConfigSkillAddCommand() // interactive mode (no-interactive is false)
+	cmd := newSkillAddCommand() // interactive mode (no-interactive is false)
 
 	singlePayload := &skillsdiscovery.DiscoveredRaw{
 		RawJSON: []byte(`[{"name":"solo","status":"installed","source":"owner/repo","path":"/tmp/test/.claude/skills/solo"}]`),
@@ -672,7 +672,7 @@ func TestRunConfigSkillAdd_Discovery_SingleSkillNonInteractive(t *testing.T) {
 
 func TestRunConfigSkillAdd_Discovery_MultiselectPrompt(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	cmd := newConfigSkillAddCommand() // interactive mode
+	cmd := newSkillAddCommand() // interactive mode
 
 	oldFactory := configSkillServiceFactory
 	configSkillServiceFactory = func() service.ConfigService {
@@ -749,7 +749,7 @@ func TestRunConfigSkillAdd_Discovery_NodeRequirementError(t *testing.T) {
 		return service.ConfigService{
 			Report: console,
 			DiscoveryRunner: &fakeDiscoveryRunner{
-				err: fmt.Errorf("requires Node >= 22.20 on the host; or add a single skill with 'config skill add <id> --ref <source> --skill <name>'"),
+				err: fmt.Errorf("requires Node >= 22.20 on the host; or add a single skill with 'skill add <id> --ref <source> --skill <name>'"),
 			},
 		}
 	}
@@ -759,7 +759,7 @@ func TestRunConfigSkillAdd_Discovery_NodeRequirementError(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error when Node requirement is not met")
 	}
-	expected := "requires Node >= 22.20 on the host; or add a single skill with 'config skill add <id> --ref <source> --skill <name>'"
+	expected := "requires Node >= 22.20 on the host; or add a single skill with 'skill add <id> --ref <source> --skill <name>'"
 	if !strings.Contains(err.Error(), expected) {
 		t.Errorf("expected error %q, got %q", expected, err.Error())
 	}

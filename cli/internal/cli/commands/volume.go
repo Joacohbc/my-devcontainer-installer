@@ -10,11 +10,11 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func newConfigVolumeCommand() *cobra.Command {
+func newVolumeCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "volume",
 		Short: "Manage reusable per-module shared Docker volumes",
-		Long: `devcontainer-cli config volume — list, create, clean, sync, back up and restore
+		Long: `devcontainer-cli volume — list, create, remove, sync, back up and restore
 reusable per-module shared Docker volumes (` + types.SharedVolumePrefix + `<id>).
 
 Each Dockerfile module can declare a shared volume for its configuration or
@@ -25,22 +25,22 @@ for ~/.claude and ~/.claude.json). Volumes are mounted only when opted in with
 Subcommands:
   list                 List all catalog shared volumes and their Docker status.
   create               Create one or more shared volumes in Docker.
-  clean                Remove shared volumes from Docker.
+  remove               Remove shared volumes from Docker.
   sync                 Seed shared volumes from this machine's tool configs.
   backup               Back up shared volumes to a zip file.
-  restore              Restore shared volumes from a zip made by 'config volume backup'.`,
-		Example: `  devcontainer-cli config volume list
-  devcontainer-cli config volume create java claude-code
-  devcontainer-cli config volume create --all
-  devcontainer-cli config volume clean java --yes
-  devcontainer-cli config volume sync
-  devcontainer-cli config volume backup -o shared-volumes-backup.zip
-  devcontainer-cli config volume restore shared-volumes-backup.zip`,
+  restore              Restore shared volumes from a zip made by 'volume backup'.`,
+		Example: `  devcontainer-cli volume list
+  devcontainer-cli volume create java claude-code
+  devcontainer-cli volume create --all
+  devcontainer-cli volume remove java --yes
+  devcontainer-cli volume sync
+  devcontainer-cli volume backup -o shared-volumes-backup.zip
+  devcontainer-cli volume restore shared-volumes-backup.zip`,
 		SilenceUsage: true,
 	}
 	cmd.AddCommand(newVolumeListCommand())
 	cmd.AddCommand(newVolumeCreateCommand())
-	cmd.AddCommand(newVolumeCleanCommand())
+	cmd.AddCommand(newVolumeRemoveCommand())
 	cmd.AddCommand(newVolumeSyncCommand())
 	cmd.AddCommand(newVolumeBackupCommand())
 	cmd.AddCommand(newVolumeRestoreCommand())
@@ -51,8 +51,8 @@ func newVolumeListCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:          "list",
 		Short:        "List reusable per-module shared volumes",
-		Long:         `devcontainer-cli config volume list — print every module shared volume in the catalog, its category, Docker state, owning modules, and home targets.`,
-		Example:      `  devcontainer-cli config volume list`,
+		Long:         `devcontainer-cli volume list — print every module shared volume in the catalog, its category, Docker state, owning modules, and home targets.`,
+		Example:      `  devcontainer-cli volume list`,
 		Args:         cobra.NoArgs,
 		SilenceUsage: true,
 		RunE:         runVolumeList,
@@ -91,13 +91,13 @@ func newVolumeCreateCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "create [volume...]",
 		Short: "Create reusable per-module shared volumes in Docker",
-		Long: `devcontainer-cli config volume create — create one or more reusable module
+		Long: `devcontainer-cli volume create — create one or more reusable module
 shared volumes (` + types.SharedVolumePrefix + `<id>) in Docker.
 
 Pass one or more volume IDs, --all to create every catalog volume, or run
 interactively with no arguments to pick from a checklist.`,
-		Example: `  devcontainer-cli config volume create java claude-code
-  devcontainer-cli config volume create --all`,
+		Example: `  devcontainer-cli volume create java claude-code
+  devcontainer-cli volume create --all`,
 		SilenceUsage:      true,
 		ValidArgsFunction: staticCompletion(catalog.SharedVolumeIDs()...),
 		RunE:              runVolumeCreate,
@@ -131,21 +131,21 @@ func runVolumeCreate(cmd *cobra.Command, args []string) error {
 	return nil
 }
 
-func newVolumeCleanCommand() *cobra.Command {
+func newVolumeRemoveCommand() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "clean [volume...]",
+		Use:   "remove [volume...]",
 		Short: "Remove reusable per-module shared volumes from Docker",
-		Long: `devcontainer-cli config volume clean — remove one or more reusable module
+		Long: `devcontainer-cli volume remove — remove one or more reusable module
 shared volumes (` + types.SharedVolumePrefix + `<id>) from Docker.
 
 Pass one or more volume IDs, --all to target every existing shared volume, or
 run interactively with no arguments to pick from existing volumes.`,
-		Example: `  devcontainer-cli config volume clean java --yes
-  devcontainer-cli config volume clean --all --dry-run
-  devcontainer-cli config volume clean --all --yes`,
+		Example: `  devcontainer-cli volume remove java --yes
+  devcontainer-cli volume remove --all --dry-run
+  devcontainer-cli volume remove --all --yes`,
 		SilenceUsage:      true,
 		ValidArgsFunction: staticCompletion(catalog.SharedVolumeIDs()...),
-		RunE:              runVolumeClean,
+		RunE:              runVolumeRemove,
 	}
 	cmd.Flags().BoolP("all", "a", false, "Target all existing shared volumes")
 	cmd.Flags().Bool("dry-run", false, "List shared volumes that would be removed without executing")
@@ -154,12 +154,12 @@ run interactively with no arguments to pick from existing volumes.`,
 	return cmd
 }
 
-func runVolumeClean(cmd *cobra.Command, args []string) error {
+func runVolumeRemove(cmd *cobra.Command, args []string) error {
 	all, _ := cmd.Flags().GetBool("all")
 	dryRun, _ := cmd.Flags().GetBool("dry-run")
 	interactive := interactiveFlag(cmd)
 
-	ids, err := resolveVolumeActionIDs(args, all, interactive, "clean", true)
+	ids, err := resolveVolumeActionIDs(args, all, interactive, "remove", true)
 	if err != nil {
 		return err
 	}
@@ -168,7 +168,7 @@ func runVolumeClean(cmd *cobra.Command, args []string) error {
 	}
 
 	svc := service.SharedVolumeService{Report: console, Prompt: console}
-	_, err = svc.Clean(ids, service.CleanOptions{
+	_, err = svc.Remove(ids, service.CleanOptions{
 		DryRun:      dryRun,
 		All:         all,
 		Yes:         yesFlag(cmd),
@@ -188,7 +188,7 @@ func resolveVolumeActionIDs(args []string, all, interactive bool, verb string, e
 		return catalog.SharedVolumeIDs(), nil
 	}
 	if !interactive {
-		return nil, fmt.Errorf("specify one or more volume IDs or pass --all (see 'devcontainer-cli config volume list')")
+		return nil, fmt.Errorf("specify one or more volume IDs or pass --all (see 'devcontainer-cli volume list')")
 	}
 
 	svc := service.SharedVolumeService{Report: console}
