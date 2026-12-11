@@ -237,8 +237,11 @@ func newProfileCreateCommand() *cobra.Command {
 It prompts for a profile id and label, opens the module picker so you can choose
 which Dockerfile modules the profile bundles, then lets you add your own scripts
 (copied into the profile, so it stays self-contained) and pick when each one
-runs. Saved as ~/.config/devcontainer-cli/profiles/<id>/profile.yml and committed
-to the configuration repository. Add services, volumes, env or an image by
+runs, and finally pick the agent skills the profile carries and how they
+install. Esc on any question or on the first step of either picker, and
+ctrl+c anywhere, cancel without saving; inside a picker esc goes back one
+step. Saved as ~/.config/devcontainer-cli/profiles/<id>/profile.yml and
+committed to the configuration repository. Add services, volumes, env or an image by
 editing that profile.yml. This is an interactive command: it cannot run
 with --no-interactive.`,
 		Example:      "  devcontainer-cli profile create",

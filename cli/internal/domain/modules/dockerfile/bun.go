@@ -3,10 +3,11 @@ package dockerfile
 import "github.com/joacohbc/my-devcontainer-installer/cli/internal/domain/types"
 
 var BunModule = &ModuleSpec{
-	ID:         types.ModuleBun,
-	Label:      "Bun",
-	Category:   types.CategoryRuntime,
-	UICategory: types.UICategoryLanguages,
+	ID:          types.ModuleBun,
+	Label:       "Bun",
+	Description: "Bun JavaScript runtime, bundler and package manager.",
+	Category:    types.CategoryRuntime,
+	UICategory:  types.UICategoryLanguages,
 	SharedVolume: func() *types.SharedVolumeSpec {
 		return &types.SharedVolumeSpec{
 			ID:       "bun",

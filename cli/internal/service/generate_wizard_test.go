@@ -24,10 +24,11 @@ func withEnvModule(t *testing.T) {
 	t.Helper()
 	original := catalog.DockerfileModules
 	catalog.DockerfileModules = append(append([]*dockerfile.ModuleSpec{}, original...), &dockerfile.ModuleSpec{
-		ID:         envModuleID,
-		Label:      "Test env module",
-		Category:   types.CategoryInfra,
-		UICategory: types.UICategoryDevTools,
+		ID:          envModuleID,
+		Label:       "Test env module",
+		Description: "Module declaring a runtime env var.",
+		Category:    types.CategoryInfra,
+		UICategory:  types.UICategoryDevTools,
 		RequiresEnv: []types.RequiredEnvVar{
 			{Name: "TEST_TOKEN", Prompt: "Test token (optional)"},
 		},

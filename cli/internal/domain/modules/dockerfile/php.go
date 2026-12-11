@@ -7,10 +7,11 @@ import (
 )
 
 var PhpModule = &ModuleSpec{
-	ID:         types.ModulePhp,
-	Label:      "PHP (with Composer, Ondřej PPA, Latest version)",
-	Category:   types.CategoryLang,
-	UICategory: types.UICategoryLanguages,
+	ID:          types.ModulePhp,
+	Label:       "PHP (with Composer, Ondřej PPA, Latest version)",
+	Description: "Latest PHP from the Ondřej PPA, optionally with Composer.",
+	Category:    types.CategoryLang,
+	UICategory:  types.UICategoryLanguages,
 	Options: []types.ModuleOption{
 		{
 			ID:      "composer",

@@ -7,10 +7,11 @@ import (
 )
 
 var HerdrModule = &ModuleSpec{
-	ID:         types.ModuleHerdr,
-	Label:      "Herdr (herdr.dev CLI agent)",
-	Category:   types.CategoryInfra,
-	UICategory: types.UICategoryAITools,
+	ID:          types.ModuleHerdr,
+	Label:       "Herdr (herdr.dev CLI agent)",
+	Description: "Herdr (herdr.dev), a terminal multiplexer for running and steering coding agents.",
+	Category:    types.CategoryInfra,
+	UICategory:  types.UICategoryAITools,
 	PostScriptFiles: func(opts map[string]any) []string {
 		return []string{"install-herdr.sh"}
 	},

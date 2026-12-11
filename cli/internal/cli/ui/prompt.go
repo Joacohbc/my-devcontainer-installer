@@ -4,8 +4,8 @@ import (
 	"errors"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/huh"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/huh/v2"
 	sv "github.com/joacohbc/my-devcontainer-installer/cli/internal/service"
 )
 
@@ -22,7 +22,7 @@ type formModel struct {
 func (m *formModel) Init() tea.Cmd { return m.form.Init() }
 
 func (m *formModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
-	if k, ok := msg.(tea.KeyMsg); ok && k.String() == "esc" {
+	if k, ok := msg.(tea.KeyPressMsg); ok && k.String() == "esc" {
 		m.cancelled = true
 		return m, tea.Quit
 	}
@@ -38,7 +38,7 @@ func (m *formModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, cmd
 }
 
-func (m *formModel) View() string { return m.form.View() }
+func (m *formModel) View() tea.View { return tea.NewView(m.form.View()) }
 
 // runOnce runs a one-off form and maps an abort/esc to ErrCancelled.
 func runOnce(f *huh.Form) error {
@@ -46,6 +46,7 @@ func runOnce(f *huh.Form) error {
 	time.Sleep(50 * time.Millisecond)
 
 	m := &formModel{form: f}
+	settleColours()
 	finalModel, err := tea.NewProgram(m).Run()
 	if err != nil {
 		return err

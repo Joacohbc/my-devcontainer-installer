@@ -13,11 +13,12 @@ const androidCmdlineToolsBuild = "11076708"
 const androidSdkRoot = "/opt/android-sdk"
 
 var AndroidSdkModule = &ModuleSpec{
-	ID:         types.ModuleAndroidSdk,
-	Label:      "Android SDK (cmdline-tools, platform-tools/adb, platform + build-tools)",
-	Category:   types.CategoryLang,
-	UICategory: types.UICategoryDevTools,
-	Requires:   []types.ModuleID{types.ModuleJavaTemurin},
+	ID:          types.ModuleAndroidSdk,
+	Label:       "Android SDK (cmdline-tools, platform-tools/adb, platform + build-tools)",
+	Description: "Android command-line SDK with adb, one platform and its build-tools, for building and debugging Android apps.",
+	Category:    types.CategoryLang,
+	UICategory:  types.UICategoryDevTools,
+	Requires:    []types.ModuleID{types.ModuleJavaTemurin},
 	Options: []types.ModuleOption{
 		{
 			ID:    "api",

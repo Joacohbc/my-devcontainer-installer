@@ -7,10 +7,11 @@ import (
 )
 
 var PythonModule = &ModuleSpec{
-	ID:         types.ModulePython,
-	Label:      "Python (python3 + pip, optional uv)",
-	Category:   types.CategoryLang,
-	UICategory: types.UICategoryLanguages,
+	ID:          types.ModulePython,
+	Label:       "Python (python3 + pip, optional uv)",
+	Description: "python3 and pip, optionally the uv package manager; caches can persist in a shared volume.",
+	Category:    types.CategoryLang,
+	UICategory:  types.UICategoryLanguages,
 	SharedVolume: func() *types.SharedVolumeSpec {
 		return &types.SharedVolumeSpec{
 			ID:       "python",

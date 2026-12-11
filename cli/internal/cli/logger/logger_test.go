@@ -3,7 +3,7 @@ package logger_test
 import (
 	"testing"
 
-	"github.com/charmbracelet/log"
+	"charm.land/log/v2"
 	"github.com/joacohbc/my-devcontainer-installer/cli/internal/cli/logger"
 )
 

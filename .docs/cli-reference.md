@@ -1416,7 +1416,7 @@ Create a devcontainer for the current project with the interactive wizard
 |---|---|---|---|---|
 | `--build` |  | bool | `false` | Run 'docker compose build/pull' after generating |
 | `--force` |  | bool | `false` | Overwrite existing files without prompting |
-| `--force-prompt` |  | bool | `false` | Prompt even if config file exists |
+| `--force-prompt` |  | bool | `false` | Open the wizard even if devcontainer.config.json exists (prefilled with its answers) |
 | `--forward-ports` |  | string | - | Ports 'access forward' tunnels when called with no argument (e.g. 3000,8080:80, reverse:5432 for a host port reachable inside the container); 'none' clears them |
 | `--image` |  | string | - | Image to run under mode=image: an image definition name (see 'image list'; a build definition must be built first, a remote one is pulled and verified) or a registry reference. Ignored for mode=custom, whose image is named by origin and content: devcontainer-cli/<profiles>-<hash> |
 | `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |

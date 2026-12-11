@@ -7,10 +7,11 @@ import (
 )
 
 var AntigravityCliModule = &ModuleSpec{
-	ID:         types.ModuleAntigravityCli,
-	Label:      "Antigravity CLI (native standalone installer)",
-	Category:   types.CategoryInfra,
-	UICategory: types.UICategoryAITools,
+	ID:          types.ModuleAntigravityCli,
+	Label:       "Antigravity CLI (native standalone installer)",
+	Description: "Google's Antigravity coding agent CLI; its config can persist in a shared volume.",
+	Category:    types.CategoryInfra,
+	UICategory:  types.UICategoryAITools,
 	PostScriptFiles: func(opts map[string]any) []string {
 		return []string{"install-antigravity.sh"}
 	},

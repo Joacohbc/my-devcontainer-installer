@@ -7,10 +7,11 @@ import (
 )
 
 var OpencodeModule = &ModuleSpec{
-	ID:         types.ModuleOpencode,
-	Label:      "OpenCode (opencode.ai installer)",
-	Category:   types.CategoryInfra,
-	UICategory: types.UICategoryAITools,
+	ID:          types.ModuleOpencode,
+	Label:       "OpenCode (opencode.ai installer)",
+	Description: "OpenCode open-source coding agent CLI.",
+	Category:    types.CategoryInfra,
+	UICategory:  types.UICategoryAITools,
 	PostScriptFiles: func(opts map[string]any) []string {
 		return []string{"install-opencode.sh"}
 	},

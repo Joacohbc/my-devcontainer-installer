@@ -10,6 +10,7 @@ import (
 var JavaTemurinModule = &ModuleSpec{
 	ID:           types.ModuleJavaTemurin,
 	Label:        "Java — Eclipse Temurin JDK + Maven",
+	Description:  "Eclipse Temurin JDK builds (pick one or more versions), optionally with Maven.",
 	Category:     types.CategoryLang,
 	UICategory:   types.UICategoryLanguages,
 	Conflicts:    []types.ModuleID{types.ModuleJavaOpenjdk},

@@ -7,10 +7,11 @@ import (
 )
 
 var GithubCliModule = &ModuleSpec{
-	ID:         types.ModuleGithubCli,
-	Label:      "GitHub CLI (gh)",
-	Category:   types.CategoryInfra,
-	UICategory: types.UICategoryDevTools,
+	ID:          types.ModuleGithubCli,
+	Label:       "GitHub CLI (gh)",
+	Description: "GitHub CLI (gh) for pull requests, issues and auth; its login can persist in a shared volume.",
+	Category:    types.CategoryInfra,
+	UICategory:  types.UICategoryDevTools,
 	SharedVolume: func() *types.SharedVolumeSpec {
 		return &types.SharedVolumeSpec{
 			ID:       "github-cli",

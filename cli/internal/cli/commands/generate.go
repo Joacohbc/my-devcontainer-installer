@@ -39,7 +39,7 @@ func addGenerateFlags(cmd *cobra.Command) {
 	addConfigFlags(cmd)
 	f := cmd.Flags()
 	addInteractiveFlag(cmd)
-	f.Bool(flagForcePrompt, false, "Prompt even if config file exists")
+	f.Bool(flagForcePrompt, false, "Open the wizard even if devcontainer.config.json exists (prefilled with its answers)")
 	f.Bool(flagForce, false, "Overwrite existing files without prompting")
 	addBuildFlag(cmd, false, "Run 'docker compose build/pull' after generating")
 }
@@ -232,6 +232,9 @@ func parseGenFlags(cmd *cobra.Command) (*genFlags, error) {
 		interactive: interactiveFlag(cmd),
 	}
 	g.forcePrompt, _ = f.GetBool(flagForcePrompt)
+	if g.forcePrompt && !g.interactive {
+		return nil, fmt.Errorf("--%s opens the wizard and cannot be combined with --%s; pass the answers as flags instead", flagForcePrompt, flagNoInteractive)
+	}
 	g.force, _ = f.GetBool(flagForce)
 	g.image, _ = f.GetString(flagImage)
 	g.workspace, _ = f.GetString(flagWorkspace)
@@ -328,6 +331,7 @@ func runGenerate(cmd *cobra.Command, _ []string) error {
 	}
 
 	svc := generateService()
+	svc.OverridingFlags = answerFlagsGiven(cmd)
 
 	// Stage 1: Load and configure options (via prompts if required)
 	config, err := initAndConfigure(cwd, flags, svc)
@@ -500,6 +504,23 @@ func postProcess(cwd string, config *types.DevcontainerConfig, result service.Ge
 		console.Info(upHint)
 	}
 	return nil
+}
+
+// answerFlags are the flags that set something the wizard also asks.
+var answerFlags = []string{
+	flagWorkspace, flagMode, flagProfile, flagImage, flagModules, flagServices,
+	flagPorts, flagVolumes, flagSharedVolumes, flagSkills, flagSkillsMode,
+}
+
+// answerFlagsGiven lists, in answerFlags order, the ones set on cmd's command line.
+func answerFlagsGiven(cmd *cobra.Command) []string {
+	var given []string
+	for _, name := range answerFlags {
+		if cmd.Flags().Changed(name) {
+			given = append(given, name)
+		}
+	}
+	return given
 }
 
 func generateService() service.GenerateService {

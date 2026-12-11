@@ -7,10 +7,11 @@ import (
 )
 
 var CCppModule = &ModuleSpec{
-	ID:         types.ModuleCCpp,
-	Label:      "C / C++ (GCC, Clang, CMake, GDB, build-essential)",
-	Category:   types.CategoryLang,
-	UICategory: types.UICategoryLanguages,
+	ID:          types.ModuleCCpp,
+	Label:       "C / C++ (GCC, Clang, CMake, GDB, build-essential)",
+	Description: "GCC, Clang, CMake, GDB and build-essential for compiling and debugging C and C++.",
+	Category:    types.CategoryLang,
+	UICategory:  types.UICategoryLanguages,
 	Context: func(opts map[string]any) *types.ContextSection {
 		return &types.ContextSection{
 			Title: "C / C++",

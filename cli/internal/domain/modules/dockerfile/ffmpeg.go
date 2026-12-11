@@ -7,10 +7,11 @@ import (
 )
 
 var FfmpegModule = &ModuleSpec{
-	ID:         types.ModuleFfmpeg,
-	Label:      "FFmpeg",
-	Category:   types.CategoryInfra,
-	UICategory: types.UICategoryDevTools,
+	ID:          types.ModuleFfmpeg,
+	Label:       "FFmpeg",
+	Description: "FFmpeg tools to record, convert and stream audio and video.",
+	Category:    types.CategoryInfra,
+	UICategory:  types.UICategoryDevTools,
 	Context: func(opts map[string]any) *types.ContextSection {
 		return &types.ContextSection{
 			Title: "FFmpeg",

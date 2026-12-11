@@ -2,6 +2,7 @@ package service
 
 import (
 	"fmt"
+	"maps"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -25,6 +26,13 @@ var modeChoiceLabels = map[string]string{
 	string(types.BuildModeImage):    "image — use a named image as-is, no build",
 }
 
+var modeChoiceDescriptions = map[string]string{
+	string(types.BuildModeCustom):   "Choose every language, tool and service yourself; the image is built on this machine.",
+	modeChoiceCustomFromProfile:     "Start with a profile's modules, skills and volumes pre-checked, then adjust them; built on this machine.",
+	string(types.BuildModeProfiles): "Pull the ready-made image published for a catalog profile: fastest start, but its modules are fixed.",
+	string(types.BuildModeImage):    "Run one of your own image definitions ('image create <name>') as it is; nothing is built.",
+}
+
 const (
 	stepKeyWorkspace     = "workspace"
 	stepKeyMode          = "mode"
@@ -38,6 +46,7 @@ const (
 	stepKeySharedVolumes = "sharedVolumes"
 	stepKeySkillsEnabled = "skillsEnabled"
 	stepKeySkillsMode    = "skillsMode"
+	stepKeyReview        = "review"
 )
 
 const (
@@ -99,21 +108,29 @@ func moduleOptionsOf(modules []types.SelectedModule, id string) map[string]any {
 	return map[string]any{}
 }
 
-func optionField(o types.ModuleOption, initial any) Field {
+func optionField(entryLabel string, o types.ModuleOption, initial any) Field {
+	field := optionKindField(o, initial)
+	field.Section = SectionOptions
+	field.Title = o.Label
+	field.Description = "Option of " + entryLabel + ". The pre-selected value is its default or your last answer."
+	return field
+}
+
+func optionKindField(o types.ModuleOption, initial any) Field {
 	switch o.Type {
 	case types.ModuleOptionMultiselect:
-		return Field{Kind: FieldMultiselect, Title: "  " + o.Label + ":", Choices: choicesFromOption(o), Initial: defaultStrings(initial)}
+		return Field{Kind: FieldMultiselect, Choices: choicesFromOption(o), Initial: defaultStrings(initial)}
 	case types.ModuleOptionConfirm:
 		// No is the wizard's answer to a yes/no it was told nothing about; an
 		// option that wants otherwise says so in its Default.
 		enabled, _ := initial.(bool)
-		return Field{Kind: FieldConfirm, Title: "  " + o.Label + "?", Initial: enabled}
+		return Field{Kind: FieldConfirm, Initial: enabled}
 	case types.ModuleOptionSelect:
 		s, _ := initial.(string)
-		return Field{Kind: FieldSelect, Title: "  " + o.Label + ":", Choices: choicesFromOption(o), Initial: s}
+		return Field{Kind: FieldSelect, Choices: choicesFromOption(o), Initial: s}
 	default:
 		s, _ := initial.(string)
-		return Field{Kind: FieldInput, Title: "  " + o.Label + ":", Initial: s}
+		return Field{Kind: FieldInput, Initial: s}
 	}
 }
 
@@ -154,7 +171,7 @@ func categoryChoices(c types.UICategory, mode types.BuildMode, selectedModules m
 				continue
 			}
 		}
-		choices = append(choices, Option{Value: e.ID, Label: e.Label})
+		choices = append(choices, Option{Value: e.ID, Label: e.Label, Description: e.Description})
 	}
 	return choices
 }
@@ -266,6 +283,9 @@ type wizardContext struct {
 	imageDefs []domain.ImageDef
 	// images checks that the picked definition can run (built or remote).
 	images ImageService
+	// overridingFlags are the flags that will override the answers after the
+	// review (see GenerateService.OverridingFlags).
+	overridingFlags []string
 }
 
 // loadImageDefs reads the user's image definitions; an unreadable directory
@@ -306,7 +326,36 @@ func (w wizardContext) steps(s *State) []Step {
 	}
 	steps = append(steps, w.skillSteps(s)...)
 	steps = append(steps, w.envSteps(s)...)
+	steps = append(steps, w.reviewStep())
 	return steps
+}
+
+// reviewDescription is the review's help: nothing is written until it is
+// confirmed, and any flags given on the command line still win.
+func (w wizardContext) reviewDescription() string {
+	description := "Nothing is written yet. Confirm to generate the devcontainer, or pick an answer to change it."
+	if len(w.overridingFlags) == 0 {
+		return description
+	}
+	flags := make([]string, len(w.overridingFlags))
+	for i, f := range w.overridingFlags {
+		flags[i] = "--" + f
+	}
+	return description + " The flags you passed (" + strings.Join(flags, ", ") + ") still override these answers."
+}
+
+// reviewStep closes the init wizard with the summary of every answer, where
+// the user confirms, cancels or goes back to edit one of them.
+func (w wizardContext) reviewStep() Step {
+	return Step{Key: stepKeyReview, Build: func(*State) Field {
+		return Field{
+			Kind:        FieldReview,
+			Section:     SectionReview,
+			Title:       "Review your devcontainer",
+			Description: w.reviewDescription(),
+			Initial:     ReviewConfirm,
+		}
+	}}
 }
 
 // parsePortsCSV splits a comma-separated list of docker port specs, trimming
@@ -329,14 +378,79 @@ func (w wizardContext) portsStep() Step {
 			initial = s.String(stepKeyPorts)
 		}
 		return Field{
-			Kind:    FieldInput,
-			Title:   "Ports to publish on the devcontainer (e.g. 8080:80,5432:5432 — bound to 127.0.0.1; empty for none):",
-			Initial: initial,
+			Kind:        FieldInput,
+			Section:     SectionContainer,
+			Title:       "Ports to publish",
+			Description: "Comma-separated, e.g. 8080:80,5432:5432. Bound to 127.0.0.1 unless you give an IP (IP:HOST:CONTAINER). Empty for none.",
+			Initial:     initial,
+			Preview:     previewPorts,
 			Validate: func(v string) error {
 				return domain.ValidatePortSpecs(parsePortsCSV(v))
 			},
 		}
 	}}
+}
+
+// previewPorts spells out each valid port spec of raw as it will be
+// published; specs still being typed are left out.
+func previewPorts(raw string) []string {
+	var lines []string
+	for _, spec := range parsePortsCSV(raw) {
+		b, err := domain.ParsePortSpec(spec)
+		if err != nil {
+			continue
+		}
+		lines = append(lines, describePortBinding(b))
+	}
+	return lines
+}
+
+func describePortBinding(b domain.PortBinding) string {
+	host := b.HostIP + ":" + b.HostPort
+	if b.HostPort == "" {
+		host = b.HostIP + ":<any free port>"
+	}
+	line := host + " (host) → " + b.ContainerPort + " (container)"
+	if b.Protocol != "" {
+		line += " " + b.Protocol
+	}
+	if !b.IsLoopback() {
+		line += " · reachable from other machines"
+	}
+	return line
+}
+
+// previewVolumes spells out each valid volume spec of raw as it will be
+// mounted; specs still being typed are left out.
+func previewVolumes(raw string) []string {
+	var lines []string
+	for _, spec := range parseVolumesCSV(raw) {
+		m, err := domain.ParseVolumeSpec(spec)
+		if err != nil {
+			continue
+		}
+		lines = append(lines, describeVolumeMount(m))
+	}
+	return lines
+}
+
+func describeVolumeMount(m domain.VolumeMount) string {
+	var line string
+	switch m.Kind {
+	case domain.VolumeAnonymous:
+		line = "anonymous volume → " + m.Target
+	case domain.VolumeBind:
+		line = "host path " + m.Source + " → " + m.Target
+	default:
+		line = "volume " + m.Source + " → " + m.Target
+	}
+	switch {
+	case m.Mode == "ro":
+		line += " (read-only)"
+	case m.Mode != "":
+		line += " (" + m.Mode + ")"
+	}
+	return line
 }
 
 // parseVolumesCSV splits a comma-separated list of docker volume specs,
@@ -363,9 +477,15 @@ func (w wizardContext) volumesStep() Step {
 			initial = s.String(stepKeyVolumes)
 		}
 		return Field{
-			Kind:    FieldInput,
-			Title:   "Extra volumes to mount on the devcontainer (e.g. myvol:/data,./cache:/cache — empty for none):",
-			Initial: initial,
+			Kind:        FieldInput,
+			Section:     SectionContainer,
+			Title:       "Extra volumes",
+			Description: "Comma-separated SOURCE:TARGET[:MODE], or a bare /TARGET for an anonymous volume. SOURCE is a volume name or a path starting with ., /, ~ or $; MODE is ro, rw, z, Z, cached, delegated, consistent or nocopy. E.g. myvol:/data,./cache:/cache:ro. Empty for none.",
+			Initial:     initial,
+			Preview:     previewVolumes,
+			Validate: func(v string) error {
+				return domain.ValidateVolumeSpecs(parseVolumesCSV(v))
+			},
 		}
 	}}
 }
@@ -374,6 +494,14 @@ func (w wizardContext) volumesStep() Step {
 // onto --shared-volumes and 'volume' arguments.
 func sharedVolumeChoiceLabel(sv types.SharedVolumeSpec) string {
 	return fmt.Sprintf("%s — %s (%s)", sv.ID, sv.Label, sv.Category)
+}
+
+func sharedVolumeChoiceDescription(sv types.SharedVolumeSpec) string {
+	targets := make([]string, len(sv.Entries))
+	for i, e := range sv.Entries {
+		targets[i] = "~/" + e.Target
+	}
+	return "Keeps " + strings.Join(targets, ", ") + " in the shared volume " + sv.ID + "."
 }
 
 // onlyAvailableSharedVolumes drops preselected ids the current modules no
@@ -397,7 +525,7 @@ func (w wizardContext) sharedVolumesStep(s *State) (Step, bool) {
 	return Step{Key: stepKeySharedVolumes, Build: func(st *State) Field {
 		opts := make([]Option, len(available))
 		for i, sv := range available {
-			opts[i] = Option{Value: sv.ID, Label: sharedVolumeChoiceLabel(sv)}
+			opts[i] = Option{Value: sv.ID, Label: sharedVolumeChoiceLabel(sv), Description: sharedVolumeChoiceDescription(sv)}
 		}
 		initial := onlyAvailableSharedVolumes(w.base.Compose.SharedVolumes, available)
 		if p, ok := w.pickedProfile(st); ok && st.String(stepKeyMode) == modeChoiceCustomFromProfile && len(p.SharedVolumes) > 0 {
@@ -407,10 +535,12 @@ func (w wizardContext) sharedVolumesStep(s *State) (Step, bool) {
 			initial = st.Strings(stepKeySharedVolumes)
 		}
 		return Field{
-			Kind:    FieldMultiselect,
-			Title:   "Mount reusable module shared volumes (caches & tool configs persisted across containers)?",
-			Choices: opts,
-			Initial: initial,
+			Kind:        FieldMultiselect,
+			Section:     SectionContainer,
+			Title:       "Shared volumes",
+			Description: "Caches and tool logins kept in volumes every one of your containers can mount, so they survive rebuilds and are shared across projects.",
+			Choices:     opts,
+			Initial:     initial,
 		}
 	}}, true
 }
@@ -422,9 +552,11 @@ func (w wizardContext) workspaceStep() Step {
 			initial = s.String(stepKeyWorkspace)
 		}
 		return Field{
-			Kind:    FieldInput,
-			Title:   "Workspace name (used as prefix for containers, network, volumes):",
-			Initial: initial,
+			Kind:        FieldInput,
+			Section:     SectionProject,
+			Title:       "Workspace name",
+			Description: "Prefixes this project's containers, network and volumes, so two projects never collide.",
+			Initial:     initial,
 			Validate: func(v string) error {
 				if !domain.IsValidDockerName(v) {
 					return fmt.Errorf("invalid Docker name (allowed: a-z A-Z 0-9 _ . -, ≤63 chars, start alphanumeric)")
@@ -446,7 +578,7 @@ func (w wizardContext) modeStep() Step {
 		}
 		choices := make([]Option, len(modeChoiceOrder))
 		for i, m := range modeChoiceOrder {
-			choices[i] = Option{Value: m, Label: modeChoiceLabels[m]}
+			choices[i] = Option{Value: m, Label: modeChoiceLabels[m], Description: modeChoiceDescriptions[m]}
 		}
 		// An existing project only ever persisted a real BuildMode, never the
 		// wizard-only "from a profile" choice, so re-entering the wizard starts
@@ -458,7 +590,14 @@ func (w wizardContext) modeStep() Step {
 		if s.Has(stepKeyMode) {
 			initial = s.String(stepKeyMode)
 		}
-		return Field{Kind: FieldSelect, Title: "Build mode:", Choices: choices, Initial: initial}
+		return Field{
+			Kind:        FieldSelect,
+			Section:     SectionProject,
+			Title:       "Build mode",
+			Description: "Where the container image comes from. It decides which of the next questions apply.",
+			Choices:     choices,
+			Initial:     initial,
+		}
 	}}
 }
 
@@ -471,7 +610,14 @@ func (w wizardContext) variantStep() Step {
 		if s.Has(stepKeyVariant) {
 			initial = s.String(stepKeyVariant)
 		}
-		return Field{Kind: FieldSelect, Title: "Profile:", Choices: ProfileChoices(domain.ProfileDirs()...), Initial: initial}
+		return Field{
+			Kind:        FieldSelect,
+			Section:     SectionProject,
+			Title:       "Profile",
+			Description: "The pre-built image to pull. Its modules are baked into the image, so they cannot be changed here.",
+			Choices:     ProfileChoices(domain.ProfileDirs()...),
+			Initial:     initial,
+		}
 	}}
 }
 
@@ -484,20 +630,39 @@ func (w wizardContext) profileStep() (Step, bool) {
 		return Step{}, false
 	}
 	return Step{Key: stepKeyProfile, Build: func(s *State) Field {
-		choices := []Option{{Value: "", Label: "(none — choose modules manually)"}}
+		choices := []Option{{Value: "", Label: "(none — choose modules manually)", Description: "Start with nothing checked, as in plain custom mode."}}
 		for _, p := range w.allProfiles {
 			label := p.ID
 			if len(p.Modules) > 0 {
 				label = fmt.Sprintf("%s (%s)", p.ID, strings.Join(p.Modules, ", "))
 			}
-			choices = append(choices, Option{Value: p.ID, Label: label})
+			choices = append(choices, Option{Value: p.ID, Label: label, Description: profileDescription(p)})
 		}
 		initial := ""
 		if s.Has(stepKeyProfile) {
 			initial = s.String(stepKeyProfile)
 		}
-		return Field{Kind: FieldSelect, Title: "Start from which profile?:", Choices: choices, Initial: initial}
+		return Field{
+			Kind:        FieldSelect,
+			Section:     SectionProject,
+			Title:       "Start from which profile?",
+			Description: "Pre-checks the profile's modules, skills and volumes; every one can still be changed afterwards.",
+			Choices:     choices,
+			Initial:     initial,
+		}
 	}}, true
+}
+
+// profileDescription is the hover help of a profile: its own label, else the
+// modules it bundles.
+func profileDescription(p catalog.Profile) string {
+	if p.Label != "" {
+		return p.Label
+	}
+	if len(p.Modules) > 0 {
+		return "Modules: " + strings.Join(p.Modules, ", ")
+	}
+	return "A profile with no modules."
 }
 
 func (w wizardContext) profileByID(id string) (catalog.Profile, bool) {
@@ -559,7 +724,7 @@ func (w wizardContext) categorySteps(s *State) []Step {
 			// Pre-select any module in this category that is required by an
 			// already selected module or service (e.g. codex-cli -> nodejs -> github-cli).
 			reqs := requiredModulesForSelected(w.selectedEntryIDs(s))
-			for reqID := range reqs {
+			for _, reqID := range slices.Sorted(maps.Keys(reqs)) {
 				if spec := catalog.GetDockerfileModule(reqID); spec != nil && spec.UICategory == category {
 					if !slices.Contains(initial, string(reqID)) {
 						initial = append(initial, string(reqID))
@@ -567,15 +732,21 @@ func (w wizardContext) categorySteps(s *State) []Step {
 				}
 			}
 
-			return Field{
-				Kind:    FieldMultiselect,
-				Title:   types.UICategoryLabels[category] + " (Space to select, Enter to confirm):",
-				Choices: categoryChoices(category, currentMode(s), w.selectedModuleIDs(s)),
-				Initial: initial,
-			}
+			return categoryField(category, categoryChoices(category, currentMode(s), w.selectedModuleIDs(s)), initial)
 		}})
 	}
 	return steps
+}
+
+func categoryField(category types.UICategory, choices []Option, initial []string) Field {
+	return Field{
+		Kind:        FieldMultiselect,
+		Section:     SectionModules,
+		Title:       types.UICategoryLabels[category],
+		Description: "Check the ones you need, or nothing. Modules your other choices depend on come pre-checked.",
+		Choices:     choices,
+		Initial:     initial,
+	}
 }
 
 func (w wizardContext) optionSteps(s *State) []Step {
@@ -589,18 +760,18 @@ func (w wizardContext) optionSteps(s *State) []Step {
 		if !localCached || (!selected[string(m.ID)] && !m.Always) {
 			continue
 		}
-		steps = append(steps, w.entryOptionSteps(string(m.ID), m.Options, moduleOptionsOf(w.base.Dockerfile.Modules, string(m.ID)))...)
+		steps = append(steps, w.entryOptionSteps(string(m.ID), m.Label, m.Options, moduleOptionsOf(w.base.Dockerfile.Modules, string(m.ID)))...)
 	}
 	for _, svc := range catalog.ComposeServices {
 		if !selected[string(svc.ID)] {
 			continue
 		}
-		steps = append(steps, w.entryOptionSteps(string(svc.ID), svc.Options, ServiceOptionsOf(w.base.Compose.Services, string(svc.ID)))...)
+		steps = append(steps, w.entryOptionSteps(string(svc.ID), svc.Label, svc.Options, ServiceOptionsOf(w.base.Compose.Services, string(svc.ID)))...)
 	}
 	return steps
 }
 
-func (w wizardContext) entryOptionSteps(entryID string, options []types.ModuleOption, prevOpts map[string]any) []Step {
+func (w wizardContext) entryOptionSteps(entryID, entryLabel string, options []types.ModuleOption, prevOpts map[string]any) []Step {
 	var steps []Step
 	for _, o := range options {
 		option := o
@@ -610,7 +781,7 @@ func (w wizardContext) entryOptionSteps(entryID string, options []types.ModuleOp
 			if s.Has(key) {
 				initial = optionAnswer(s, key, option)
 			}
-			return optionField(option, initial)
+			return optionField(entryLabel, option, initial)
 		}})
 	}
 	return steps
@@ -656,7 +827,7 @@ func (w wizardContext) imageDefStep() Step {
 		var choices []Option
 		initial := ""
 		if w.currentImageUnmatched() {
-			choices = append(choices, Option{Value: imageKeepCurrent, Label: "keep " + w.base.Image})
+			choices = append(choices, Option{Value: imageKeepCurrent, Label: "keep " + w.base.Image, Description: "Keep running the image this project already uses."})
 			initial = imageKeepCurrent
 		}
 		choices = append(choices, ImageDefChoices(w.imageDefs)...)
@@ -669,10 +840,12 @@ func (w wizardContext) imageDefStep() Step {
 			initial = s.String(stepKeyImageDef)
 		}
 		return Field{
-			Kind:    FieldSelect,
-			Title:   "Image:",
-			Choices: choices,
-			Initial: initial,
+			Kind:        FieldSelect,
+			Section:     SectionProject,
+			Title:       "Image",
+			Description: "The image definition to run. A build definition must have been built ('image build <name>') first.",
+			Choices:     choices,
+			Initial:     initial,
 			Validate: func(name string) error {
 				if name == imageKeepCurrent {
 					return nil
@@ -693,7 +866,7 @@ func ImageDefChoices(defs []domain.ImageDef) []Option {
 		if def.Label != "" {
 			label = fmt.Sprintf("%s — %s", def.Name, def.Label)
 		}
-		choices = append(choices, Option{Value: def.Name, Label: label})
+		choices = append(choices, Option{Value: def.Name, Label: label, Description: domain.ImageTag(def)})
 	}
 	return choices
 }
@@ -718,9 +891,11 @@ func (w wizardContext) imageStep() Step {
 			initial = s.String(stepKeyImage)
 		}
 		return Field{
-			Kind:    FieldInput,
-			Title:   "Image name:",
-			Initial: initial,
+			Kind:        FieldInput,
+			Section:     SectionContainer,
+			Title:       "Image name",
+			Description: "Docker image the project's container runs.",
+			Initial:     initial,
 			Validate: func(v string) error {
 				if !domain.IsValidImageName(v) {
 					return fmt.Errorf("invalid Docker image name")
@@ -738,9 +913,11 @@ func (w wizardContext) subnetStep() Step {
 			initial = s.String(stepKeySubnet)
 		}
 		return Field{
-			Kind:    FieldInput,
-			Title:   "Docker network subnet (CIDR):",
-			Initial: initial,
+			Kind:        FieldInput,
+			Section:     SectionContainer,
+			Title:       "Network subnet (CIDR)",
+			Description: "Private address range of the project's Docker network. The suggestion is free on this machine.",
+			Initial:     initial,
 			Validate: func(v string) error {
 				if !domain.IsValidCidr(v) {
 					return fmt.Errorf("invalid CIDR")
@@ -766,7 +943,13 @@ func (w wizardContext) envSteps(s *State) []Step {
 			if s.Has(envStepKey(envVar.Name)) {
 				initial = s.String(envStepKey(envVar.Name))
 			}
-			return Field{Kind: FieldInput, Title: envVar.Prompt + ":", Initial: initial}
+			return Field{
+				Kind:        FieldInput,
+				Section:     SectionVariables,
+				Title:       envVar.Prompt,
+				Description: "Saved in the project's .env and passed into the container as " + envVar.Name + ". Empty keeps the current value, if any.",
+				Initial:     initial,
+			}
 		}})
 	}
 	return steps
@@ -875,6 +1058,13 @@ func (w wizardContext) reduce(s *State) *types.DevcontainerConfig {
 		}
 	}
 
+	if s.Has(stepKeySharedVolumes) {
+		// Filtered against the finished draft, the same one the shared-volumes
+		// step offers its choices from: an answer given before an edit dropped
+		// its module keeps only the volumes still offered.
+		draft.Compose.SharedVolumes = onlyAvailableSharedVolumes(draft.Compose.SharedVolumes, domain.AvailableSharedVolumes(draft))
+	}
+
 	for _, e := range domain.CollectRequiredEnvVars(draft) {
 		if v := s.String(envStepKey(e.Name)); v != "" {
 			env[e.Name] = v
@@ -942,6 +1132,7 @@ func (s GenerateService) Configure(base *types.DevcontainerConfig, cwd string, p
 		suggestedSubnet: domain.FindFreeSubnet(preferredSubnet, usedSubnets),
 		allProfiles:     catalog.All(domain.ProfileDirs()...),
 		imageDefs:       loadImageDefs(),
+		overridingFlags: s.OverridingFlags,
 	}
 
 	state, err := prompt.Wizard(ctx.steps)
@@ -975,7 +1166,7 @@ func moduleChoices(c types.UICategory) []Option {
 		if e.IsService {
 			continue
 		}
-		out = append(out, Option{Value: e.ID, Label: e.Label})
+		out = append(out, Option{Value: e.ID, Label: e.Label, Description: e.Description})
 	}
 	return out
 }
@@ -994,7 +1185,7 @@ func baseModuleIDs(base *types.DevcontainerConfig, c types.UICategory) []string 
 
 // SelectModules runs a trimmed wizard that only offers the per-category module
 // multiselects (no services, options, workspace, ports, volumes, …) and returns
-// the chosen module ids in catalog order. It backs `config profile create`, where
+// the chosen module ids in catalog order. It backs `profile create`, where
 // a profile is just a reusable bundle of modules.
 func (s GenerateService) SelectModules(base *types.DevcontainerConfig, prompt Prompter) ([]string, error) {
 	build := func(*State) []Step {
@@ -1013,7 +1204,7 @@ func (s GenerateService) SelectModules(base *types.DevcontainerConfig, prompt Pr
 
 				// Pre-select any module in this category required by already selected modules
 				reqs := requiredModulesForSelected(selectedEntryIDs(st))
-				for reqID := range reqs {
+				for _, reqID := range slices.Sorted(maps.Keys(reqs)) {
 					if spec := catalog.GetDockerfileModule(reqID); spec != nil && spec.UICategory == category {
 						if !slices.Contains(initial, string(reqID)) {
 							initial = append(initial, string(reqID))
@@ -1021,12 +1212,7 @@ func (s GenerateService) SelectModules(base *types.DevcontainerConfig, prompt Pr
 					}
 				}
 
-				return Field{
-					Kind:    FieldMultiselect,
-					Title:   types.UICategoryLabels[category] + " (Space to select, Enter to confirm):",
-					Choices: choices,
-					Initial: initial,
-				}
+				return categoryField(category, choices, initial)
 			}})
 		}
 		return steps
@@ -1062,7 +1248,7 @@ func ProfileChoices(dirs ...string) []Option {
 		if p.Label != "" {
 			label = fmt.Sprintf("%s — %s", p.ID, p.Label)
 		}
-		choices = append(choices, Option{Value: p.ID, Label: label})
+		choices = append(choices, Option{Value: p.ID, Label: label, Description: profileDescription(p)})
 	}
 	return choices
 }
@@ -1101,9 +1287,11 @@ func (w wizardContext) skillsEnabledStep() Step {
 			initial = s.Bool(stepKeySkillsEnabled)
 		}
 		return Field{
-			Kind:    FieldConfirm,
-			Title:   "Install agent skills into this project?",
-			Initial: initial,
+			Kind:        FieldConfirm,
+			Section:     SectionSkills,
+			Title:       "Add agent skills?",
+			Description: "Skills are instructions that teach coding agents a task. They install into the project workspace, never globally.",
+			Initial:     initial,
 		}
 	}}
 }
@@ -1126,10 +1314,10 @@ func (w wizardContext) skillPageField(group catalog.SkillGroup, page int) func(*
 	from := page * skillsPerPage
 	to := min(from+skillsPerPage, len(group.Skills))
 	return func(s *State) Field {
-		choices := []Option{{Value: skipSkillCategory, Label: "Skip this category — install none of its skills"}}
+		choices := []Option{{Value: skipSkillCategory, Label: "Skip this category — install none of its skills", Description: "Drops every page of this category, including skills checked on earlier pages."}}
 		pageIDs := make([]string, 0, to-from)
 		for _, spec := range group.Skills[from:to] {
-			choices = append(choices, Option{Value: string(spec.ID), Label: spec.Label})
+			choices = append(choices, Option{Value: string(spec.ID), Label: spec.Label, Description: spec.Description})
 			pageIDs = append(pageIDs, string(spec.ID))
 		}
 		initial := intersectStrings(pageIDs, w.initialSkillIDs(s))
@@ -1137,19 +1325,21 @@ func (w wizardContext) skillPageField(group catalog.SkillGroup, page int) func(*
 			initial = s.Strings(key)
 		}
 		return Field{
-			Kind:    FieldMultiselect,
-			Title:   skillPageTitle(group, from, to),
-			Choices: choices,
-			Initial: initial,
+			Kind:        FieldMultiselect,
+			Section:     SectionSkills,
+			Title:       skillPageTitle(group, from, to),
+			Description: "Check the skills agents should know, or skip the category.",
+			Choices:     choices,
+			Initial:     initial,
 		}
 	}
 }
 
 func skillPageTitle(group catalog.SkillGroup, from, to int) string {
 	if len(group.Skills) <= skillsPerPage {
-		return fmt.Sprintf("%s (Space to select, Enter to confirm):", group.Label)
+		return group.Label
 	}
-	return fmt.Sprintf("%s — %d-%d of %d (Space to select, Enter to confirm):", group.Label, from+1, to, len(group.Skills))
+	return fmt.Sprintf("%s — %d-%d of %d", group.Label, from+1, to, len(group.Skills))
 }
 
 func skillStepKeys(group catalog.SkillGroup) []string {
@@ -1208,8 +1398,8 @@ func categorySkillIDs(s *State, group catalog.SkillGroup) []string {
 func (w wizardContext) skillsModeStep() Step {
 	return Step{Key: stepKeySkillsMode, Build: func(s *State) Field {
 		choices := []Option{
-			{Value: string(types.SkillModeAuto), Label: "auto — install them on every container start"},
-			{Value: string(types.SkillModeManual), Label: "manual — leave the install_skills command for you"},
+			{Value: string(types.SkillModeAuto), Label: "auto — install them on every container start", Description: "The container runs the installer each time it starts; nothing to remember."},
+			{Value: string(types.SkillModeManual), Label: "manual — leave the install_skills command for you", Description: "Nothing runs on start; run install_skills inside the container when you want them."},
 		}
 		initial := string(w.base.Skills.ResolvedMode())
 		// A profile that pinned a mode carries it too — its skills and the way
@@ -1220,7 +1410,14 @@ func (w wizardContext) skillsModeStep() Step {
 		if s.Has(stepKeySkillsMode) {
 			initial = s.String(stepKeySkillsMode)
 		}
-		return Field{Kind: FieldSelect, Title: "When should the skills install?", Choices: choices, Initial: initial}
+		return Field{
+			Kind:        FieldSelect,
+			Section:     SectionSkills,
+			Title:       "When should the skills install?",
+			Description: "Decides whether the container installs the checked skills by itself or waits for you.",
+			Choices:     choices,
+			Initial:     initial,
+		}
 	}}
 }
 
@@ -1269,7 +1466,7 @@ func skillIDStrings(ids []types.SkillID) []string {
 }
 
 // SelectSkills runs a skills-only wizard: which agent skills a profile carries
-// and how a project using it installs them. It backs `config profile create`,
+// and how a project using it installs them. It backs `profile create`,
 // where skills are part of the bundle just like modules.
 func (s GenerateService) SelectSkills(base types.SkillsConfig, prompt Prompter) (types.SkillsConfig, error) {
 	if len(catalog.AllAgentSkills(domain.SkillDirs()...)) == 0 {

@@ -3,11 +3,12 @@ package dockerfile
 import "github.com/joacohbc/my-devcontainer-installer/cli/internal/domain/types"
 
 var GolangModule = &ModuleSpec{
-	ID:         types.ModuleGolang,
-	Label:      "Go / Golang (Latest version)",
-	Category:   types.CategoryLang,
-	UICategory: types.UICategoryLanguages,
-	CopyFiles:  []string{"golang_utils.sh"},
+	ID:          types.ModuleGolang,
+	Label:       "Go / Golang (Latest version)",
+	Description: "Latest Go toolchain; module and build caches can persist in a shared volume.",
+	Category:    types.CategoryLang,
+	UICategory:  types.UICategoryLanguages,
+	CopyFiles:   []string{"golang_utils.sh"},
 	SharedVolume: func() *types.SharedVolumeSpec {
 		return &types.SharedVolumeSpec{
 			ID:       "golang",

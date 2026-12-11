@@ -5,11 +5,12 @@ import (
 )
 
 var YarnModule = &ModuleSpec{
-	ID:         types.ModuleYarn,
-	Label:      "Yarn (via Corepack, for devuser)",
-	Category:   types.CategoryRuntime,
-	UICategory: types.UICategoryLanguages,
-	Requires:   []types.ModuleID{types.ModuleNodejs},
+	ID:          types.ModuleYarn,
+	Label:       "Yarn (via Corepack, for devuser)",
+	Description: "Yarn package manager through Corepack (needs Node.js, added automatically).",
+	Category:    types.CategoryRuntime,
+	UICategory:  types.UICategoryLanguages,
+	Requires:    []types.ModuleID{types.ModuleNodejs},
 	SharedVolume: func() *types.SharedVolumeSpec {
 		return &types.SharedVolumeSpec{
 			ID:       "yarn",

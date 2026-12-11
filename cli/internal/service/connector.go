@@ -1,10 +1,12 @@
 package service
 
 // Option is a single selectable choice presented by a Prompter. Value is the
-// stable identity returned on selection; Label is what the user sees.
+// stable identity returned on selection; Label is what the user sees;
+// Description is the optional help shown while the choice is hovered.
 type Option struct {
-	Value string
-	Label string
+	Value       string
+	Label       string
+	Description string
 }
 
 // Reporter is the output side of the service↔cli boundary: services emit

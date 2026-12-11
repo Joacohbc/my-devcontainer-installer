@@ -24,11 +24,12 @@ const NodeCurrentLink = ".node-current"
 const linkNodeCurrent = `ln -sfn "$(dirname "$(command -v node)")" "$HOME/` + NodeCurrentLink + `"`
 
 var NodejsModule = &ModuleSpec{
-	ID:         types.ModuleNodejs,
-	Label:      "Node.js (fnm or nvm, for devuser)",
-	Category:   types.CategoryRuntime,
-	UICategory: types.UICategoryLanguages,
-	Requires:   []types.ModuleID{types.ModuleGithubCli},
+	ID:          types.ModuleNodejs,
+	Label:       "Node.js (fnm or nvm, for devuser)",
+	Description: "Node.js through a version manager (fnm or nvm) for devuser; pick the manager and version next.",
+	Category:    types.CategoryRuntime,
+	UICategory:  types.UICategoryLanguages,
+	Requires:    []types.ModuleID{types.ModuleGithubCli},
 	SharedVolume: func() *types.SharedVolumeSpec {
 		return &types.SharedVolumeSpec{
 			ID:       "nodejs",

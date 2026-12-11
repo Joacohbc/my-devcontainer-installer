@@ -7,11 +7,12 @@ import (
 )
 
 var CodexCliModule = &ModuleSpec{
-	ID:         types.ModuleCodexCli,
-	Label:      "Codex CLI (npx, no global install)",
-	Category:   types.CategoryInfra,
-	UICategory: types.UICategoryAITools,
-	Requires:   []types.ModuleID{types.ModuleNodejs},
+	ID:          types.ModuleCodexCli,
+	Label:       "Codex CLI (npx, no global install)",
+	Description: "OpenAI Codex agent CLI run through npx (needs Node.js, added automatically).",
+	Category:    types.CategoryInfra,
+	UICategory:  types.UICategoryAITools,
+	Requires:    []types.ModuleID{types.ModuleNodejs},
 	PostScriptFiles: func(opts map[string]any) []string {
 		return []string{"install-codex-cli.sh"}
 	},

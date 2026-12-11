@@ -7,10 +7,11 @@ import (
 )
 
 var RustModule = &ModuleSpec{
-	ID:         types.ModuleRust,
-	Label:      "Rust (rustup, latest version)",
-	Category:   types.CategoryLang,
-	UICategory: types.UICategoryLanguages,
+	ID:          types.ModuleRust,
+	Label:       "Rust (rustup, latest version)",
+	Description: "Latest stable Rust through rustup, with cargo.",
+	Category:    types.CategoryLang,
+	UICategory:  types.UICategoryLanguages,
 	SharedVolume: func() *types.SharedVolumeSpec {
 		return &types.SharedVolumeSpec{
 			ID:       "rust",

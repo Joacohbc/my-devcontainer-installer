@@ -60,6 +60,13 @@ func runDown(cmd *cobra.Command, _ []string) error {
 7. **Invocar un Comando desde Otro**: Cuando un flujo interactivo debe abrir una sesión de otro comando (el menú de acceso de `workspace init`, D23), se construye el comando, se analizan sus banderas con `ParseFlags` y se llama a su `RunE`. Nunca se usa `Execute()`: con argumentos nulos cobra recurre a `os.Args` y la sesión recibiría los argumentos de `init`.
 8. **Autocompletado de Nombres**: Toda bandera o argumento que recibe un nombre de imagen o de perfil registra autocompletado (`completeImageArg`, `completeImageNames`, `profileIDs`). Los nombres de imagen se leen de disco con `ImageService.Names`, nunca mediante Docker, y se filtran por origen cuando el comando solo acepta uno (D26).
 
+### Pasos del Asistente y Entradas Seleccionables
+
+La presentación del asistente se declara en `service` y `cli/ui` solo la dibuja (D41):
+- Todo paso de `workspace init` declara `Section` y `Description` (una o dos líneas, en inglés, que explican qué decide la respuesta). `TestEveryWizardStepExplainsItself` lo verifica y exige además `Option.Description` en las opciones de los pasos que orientan toda la configuración (modo, variante, perfil, categorías, volúmenes compartidos, modo de habilidades).
+- Todo módulo Dockerfile y servicio Compose seleccionable (ni `Always` ni `Internal`) declara `Description`: una línea factual en inglés que el asistente muestra mientras la entrada está resaltada. `TestSelectableEntriesHaveDescription` lo verifica.
+- `Field.Validate` y `Field.Preview` se declaran en `service` sobre reglas de `domain` (`ValidatePortSpecs`, `ParsePortSpec`, `ParseVolumeSpec`). Los volúmenes extra se validan con `domain.ValidateVolumeSpecs` solo en el asistente; los valores de banderas y de archivos de configuración no pasan por ella.
+
 ### Tabla de Banderas y Atajos Canónicos
 
 Las siguientes banderas y reglas de nomenclatura son obligatorias en todos los comandos de la CLI:

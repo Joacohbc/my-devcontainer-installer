@@ -62,6 +62,10 @@ func (s GenerateService) NameConflicts(config *types.DevcontainerConfig) []domai
 type GenerateService struct {
 	Report Reporter
 	Prompt Prompter
+	// OverridingFlags names the command-line flags given alongside the wizard.
+	// They are applied again after it, so they win over the matching answers,
+	// and the review screen says so.
+	OverridingFlags []string
 }
 
 // GeneratePlan is the rendered output for a config, together with the image

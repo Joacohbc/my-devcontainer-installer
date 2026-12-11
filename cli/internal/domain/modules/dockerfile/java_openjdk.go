@@ -10,6 +10,7 @@ import (
 var JavaOpenjdkModule = &ModuleSpec{
 	ID:           types.ModuleJavaOpenjdk,
 	Label:        "Java — OpenJDK (Ubuntu repos) + Maven",
+	Description:  "OpenJDK from the Ubuntu repositories (pick one or more versions), optionally with Maven.",
 	Category:     types.CategoryLang,
 	UICategory:   types.UICategoryLanguages,
 	Conflicts:    []types.ModuleID{types.ModuleJavaTemurin},

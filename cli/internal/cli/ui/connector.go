@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"os"
 
+	"charm.land/lipgloss/v2"
+
 	sv "github.com/joacohbc/my-devcontainer-installer/cli/internal/service"
 )
 
@@ -23,11 +25,11 @@ func (Console) Success(format string, args ...any) { Green(format, args...) }
 func (Console) Error(format string, args ...any)   { Red(format, args...) }
 
 func (Console) Fatal(format string, args ...any) {
-	fmt.Fprintln(os.Stderr, RedS(format, args...))
+	lipgloss.Fprintln(os.Stderr, RedS(format, args...))
 }
 
 func (Console) Debug(format string, args ...any) {
-	fmt.Fprintln(os.Stderr, Subtle(fmt.Sprintf(format, args...)))
+	lipgloss.Fprintln(os.Stderr, Subtle(fmt.Sprintf(format, args...)))
 }
 
 func (Console) Ask(prompt string) (string, error) {
