@@ -3,8 +3,11 @@ package compose
 import "github.com/joacohbc/my-devcontainer-installer/cli/internal/domain/types"
 
 type ServiceSpec struct {
-	ID             types.ServiceID
-	Label          string
+	ID    types.ServiceID
+	Label string
+	// Description is the one-line help the wizard shows while the service is
+	// hovered. Required for every selectable (non-Always, non-Internal) service.
+	Description    string
 	UICategory     types.UICategory
 	Always         bool
 	IsDatabase     bool

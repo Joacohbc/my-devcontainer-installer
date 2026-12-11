@@ -14,12 +14,13 @@ import (
 // install, so the whole client is a single layer. section is the module's entry
 // in the generated ~/CONTEXT.md; these clients take no options, so it is a fixed
 // value rather than a function of opts.
-func aptClientModule(id types.ModuleID, label, title string, setupCmds []string, pkg string, section *types.ContextSection) *ModuleSpec {
+func aptClientModule(id types.ModuleID, label, description, title string, setupCmds []string, pkg string, section *types.ContextSection) *ModuleSpec {
 	return &ModuleSpec{
-		ID:         id,
-		Label:      label,
-		Category:   types.CategoryDB,
-		UICategory: types.UICategoryClients,
+		ID:          id,
+		Label:       label,
+		Description: description,
+		Category:    types.CategoryDB,
+		UICategory:  types.UICategoryClients,
 		Context: func(opts map[string]any) *types.ContextSection {
 			return section
 		},
@@ -68,10 +69,11 @@ func isPostgresClientVersion(v string) bool {
 }
 
 var PostgresClientModule = &ModuleSpec{
-	ID:         types.ModulePostgresClient,
-	Label:      "PostgreSQL client (psql)",
-	Category:   types.CategoryDB,
-	UICategory: types.UICategoryClients,
+	ID:          types.ModulePostgresClient,
+	Label:       "PostgreSQL client (psql)",
+	Description: "psql client; a pinned version comes from PGDG, 'auto' matches the PostgreSQL service or uses Ubuntu's.",
+	Category:    types.CategoryDB,
+	UICategory:  types.UICategoryClients,
 	Options: []types.ModuleOption{
 		versionOption("psql version", []types.ModuleOptionChoice{
 			{Value: "18", Label: "PostgreSQL 18 (PGDG)"},
@@ -121,6 +123,7 @@ RUN install -m 0755 -d /etc/apt/keyrings && \
 var RedisClientModule = aptClientModule(
 	types.ModuleRedisClient,
 	"Redis client (redis-cli)",
+	"redis-cli to inspect a Redis server, such as the Redis service.",
 	"REDIS CLIENT",
 	nil,
 	"redis-tools",
@@ -144,6 +147,7 @@ var mongoClientSetup = []string{
 var MongoClientModule = aptClientModule(
 	types.ModuleMongoClient,
 	"MongoDB client (mongosh)",
+	"mongosh shell to query a MongoDB server, such as the MongoDB service.",
 	"MONGODB CLIENT",
 	mongoClientSetup,
 	"mongodb-mongosh",

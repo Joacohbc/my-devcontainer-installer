@@ -79,3 +79,33 @@ func TestValidatePortSpecs_ipWithoutContainerPortHintsThreeFieldForm(t *testing.
 		t.Errorf("error should suggest the IP:HOST:CONTAINER form, got %q", err)
 	}
 }
+
+func TestParsePortSpec(t *testing.T) {
+	cases := []struct {
+		spec    string
+		want    domain.PortBinding
+		wantErr bool
+	}{
+		{"8080:80", domain.PortBinding{HostIP: "127.0.0.1", HostPort: "8080", ContainerPort: "80"}, false},
+		{"3000", domain.PortBinding{HostIP: "127.0.0.1", ContainerPort: "3000"}, false},
+		{"100.100.20.93:8080:80", domain.PortBinding{HostIP: "100.100.20.93", HostPort: "8080", ContainerPort: "80"}, false},
+		{"5353:53/udp", domain.PortBinding{HostIP: "127.0.0.1", HostPort: "5353", ContainerPort: "53", Protocol: "udp"}, false},
+		{"bad", domain.PortBinding{}, true},
+		{"8080:", domain.PortBinding{}, true},
+	}
+	for _, tc := range cases {
+		got, err := domain.ParsePortSpec(tc.spec)
+		if (err != nil) != tc.wantErr || got != tc.want {
+			t.Errorf("domain.ParsePortSpec(%q) = %+v, %v; want %+v, wantErr %v", tc.spec, got, err, tc.want, tc.wantErr)
+		}
+	}
+}
+
+func TestPortBindingIsLoopback(t *testing.T) {
+	if !(domain.PortBinding{HostIP: "127.0.0.1"}).IsLoopback() {
+		t.Error("127.0.0.1 is loopback")
+	}
+	if (domain.PortBinding{HostIP: "0.0.0.0"}).IsLoopback() {
+		t.Error("0.0.0.0 is not loopback")
+	}
+}

@@ -13,11 +13,12 @@ import (
 const defaultRedisVersion = "7.4-alpine"
 
 var RedisService = &ServiceSpec{
-	ID:         types.ServiceRedis,
-	Label:      "Redis",
-	UICategory: types.UICategoryDatabases,
-	IsDatabase: true,
-	Volumes:    []string{"redis_data"},
+	ID:          types.ServiceRedis,
+	Label:       "Redis",
+	Description: "Redis server as a companion container on the project network.",
+	UICategory:  types.UICategoryDatabases,
+	IsDatabase:  true,
+	Volumes:     []string{"redis_data"},
 	Options: []types.ModuleOption{
 		{
 			ID:    "version",

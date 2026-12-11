@@ -128,9 +128,10 @@ func AlwaysOnServices() []*compose.ServiceSpec {
 // category for the interactive wizard. IsService distinguishes a compose
 // service from a Dockerfile module so the wizard can route the selection.
 type CategorizedEntry struct {
-	ID        string
-	Label     string
-	IsService bool
+	ID          string
+	Label       string
+	Description string
+	IsService   bool
 }
 
 // SelectableByCategory groups every user-selectable Dockerfile module and
@@ -143,13 +144,13 @@ func SelectableByCategory() map[types.UICategory][]CategorizedEntry {
 		if m.Always || m.Internal || m.UICategory == "" {
 			continue
 		}
-		out[m.UICategory] = append(out[m.UICategory], CategorizedEntry{ID: string(m.ID), Label: m.Label})
+		out[m.UICategory] = append(out[m.UICategory], CategorizedEntry{ID: string(m.ID), Label: m.Label, Description: m.Description})
 	}
 	for _, s := range ComposeServices {
 		if s.Always || s.Internal || s.UICategory == "" {
 			continue
 		}
-		out[s.UICategory] = append(out[s.UICategory], CategorizedEntry{ID: string(s.ID), Label: s.Label, IsService: true})
+		out[s.UICategory] = append(out[s.UICategory], CategorizedEntry{ID: string(s.ID), Label: s.Label, Description: s.Description, IsService: true})
 	}
 	return out
 }

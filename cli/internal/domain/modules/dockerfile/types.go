@@ -3,11 +3,14 @@ package dockerfile
 import "github.com/joacohbc/my-devcontainer-installer/cli/internal/domain/types"
 
 type ModuleSpec struct {
-	ID         types.ModuleID
-	Label      string
-	Category   types.DockerfileCategory
-	UICategory types.UICategory
-	Always     bool
+	ID    types.ModuleID
+	Label string
+	// Description is the one-line help the wizard shows while the module is
+	// hovered. Required for every selectable (non-Always, non-Internal) module.
+	Description string
+	Category    types.DockerfileCategory
+	UICategory  types.UICategory
+	Always      bool
 	// Internal marks a module the generator derives rather than the user picks:
 	// it never appears in the wizard's categories and therefore declares no
 	// UICategory. Mirrors compose.ServiceSpec.Internal.

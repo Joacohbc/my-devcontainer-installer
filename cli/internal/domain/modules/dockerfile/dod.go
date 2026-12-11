@@ -7,10 +7,11 @@ import (
 )
 
 var DodModule = &ModuleSpec{
-	ID:         types.ModuleDod,
-	Label:      "Docker CLI + Socket (DoD)",
-	Category:   types.CategoryInfra,
-	UICategory: types.UICategoryDevTools,
+	ID:          types.ModuleDod,
+	Label:       "Docker CLI + Socket (DoD)",
+	Description: "Docker CLI wired to the host's Docker socket (Docker-outside-of-Docker): containers you start run on the host.",
+	Category:    types.CategoryInfra,
+	UICategory:  types.UICategoryDevTools,
 	Context: func(opts map[string]any) *types.ContextSection {
 		return &types.ContextSection{
 			Title: "Docker (docker-outside-of-docker)",

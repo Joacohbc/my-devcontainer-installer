@@ -7,10 +7,11 @@ import (
 )
 
 var ClaudeCodeModule = &ModuleSpec{
-	ID:         types.ModuleClaudeCode,
-	Label:      "Claude Code (native standalone installer)",
-	Category:   types.CategoryInfra,
-	UICategory: types.UICategoryAITools,
+	ID:          types.ModuleClaudeCode,
+	Label:       "Claude Code (native standalone installer)",
+	Description: "Anthropic's Claude Code agent CLI; config and sessions can persist in a shared volume.",
+	Category:    types.CategoryInfra,
+	UICategory:  types.UICategoryAITools,
 	PostScriptFiles: func(opts map[string]any) []string {
 		return []string{"install-claude-code.sh"}
 	},

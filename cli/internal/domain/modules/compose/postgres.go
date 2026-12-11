@@ -13,11 +13,12 @@ import (
 const defaultPostgresVersion = "17-alpine"
 
 var PostgresService = &ServiceSpec{
-	ID:         types.ServicePostgres,
-	Label:      "PostgreSQL",
-	UICategory: types.UICategoryDatabases,
-	IsDatabase: true,
-	Volumes:    []string{"postgres_data"},
+	ID:          types.ServicePostgres,
+	Label:       "PostgreSQL",
+	Description: "PostgreSQL server as a companion container on the project network.",
+	UICategory:  types.UICategoryDatabases,
+	IsDatabase:  true,
+	Volumes:     []string{"postgres_data"},
 	Options: []types.ModuleOption{
 		{
 			ID:    "version",

@@ -7,10 +7,11 @@ import (
 )
 
 var SqliteModule = &ModuleSpec{
-	ID:         types.ModuleSqlite,
-	Label:      "SQLite",
-	Category:   types.CategoryDB,
-	UICategory: types.UICategoryDatabases,
+	ID:          types.ModuleSqlite,
+	Label:       "SQLite",
+	Description: "sqlite3 shell for file-based SQLite databases; no extra service runs.",
+	Category:    types.CategoryDB,
+	UICategory:  types.UICategoryDatabases,
 	Context: func(opts map[string]any) *types.ContextSection {
 		return &types.ContextSection{
 			Title: "SQLite",

@@ -7,10 +7,11 @@ import (
 )
 
 var CopilotCliModule = &ModuleSpec{
-	ID:         types.ModuleCopilotCli,
-	Label:      "GitHub Copilot CLI (standalone binary)",
-	Category:   types.CategoryInfra,
-	UICategory: types.UICategoryAITools,
+	ID:          types.ModuleCopilotCli,
+	Label:       "GitHub Copilot CLI (standalone binary)",
+	Description: "GitHub Copilot agent CLI as a standalone binary.",
+	Category:    types.CategoryInfra,
+	UICategory:  types.UICategoryAITools,
 	PostScriptFiles: func(opts map[string]any) []string {
 		return []string{"install-copilot.sh"}
 	},

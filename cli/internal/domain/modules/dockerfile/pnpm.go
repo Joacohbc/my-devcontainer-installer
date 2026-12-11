@@ -7,11 +7,12 @@ import (
 )
 
 var PnpmModule = &ModuleSpec{
-	ID:         types.ModulePnpm,
-	Label:      "pnpm (for devuser)",
-	Category:   types.CategoryRuntime,
-	UICategory: types.UICategoryLanguages,
-	Requires:   []types.ModuleID{types.ModuleNodejs},
+	ID:          types.ModulePnpm,
+	Label:       "pnpm (for devuser)",
+	Description: "pnpm package manager for Node.js (needs Node.js, added automatically).",
+	Category:    types.CategoryRuntime,
+	UICategory:  types.UICategoryLanguages,
+	Requires:    []types.ModuleID{types.ModuleNodejs},
 	SharedVolume: func() *types.SharedVolumeSpec {
 		return &types.SharedVolumeSpec{
 			ID:       "pnpm",

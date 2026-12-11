@@ -18,10 +18,11 @@ import (
 // a snap shim that cannot install during a docker build, and Google's
 // google-chrome is amd64-only, so neither works everywhere.
 var ChromeModule = &ModuleSpec{
-	ID:         types.ModuleChrome,
-	Label:      "Chromium (headless-capable, cross-arch)",
-	Category:   types.CategoryInfra,
-	UICategory: types.UICategoryDevTools,
+	ID:          types.ModuleChrome,
+	Label:       "Chromium (headless-capable, cross-arch)",
+	Description: "Chromium browser that runs headless, for browser automation, E2E tests and scraping.",
+	Category:    types.CategoryInfra,
+	UICategory:  types.UICategoryDevTools,
 	Context: func(opts map[string]any) *types.ContextSection {
 		return &types.ContextSection{
 			Title: "Chromium (headless browser)",

@@ -13,11 +13,12 @@ import (
 const defaultMongoVersion = "8.0"
 
 var MongoService = &ServiceSpec{
-	ID:         types.ServiceMongo,
-	Label:      "MongoDB",
-	UICategory: types.UICategoryDatabases,
-	IsDatabase: true,
-	Volumes:    []string{"mongo_data"},
+	ID:          types.ServiceMongo,
+	Label:       "MongoDB",
+	Description: "MongoDB server as a companion container on the project network.",
+	UICategory:  types.UICategoryDatabases,
+	IsDatabase:  true,
+	Volumes:     []string{"mongo_data"},
 	Options: []types.ModuleOption{
 		{
 			ID:    "version",

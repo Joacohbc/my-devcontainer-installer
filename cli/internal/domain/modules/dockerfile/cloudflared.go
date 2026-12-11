@@ -7,10 +7,11 @@ import (
 )
 
 var CloudflaredModule = &ModuleSpec{
-	ID:         types.ModuleCloudflared,
-	Label:      "Cloudflare Tunnel (cloudflared)",
-	Category:   types.CategoryInfra,
-	UICategory: types.UICategoryDevTools,
+	ID:          types.ModuleCloudflared,
+	Label:       "Cloudflare Tunnel (cloudflared)",
+	Description: "Cloudflare Tunnel client, to reach the container privately without opening ports.",
+	Category:    types.CategoryInfra,
+	UICategory:  types.UICategoryDevTools,
 	Context: func(opts map[string]any) *types.ContextSection {
 		return &types.ContextSection{
 			Title: "Cloudflare Tunnel (cloudflared)",

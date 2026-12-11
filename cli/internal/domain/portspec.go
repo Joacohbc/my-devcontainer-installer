@@ -80,3 +80,30 @@ func validatePortField(field string, allowProtocol bool, spec string) error {
 	}
 	return nil
 }
+
+// PortBinding is a published port spec spelled out: where it listens on the
+// host and which container port it reaches. An empty HostPort means docker
+// picks a free one; Protocol is empty when the spec names none.
+type PortBinding struct {
+	HostIP        string
+	HostPort      string
+	ContainerPort string
+	Protocol      string
+}
+
+// IsLoopback reports whether the port is reachable only from this machine.
+func (b PortBinding) IsLoopback() bool {
+	ip := net.ParseIP(b.HostIP)
+	return ip != nil && ip.IsLoopback()
+}
+
+// ParsePortSpec validates spec and spells it out as it will be published,
+// including the 127.0.0.1 binding the generator gives a spec without an IP.
+func ParsePortSpec(spec string) (PortBinding, error) {
+	if err := validatePortSpec(spec); err != nil {
+		return PortBinding{}, err
+	}
+	fields := strings.Split(BindLoopback(spec), ":")
+	container, protocol, _ := strings.Cut(fields[2], "/")
+	return PortBinding{HostIP: fields[0], HostPort: fields[1], ContainerPort: container, Protocol: protocol}, nil
+}
