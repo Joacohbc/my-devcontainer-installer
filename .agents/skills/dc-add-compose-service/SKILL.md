@@ -18,7 +18,8 @@ Goal: Safely create or modify a companion Compose service (e.g., database, queue
 
 1. **Create Service Spec**:
    - Create or edit `internal/domain/modules/compose/<name>.go`.
-   - Define `ServiceSpec` struct: `ID`, `Name`, `Category`, `Description`, `RequiresEnv`, `Context`, and `Render`.
+   - Define `ServiceSpec` struct: `ID`, `Label`, `Description`, `UICategory`, `RequiresEnv`, `Context`, and `Render`.
+   - `Description` is required for every selectable service (neither `Always` nor `Internal`): one factual line in English that the wizard shows while the service is hovered. `TestSelectableEntriesHaveDescription` enforces it.
 2. **Catalog Registration**:
    - Register the service in `internal/domain/catalog/catalog.go` under `ComposeServices`.
 3. **Render Implementation**:

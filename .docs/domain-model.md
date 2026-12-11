@@ -21,7 +21,8 @@ classDiagram
 
     class ModuleSpec {
         +string ID
-        +string Name
+        +string Label
+        +string Description
         +string Category
         +[]string Requires
         +[]string Conflicts
@@ -35,8 +36,9 @@ classDiagram
 
     class ServiceSpec {
         +string ID
-        +string Name
-        +string Category
+        +string Label
+        +string Description
+        +string UICategory
         +RenderContextFunc Render
         +ContextFunc Context
     }
@@ -106,7 +108,7 @@ Entidades asociadas a habilidades de asistente definidas por el usuario (`~/.con
 
 ## 2. Catálogo de Módulos Dockerfile (`internal/domain/catalog`)
 
-Cada módulo implementa `dockerfile.ModuleSpec` y declara sus contratos de construcción y ejecución:
+Cada módulo implementa `dockerfile.ModuleSpec` y declara sus contratos de construcción y ejecución. Todo módulo seleccionable (ni `Always` ni `Internal`) declara además `Description`, la ayuda de una línea que el asistente muestra mientras el módulo está resaltado; `catalog.SelectableByCategory` la copia a cada `CategorizedEntry` junto con `ID` y `Label` (los servicios Compose seleccionables siguen la misma regla con `ServiceSpec.Description`).
 
 | Módulo ID | Categoría | Propósito e Invariantes |
 |---|---|---|

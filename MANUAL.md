@@ -30,12 +30,13 @@ Este manual proporciona una guía directa, exhaustiva y orientada a la práctica
    ```bash
    devcontainer-cli workspace init
    ```
-3. El asistente TUI (`charmbracelet/huh`) le guiará a través de las opciones:
+3. El asistente le guiará a través de las opciones. Cada paso indica su sección y su progreso (`Step N of M`), explica en una línea qué decide la respuesta y, en las listas, describe la opción resaltada; `esc` vuelve al paso anterior:
    - **Modo**: Seleccione `custom` (para personalizar módulos a medida).
    - **Módulos Dockerfile**: Marque `nodejs`, `pnpm` y `github-cli`.
    - **Servicios Compose**: Seleccione ninguno o añada una base de datos si la requiere.
    - **Habilidades de Agente**: Responda `no` si solo trabajará usted.
-4. Una vez completado, la CLI generará la carpeta oculta `.dc_api-pagos/` con el Dockerfile y compose.
+   - **Revisión**: El último paso resume todas las respuestas. Confirme para generar, elija una respuesta para editarla o cancele. Nada se escribe antes de confirmar.
+4. Una vez confirmada la revisión, la CLI generará la carpeta oculta `.dc_api-pagos/` con el Dockerfile y compose.
 5. Inicie el entorno:
    ```bash
    devcontainer-cli workspace up
