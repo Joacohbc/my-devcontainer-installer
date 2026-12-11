@@ -315,13 +315,17 @@ const (
 
 // reviewChoices turns the answers into the review list: confirm first, one
 // "Section › Title: answer" row per step to edit it, cancel last. Each row's
-// hover help repeats the answer untruncated.
+// hover help repeats the answer untruncated. A review field may name its
+// confirm row with a ReviewConfirm choice; the init wizard's is the default.
 func reviewChoices(sc screen) []sv.Option {
-	choices := []sv.Option{{
-		Value:       reviewActionConfirm,
-		Label:       "✓ Confirm and generate",
-		Description: "Write the devcontainer with these answers.",
-	}}
+	confirm := sv.Option{Label: "✓ Confirm and generate", Description: "Write the devcontainer with these answers."}
+	for _, c := range sc.field.Choices {
+		if c.Value == sv.ReviewConfirm {
+			confirm = c
+		}
+	}
+	confirm.Value = reviewActionConfirm
+	choices := []sv.Option{confirm}
 	for _, e := range sc.review {
 		choices = append(choices, sv.Option{
 			Value:       e.key,

@@ -101,14 +101,13 @@ func TestReviewStepClosesOnlyTheInitWizard(t *testing.T) {
 		t.Errorf("review Initial = %v, want %q so a scripted run confirms", review.Initial, ReviewConfirm)
 	}
 
-	svc := GenerateService{Report: nopReporter{}}
 	recorder := &stepRecorder{}
-	if _, err := svc.SelectModules(&types.DevcontainerConfig{}, recorder); err != nil {
-		t.Fatalf("SelectModules: %v", err)
+	if _, err := recorder.Wizard(func(*State) []Step { return moduleSteps(nil) }); err != nil {
+		t.Fatalf("moduleSteps: %v", err)
 	}
 	for _, key := range recorder.keys {
 		if key == stepKeyReview {
-			t.Error("SelectModules shows the review step")
+			t.Error("the module steps show the review step")
 		}
 	}
 }

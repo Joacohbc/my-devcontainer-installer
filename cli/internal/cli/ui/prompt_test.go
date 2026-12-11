@@ -161,3 +161,16 @@ func TestLoneFilterableListDropsColourCodes(t *testing.T) {
 		t.Error("loneScreen changed the caller's choices")
 	}
 }
+
+// A review field can name its own confirm row (profile create saves, init
+// generates); without one the init wording stays.
+func TestReviewConfirmRowCanBeNamedByTheField(t *testing.T) {
+	named := screen{field: sv.Field{Kind: sv.FieldReview, Choices: []sv.Option{{Value: sv.ReviewConfirm, Label: "✓ Confirm and save", Description: "Save it."}}}}
+	first := reviewChoices(named)[0]
+	if first.Label != "✓ Confirm and save" || first.Value != reviewActionConfirm {
+		t.Errorf("confirm row = %+v, want the field's label with the confirm action", first)
+	}
+	if got := reviewChoices(screen{field: sv.Field{Kind: sv.FieldReview}})[0].Label; got != "✓ Confirm and generate" {
+		t.Errorf("default confirm row = %q", got)
+	}
+}

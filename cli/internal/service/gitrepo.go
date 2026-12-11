@@ -34,7 +34,7 @@ func (s GitRepoService) EnsureRepo(dir string, interactive bool) (bool, error) {
 	}
 
 	if interactive {
-		proceed, err := s.Prompt.Confirm("This directory is not a git repository. Initialise one?")
+		proceed, err := confirmField(s.Prompt, gitInitField(dir))
 		if err != nil {
 			return false, err
 		}
@@ -87,4 +87,14 @@ func (s GitRepoService) AppendGitignore(dir string, entries []string) error {
 		return fmt.Errorf("could not write .gitignore: %w", err)
 	}
 	return nil
+}
+
+// gitInitField is the question asked before creating a repository: it names
+// the directory and why the question is asked at all.
+func gitInitField(dir string) Field {
+	return Field{
+		Kind:        FieldConfirm,
+		Title:       "This directory is not a git repository. Initialise one?",
+		Description: fmt.Sprintf("Runs 'git init' in %s. It is offered because the git-init setting is on; 'devcontainer-cli config git-init false' stops the offer.", dir),
+	}
 }

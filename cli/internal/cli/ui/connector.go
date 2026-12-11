@@ -15,8 +15,9 @@ import (
 type Console struct{}
 
 var (
-	_ sv.Reporter = Console{}
-	_ sv.Prompter = Console{}
+	_ sv.Reporter      = Console{}
+	_ sv.Prompter      = Console{}
+	_ sv.FieldPrompter = Console{}
 )
 
 func (Console) Info(format string, args ...any)    { Log(fmt.Sprintf(format, args...)) }

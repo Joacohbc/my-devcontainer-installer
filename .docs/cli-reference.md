@@ -897,7 +897,7 @@ Copy any profile into a new user profile
 
 ## `devcontainer-cli profile create`
 
-Create a user profile via an interactive picker
+Create a user profile with an interactive wizard
 
 ### Banderas
 
