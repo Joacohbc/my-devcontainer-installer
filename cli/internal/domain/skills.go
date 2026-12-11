@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"unicode"
 
 	"github.com/joacohbc/my-devcontainer-installer/cli/internal/domain/catalog"
 	"github.com/joacohbc/my-devcontainer-installer/cli/internal/domain/types"
@@ -52,6 +53,53 @@ func ValidateSkillID(id string) error {
 		}
 	}
 	return nil
+}
+
+// skillRefURLPrefixes are the repository URL forms a skill ref may take
+// besides the owner/repo shorthand.
+var skillRefURLPrefixes = []string{"https://", "http://", "git@"}
+
+// ValidateSkillRef rejects a skill source the installer cannot take: it must be
+// an owner/repo shorthand or a repository URL, and stay a single token without
+// the skill selector separator, because refs travel space-separated and the
+// selector is appended by the CLI.
+func ValidateSkillRef(ref string) error {
+	if ref == "" {
+		return fmt.Errorf("skill ref cannot be empty")
+	}
+	if strings.IndexFunc(ref, unicode.IsSpace) >= 0 {
+		return fmt.Errorf("skill ref %q cannot contain spaces", ref)
+	}
+	if strings.Contains(ref, types.SkillRefSeparator) {
+		return fmt.Errorf("skill ref %q cannot contain %q; the skill to take from the repository goes in its own selector", ref, types.SkillRefSeparator)
+	}
+	for _, prefix := range skillRefURLPrefixes {
+		if rest, ok := strings.CutPrefix(ref, prefix); ok {
+			if rest == "" {
+				return fmt.Errorf("skill ref %q is missing the repository after %q", ref, prefix)
+			}
+			return nil
+		}
+	}
+	if strings.Contains(ref, "://") {
+		return fmt.Errorf("skill ref %q must use https://, http:// or git@", ref)
+	}
+	owner, repo, ok := strings.Cut(ref, "/")
+	if !ok || owner == "" || repo == "" || strings.Contains(repo, "/") {
+		return fmt.Errorf("skill ref %q must be owner/repo or a repository URL", ref)
+	}
+	return nil
+}
+
+// DescribeSkillRef spells out where a valid skill ref points: the GitHub
+// repository a shorthand stands for, or the URL as given.
+func DescribeSkillRef(ref string) string {
+	for _, prefix := range skillRefURLPrefixes {
+		if strings.HasPrefix(ref, prefix) {
+			return "repository URL " + ref
+		}
+	}
+	return "GitHub repository github.com/" + ref
 }
 
 // ValidateSkills rejects unknown skill ids and an unknown mode, before either
