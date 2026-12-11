@@ -236,7 +236,9 @@ func newStepModel(sc screen) *stepModel {
 		sc.field.Choices = field.Choices
 	}
 	m := &stepModel{screen: sc, sf: buildStepForm(field)}
-	m.sf.form = m.sf.form.WithTheme(devcontainerTheme()).WithShowHelp(false).WithKeyMap(wizardKeyMap())
+	keys := wizardKeyMap()
+	keys.Select.Filter.SetEnabled(sc.filterable())
+	m.sf.form = m.sf.form.WithTheme(devcontainerTheme()).WithShowHelp(false).WithKeyMap(keys)
 	m.followCursor()
 	return m
 }
@@ -255,6 +257,9 @@ func (m *stepModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.KeyPressMsg:
 		switch msg.String() {
 		case "esc":
+			if m.filtering() {
+				return m, m.clearFilter(msg)
+			}
 			m.back = true
 			m.done = true
 			return m, tea.Quit
@@ -281,6 +286,38 @@ func (m *stepModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, cmd
 }
 
+// filtering reports whether the user is typing a filter for the list.
+func (m *stepModel) filtering() bool {
+	return m.sf.filtering != nil && m.sf.filtering()
+}
+
+// clearFilter ends filtering and shows the whole list again, scrolled to its
+// top with the cursor on the first choice. huh's first esc only stops the
+// typing and its second clears the filter; after that huh keeps the cursor at
+// its filtered position, so going to the top puts the cursor, the rows on
+// screen and the scroll marks back in step.
+func (m *stepModel) clearFilter(esc tea.KeyPressMsg) tea.Cmd {
+	var cmds []tea.Cmd
+	for _, msg := range []tea.Msg{esc, esc, tea.KeyPressMsg{Code: tea.KeyHome}} {
+		newForm, cmd := m.sf.form.Update(msg)
+		m.sf.form = newForm.(*huh.Form)
+		cmds = append(cmds, cmd)
+	}
+	m.top = 0
+	return tea.Batch(cmds...)
+}
+
+func (m *stepModel) filterMode() filterMode {
+	switch {
+	case m.filtering():
+		return filterTyping
+	case m.screen.filterable():
+		return filterOffered
+	default:
+		return filterNone
+	}
+}
+
 func (m *stepModel) text() string {
 	if m.sf.text == nil {
 		return ""
@@ -305,6 +342,9 @@ func (m *stepModel) preview() []string {
 
 func (m *stepModel) View() tea.View {
 	if m.done {
+		if m.screen.lone && !m.back && m.sf.form.State == huh.StateCompleted {
+			return tea.NewView(renderEcho(m.screen.field, m.sf.value()))
+		}
 		return tea.NewView("")
 	}
 	above, below := m.hiddenRows()
@@ -315,6 +355,7 @@ func (m *stepModel) View() tea.View {
 		hovered:    m.hoveredDescription(),
 		preview:    m.preview(),
 		err:        m.shownErr,
+		filter:     m.filterMode(),
 	}, m.maxWidth))
 }
 
@@ -345,7 +386,7 @@ func (m *stepModel) hoveredDescription() string {
 // followCursor scrolls top just enough to keep the hovered row on screen.
 func (m *stepModel) followCursor() {
 	cursor := m.hoveredIndex()
-	if m.sf.visible == 0 || cursor < 0 {
+	if m.sf.visible == 0 || cursor < 0 || m.filtering() {
 		return
 	}
 	if cursor < m.top {
@@ -397,6 +438,8 @@ type stepForm struct {
 	value   func() any
 	hovered func() (string, bool)
 	text    *string
+	// filtering reports whether a list is being filtered by typing.
+	filtering func() bool
 	// visible is how many choice rows a scrolling list shows at once; 0
 	// when every choice fits.
 	visible int
@@ -457,10 +500,11 @@ func buildStepForm(f sv.Field) stepForm {
 			field = field.Validate(f.Validate)
 		}
 		return stepForm{
-			form:    huh.NewForm(huh.NewGroup(field)),
-			value:   func() any { return res },
-			hovered: field.Hovered,
-			visible: scrollRows(f, selectTitleRow),
+			form:      huh.NewForm(huh.NewGroup(field)),
+			value:     func() any { return res },
+			hovered:   field.Hovered,
+			filtering: field.GetFiltering,
+			visible:   scrollRows(f, selectTitleRow),
 		}
 	}
 }
@@ -479,7 +523,8 @@ func scrollRows(f sv.Field, reserved int) int {
 }
 
 // wizardKeyMap is huh's default without list filtering: a filtered list
-// shows rows the scroll marks cannot count, and the footer never offers it.
+// shows rows the scroll marks cannot count. Only a lone long select turns it
+// back on (screen.filterable).
 func wizardKeyMap() *huh.KeyMap {
 	km := huh.NewDefaultKeyMap()
 	km.Select.Filter.SetEnabled(false)

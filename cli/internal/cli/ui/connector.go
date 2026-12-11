@@ -56,6 +56,12 @@ func (Console) Select(prompt string, choices []sv.Option, initial sv.Option) (sv
 	return Select(prompt, choices, initial)
 }
 
+// Prompt asks one field on its own, with the field's help, live validation and
+// preview; for a command that needs more than Ask, Select or Confirm offer.
+func (Console) Prompt(f sv.Field) (any, error) {
+	return Prompt(f)
+}
+
 func (Console) Wizard(build func(*sv.State) []sv.Step) (*sv.State, error) {
 	return NewStepper(build).Run()
 }

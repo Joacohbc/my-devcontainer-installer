@@ -205,7 +205,9 @@ specific skills without prompting. In non-interactive mode, either --all or --pi
 is required.
 
 When passed a skill id without source indicators, it creates (or with --force
-overwrites) a single user-defined skill definition. --ref is required in this mode.`,
+overwrites) a single user-defined skill definition. --ref is required in this mode
+and must be an owner/repo shorthand or an https://, http:// or git@ repository
+URL, without spaces or '#' (pick one skill of the repository with --skill).`,
 		Example: `  # Discover skills from a repository and pick interactively
   devcontainer-cli skill add anthropics/skills
 
@@ -224,7 +226,7 @@ overwrites) a single user-defined skill definition. --ref is required in this mo
 		RunE:         runConfigSkillAdd,
 	}
 	cmd.Flags().String("label", "", "Human-readable label")
-	cmd.Flags().String("ref", "", "Install source the Skills CLI resolves (owner/repo, or a repository URL)")
+	cmd.Flags().String("ref", "", "Install source the Skills CLI resolves: owner/repo, or an https://, http:// or git@ repository URL")
 	cmd.Flags().String("skill", "", "Skill selector, only needed when --ref holds more than one skill")
 	cmd.Flags().String("requires-modules", "", "Comma-separated Dockerfile module ids this skill's tooling needs")
 	cmd.Flags().String("context-title", "", "Title of its ~/CONTEXT.md entry (optional; defaults to the label or id)")
@@ -380,15 +382,15 @@ func runConfigSkillAddManual(cmd *cobra.Command, id string) error {
 		if !interactive {
 			return fmt.Errorf("--ref required in non-interactive mode")
 		}
-		var err error
-		ref, err = console.Ask("Install ref (owner/repo, or a repository URL):")
+		answer, err := console.Prompt(skillRefField())
 		if err != nil {
 			return err
 		}
+		ref, _ = answer.(string)
 	}
 	ref = strings.TrimSpace(ref)
-	if ref == "" {
-		return fmt.Errorf("--ref cannot be empty")
+	if err := domain.ValidateSkillRef(ref); err != nil {
+		return err
 	}
 
 	if label == "" && interactive && !cmd.Flags().Changed("label") {
@@ -458,7 +460,7 @@ func runConfigSkillRemove(cmd *cobra.Command, args []string) error {
 		if !interactiveFlag(cmd) {
 			return fmt.Errorf("refusing to remove skill(s) without confirmation; pass --yes to confirm in non-interactive mode")
 		}
-		proceed, err := console.Confirm(fmt.Sprintf("Remove %d user-defined skill(s): %s?", len(args), strings.Join(args, ", ")))
+		proceed, err := confirmRemoval("user-defined skill(s)", args)
 		if err != nil {
 			return err
 		}
@@ -568,4 +570,24 @@ func completeInstallSkillArgs(_ *cobra.Command, args []string, toComplete string
 		}
 	}
 	return matchingIDs, cobra.ShellCompDirectiveNoFileComp
+}
+
+// skillRefField asks where a user skill comes from, checking the ref as it is
+// typed and spelling out the repository it points at.
+func skillRefField() service.Field {
+	return service.Field{
+		Kind:        service.FieldInput,
+		Title:       "Install ref",
+		Description: "The repository holding the skill: an owner/repo shorthand for GitHub, or a repository URL (https://, http:// or git@).",
+		Validate: func(v string) error {
+			return domain.ValidateSkillRef(strings.TrimSpace(v))
+		},
+		Preview: func(v string) []string {
+			ref := strings.TrimSpace(v)
+			if domain.ValidateSkillRef(ref) != nil {
+				return nil
+			}
+			return []string{domain.DescribeSkillRef(ref)}
+		},
+	}
 }

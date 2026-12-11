@@ -455,18 +455,13 @@ func runProfileCopy(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("profile %q already exists", newID)
 	}
 
-	var label string
-	var err error
+	label := p.Label
 	if interactiveFlag(cmd) {
-		label, err = console.Ask(fmt.Sprintf("Enter a label/description for the new profile (default: %q):", p.Label))
+		asked, err := console.AskDefault("Label/description for the new profile:", p.Label, nil)
 		if err != nil {
-			label = p.Label
+			return err
 		}
-	} else {
-		label = p.Label
-	}
-	if label == "" {
-		label = p.Label
+		label = copiedProfileLabel(asked, p.Label)
 	}
 
 	// Resolve the source scripts so the profile store copies the files themselves, not
@@ -519,7 +514,7 @@ func runProfileRemove(cmd *cobra.Command, args []string) error {
 		if !interactiveFlag(cmd) {
 			return fmt.Errorf("refusing to remove profile(s) without confirmation; pass --yes to confirm in non-interactive mode")
 		}
-		proceed, err := console.Confirm(fmt.Sprintf("Remove %d user profile(s): %s?", len(args), strings.Join(args, ", ")))
+		proceed, err := confirmRemoval("user profile(s)", args)
 		if err != nil {
 			return err
 		}
@@ -561,4 +556,13 @@ func completeProfileCopyArgs(_ *cobra.Command, args []string, toComplete string)
 		}
 	}
 	return out, cobra.ShellCompDirectiveNoFileComp
+}
+
+// copiedProfileLabel is the label a copied profile gets: the one typed, or the
+// source's when the answer is left blank.
+func copiedProfileLabel(asked, source string) string {
+	if label := strings.TrimSpace(asked); label != "" {
+		return label
+	}
+	return source
 }

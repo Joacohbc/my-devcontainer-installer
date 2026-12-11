@@ -30,6 +30,29 @@ func containerChoiceLabel(c pick.Container) string {
 	return fmt.Sprintf("%s  %s  %s  %s", c.Name, workspaceTag(c), console.Subtle(c.Image), pick.StatusLabel(c))
 }
 
+// containerChoiceDescription is the help shown for the hovered container: what
+// owns it and which ports it publishes.
+func containerChoiceDescription(c pick.Container) string {
+	owner := "Not managed by devcontainer-cli."
+	switch {
+	case !c.Managed:
+	case c.Workspace == "standalone":
+		owner = "Standalone container, outside any workspace."
+	case c.Workspace != "":
+		owner = fmt.Sprintf("Container of the workspace %s.", c.Workspace)
+	default:
+		owner = "Managed by devcontainer-cli, outside any workspace."
+	}
+	switch {
+	case c.State != "running":
+		return owner + " Its published ports show while it runs."
+	case c.Ports == "":
+		return owner + " No published ports."
+	default:
+		return owner + " Ports: " + c.Ports
+	}
+}
+
 // pickContainer renders a uniform selection prompt over containers and returns
 // the chosen one. With a single container (or AssumeYes) it auto-selects and
 // reports the choice; in non-interactive mode with several candidates it errors.
@@ -47,7 +70,7 @@ func pickContainer(containers []pick.Container, message string, opts pickContain
 	}
 	choices := make([]service.Option, len(containers))
 	for i, c := range containers {
-		choices[i] = service.Option{Value: c.Name, Label: containerChoiceLabel(c)}
+		choices[i] = service.Option{Value: c.Name, Label: containerChoiceLabel(c), Description: containerChoiceDescription(c)}
 	}
 	chosen, err := console.Select(message, choices, choices[0])
 	if err != nil {
