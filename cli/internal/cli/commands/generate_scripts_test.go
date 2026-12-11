@@ -10,7 +10,6 @@ import (
 	"github.com/joacohbc/my-devcontainer-installer/cli/internal/domain/catalog"
 	"github.com/joacohbc/my-devcontainer-installer/cli/internal/domain/types"
 	"github.com/joacohbc/my-devcontainer-installer/cli/internal/infra/project"
-	"github.com/joacohbc/my-devcontainer-installer/cli/internal/service"
 	"github.com/spf13/cobra"
 )
 
@@ -311,41 +310,6 @@ func TestApplyGenFlags_PersistsScripts(t *testing.T) {
 	}
 	if config.Dockerfile.Scripts[0].When != types.ScriptWhenStart {
 		t.Errorf("expected when=start, got %s", config.Dockerfile.Scripts[0].When)
-	}
-}
-
-// A path typed with a `when` suffix must open the picker on that value, not on
-// the default — otherwise the suffix looks accepted and is then silently lost.
-func TestWhenOptionMatchesTheParsedWhen(t *testing.T) {
-	choices := []service.Option{
-		{Value: string(types.ScriptWhenBuild)},
-		{Value: string(types.ScriptWhenStart)},
-		{Value: string(types.ScriptWhenService)},
-		{Value: string(types.ScriptWhenManual)},
-	}
-	if got := whenOption(choices, types.ScriptWhenStart); got.Value != string(types.ScriptWhenStart) {
-		t.Errorf("expected the picker to open on start, got %q", got.Value)
-	}
-	if got := whenOption(choices, types.ScriptWhenService); got.Value != string(types.ScriptWhenService) {
-		t.Errorf("expected the picker to open on service, got %q", got.Value)
-	}
-	// An unknown value falls back to the first choice rather than panicking.
-	if got := whenOption(choices, "someday"); got.Value != string(types.ScriptWhenBuild) {
-		t.Errorf("expected a fallback to build, got %q", got.Value)
-	}
-}
-
-// Two paths sharing a base name would land on one file inside the profile.
-func TestIndexOfScriptFindsANameCollision(t *testing.T) {
-	scripts := []types.CustomScript{
-		{File: "setup.sh", Source: "/a/setup.sh"},
-		{File: "other.sh", Source: "/a/other.sh"},
-	}
-	if got := indexOfScript(scripts, types.CustomScript{File: "setup.sh", Source: "/b/setup.sh"}); got != 0 {
-		t.Errorf("expected the collision at index 0, got %d", got)
-	}
-	if got := indexOfScript(scripts, types.CustomScript{File: "new.sh"}); got != -1 {
-		t.Errorf("expected no collision, got %d", got)
 	}
 }
 

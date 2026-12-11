@@ -2,60 +2,34 @@ package ui
 
 import (
 	"errors"
-	"time"
 
-	tea "charm.land/bubbletea/v2"
-	"charm.land/huh/v2"
 	sv "github.com/joacohbc/my-devcontainer-installer/cli/internal/service"
 )
 
 // ErrCancelled is returned when the user aborts a prompt (esc or ctrl+c).
 var ErrCancelled = errors.New("prompt cancelled")
 
-// formModel runs a single one-off huh form. esc (and ctrl+c) cancel; there is
-// no back navigation — that is exclusive to the wizard Stepper.
-type formModel struct {
-	form      *huh.Form
-	cancelled bool
+// Prompt asks a single field outside a wizard, on the same screen a wizard
+// step uses minus the progress header: its help, the hovered choice's help,
+// scroll marks, a filter for a long select, the validation of typed text once
+// the user pauses, and the key footer. esc cancels; there is no going back,
+// that is exclusive to the wizard Stepper. The answer has the type the field
+// kind binds: string, []string or bool.
+func Prompt(f sv.Field) (any, error) {
+	return askLone(f, runScreen)
 }
 
-func (m *formModel) Init() tea.Cmd { return m.form.Init() }
-
-func (m *formModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
-	if k, ok := msg.(tea.KeyPressMsg); ok && k.String() == "esc" {
-		m.cancelled = true
-		return m, tea.Quit
-	}
-	newForm, cmd := m.form.Update(msg)
-	m.form = newForm.(*huh.Form)
-
-	// huh does not emit tea.Quit on its own when embedded in a parent model;
-	// the container must quit once the form is completed or aborted, otherwise
-	// the program hangs after the field stops rendering.
-	if m.form.State == huh.StateCompleted || m.form.State == huh.StateAborted {
-		return m, tea.Quit
-	}
-	return m, cmd
-}
-
-func (m *formModel) View() tea.View { return tea.NewView(m.form.View()) }
-
-// runOnce runs a one-off form and maps an abort/esc to ErrCancelled.
-func runOnce(f *huh.Form) error {
-	// Tiny delay to let the TTY driver/terminal state settle between sequential programs.
-	time.Sleep(50 * time.Millisecond)
-
-	m := &formModel{form: f}
-	settleColours()
-	finalModel, err := tea.NewProgram(m).Run()
+// askLone runs a lone field on a screen runner, injected so tests need no
+// TTY, and maps leaving it any way but answering to ErrCancelled.
+func askLone(f sv.Field, runner stepRunner) (any, error) {
+	value, oc, err := runner(loneScreen(f))
 	if err != nil {
-		return err
+		return nil, err
 	}
-	fm := finalModel.(*formModel)
-	if fm.cancelled || fm.form.State == huh.StateAborted {
-		return ErrCancelled
+	if oc != outcomeNext {
+		return nil, ErrCancelled
 	}
-	return nil
+	return value, nil
 }
 
 func contains(slice []string, s string) bool {
@@ -68,59 +42,32 @@ func contains(slice []string, s string) bool {
 }
 
 func Multiselect(message string, choices []sv.Option, initial []sv.Option) ([]sv.Option, error) {
-	options := make([]huh.Option[string], len(choices))
-
-	initialStr := make([]string, len(initial))
+	initialValues := make([]string, len(initial))
 	for i, c := range initial {
-		initialStr[i] = c.Value
+		initialValues[i] = c.Value
 	}
-
-	for i, c := range choices {
-		options[i] = huh.NewOption(c.Label, c.Value).Selected(contains(initialStr, c.Value))
-	}
-	var result []string
-	f := huh.NewForm(huh.NewGroup(
-		huh.NewMultiSelect[string]().
-			Title(message).
-			Options(options...).
-			Value(&result),
-	)).WithTheme(devcontainerTheme())
-
-	if err := runOnce(f); err != nil {
+	value, err := Prompt(sv.Field{Kind: sv.FieldMultiselect, Title: message, Choices: choices, Initial: initialValues})
+	if err != nil {
 		return nil, err
 	}
-
-	selected := make([]sv.Option, 0, len(result))
-	for _, r := range result {
-		for _, c := range choices {
-			if c.Value == r {
-				selected = append(selected, c)
-				break
-			}
+	picked, _ := value.([]string)
+	selected := make([]sv.Option, 0, len(picked))
+	for _, c := range choices {
+		if contains(picked, c.Value) {
+			selected = append(selected, c)
 		}
 	}
-
 	return selected, nil
 }
 
 func Select(message string, choices []sv.Option, initial sv.Option) (sv.Option, error) {
-	options := make([]huh.Option[string], len(choices))
-	for i, c := range choices {
-		options[i] = huh.NewOption(c.Label, c.Value)
-	}
-	result := initial.Value
-	f := huh.NewForm(huh.NewGroup(
-		huh.NewSelect[string]().
-			Title(message).
-			Options(options...).
-			Value(&result),
-	)).WithTheme(devcontainerTheme())
-
-	if err := runOnce(f); err != nil {
+	value, err := Prompt(sv.Field{Kind: sv.FieldSelect, Title: message, Choices: choices, Initial: initial.Value})
+	if err != nil {
 		return sv.Option{}, err
 	}
+	picked, _ := value.(string)
 	for _, c := range choices {
-		if c.Value == result {
+		if c.Value == picked {
 			return c, nil
 		}
 	}
@@ -128,27 +75,19 @@ func Select(message string, choices []sv.Option, initial sv.Option) (sv.Option, 
 }
 
 func Input(message, initial string, validate func(string) error) (string, error) {
-	result := initial
-	field := huh.NewInput().Title(message).Value(&result)
-	if validate != nil {
-		field = field.Validate(validate)
-	}
-	f := huh.NewForm(huh.NewGroup(field)).WithTheme(devcontainerTheme())
-
-	if err := runOnce(f); err != nil {
+	value, err := Prompt(sv.Field{Kind: sv.FieldInput, Title: message, Initial: initial, Validate: validate})
+	if err != nil {
 		return "", err
 	}
-	return result, nil
+	text, _ := value.(string)
+	return text, nil
 }
 
 func Confirm(message string, initial bool) (bool, error) {
-	result := initial
-	f := huh.NewForm(huh.NewGroup(
-		huh.NewConfirm().Title(message).Value(&result),
-	)).WithTheme(devcontainerTheme())
-
-	if err := runOnce(f); err != nil {
+	value, err := Prompt(sv.Field{Kind: sv.FieldConfirm, Title: message, Initial: initial})
+	if err != nil {
 		return false, err
 	}
-	return result, nil
+	yes, _ := value.(bool)
+	return yes, nil
 }

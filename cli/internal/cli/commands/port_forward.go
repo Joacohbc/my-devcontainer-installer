@@ -283,7 +283,7 @@ func resolveTarget(container pick.Container, aliases []string, containers []pick
 			}
 			choices := make([]service.Option, len(candidates))
 			for i, a := range candidates {
-				choices[i] = service.Option{Value: a, Label: a}
+				choices[i] = service.Option{Value: a, Label: a, Description: fmt.Sprintf("Reach '%s' through the devcontainer behind 'ssh %s'.", container.Name, a)}
 			}
 			sel, serr := console.Select("Select the devcontainer SSH host to tunnel through:", choices, choices[0])
 			if serr != nil {
@@ -782,7 +782,7 @@ func resolveTunnelTarget(alias, fallbackContainer string, interactive bool) (str
 		}
 		choices := make([]service.Option, len(aliases))
 		for i, a := range aliases {
-			choices[i] = service.Option{Value: a, Label: a}
+			choices[i] = service.Option{Value: a, Label: a, Description: fmt.Sprintf("Forward the ports over 'ssh %s'.", a)}
 		}
 		chosen, serr := console.Select(fmt.Sprintf("Select SSH alias for container '%s':", container.Name), choices, choices[0])
 		if serr != nil {

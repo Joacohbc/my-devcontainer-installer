@@ -320,13 +320,16 @@ func (s PruneService) pickSSHBlocksToRemove(stale, unverified, alive []ManagedMa
 	initial := make([]Option, 0, len(stale))
 	for i, b := range candidates {
 		label := fmt.Sprintf("Host %s  (%s %s)%s", b.Alias, b.Kind, b.Ref, viaOriginNote(b))
+		description := "Stale: its " + b.Kind + " no longer exists, so this block leads nowhere."
 		switch {
 		case i >= aliveStart:
 			label = fmt.Sprintf("Host %s  (%s %s)  [ALIVE]", b.Alias, b.Kind, b.Ref)
+			description = fmt.Sprintf("Alive: its %s still exists; removing the block stops 'ssh %s' from working.", b.Kind, b.Alias)
 		case i >= unverifiedStart:
 			label = fmt.Sprintf("Host %s  (%s %s)  [UNVERIFIED — could not reach %s]", b.Alias, b.Kind, b.Ref, b.Host)
+			description = fmt.Sprintf("Unverified: %s could not be reached to check whether the container still exists.", b.Host)
 		}
-		choices[i] = Option{Value: strconv.Itoa(i), Label: label}
+		choices[i] = Option{Value: strconv.Itoa(i), Label: label, Description: description}
 		if i < unverifiedStart {
 			initial = append(initial, choices[i])
 		}
@@ -794,14 +797,14 @@ func (s PruneService) RunClean(opts CleanOptions) error {
 	}
 
 	options := []Option{
-		{Value: "catalog", Label: "Stale catalog entries (images.json)"},
-		{Value: "containers", Label: "Managed Docker containers"},
-		{Value: "images", Label: "Managed Docker images"},
-		{Value: "ssh", Label: "Stale SSH config blocks (managed SSH config)"},
-		{Value: "networks", Label: "Managed Docker networks"},
-		{Value: "volumes", Label: "Managed Docker volumes"},
-		{Value: "build-cache", Label: "Build cache of the devcontainer-cli builder"},
-		{Value: "all", Label: "All categories (sweep everything)"},
+		{Value: "catalog", Label: "Stale catalog entries (images.json)", Description: "Drops images.json entries whose project directory no longer exists."},
+		{Value: "containers", Label: "Managed Docker containers", Description: "Removes the stopped containers devcontainer-cli created; running ones are kept."},
+		{Value: "images", Label: "Managed Docker images", Description: "Removes the project images devcontainer-cli built that no container uses; named images are asked about separately."},
+		{Value: "ssh", Label: "Stale SSH config blocks (managed SSH config)", Description: "Removes managed SSH config blocks whose workspace or container no longer exists."},
+		{Value: "networks", Label: "Managed Docker networks", Description: "Removes the Docker networks devcontainer-cli created that no container uses."},
+		{Value: "volumes", Label: "Managed Docker volumes", Description: "Removes the unused Docker volumes devcontainer-cli created, and the data in them; shared module volumes are kept."},
+		{Value: "build-cache", Label: "Build cache of the devcontainer-cli builder", Description: "Prunes the cache of the CLI's own builder; Docker's default builder is left alone."},
+		{Value: "all", Label: "All categories (sweep everything)", Description: "Runs every category above, whatever else is checked."},
 	}
 
 	picked, err := s.Prompt.Multiselect("Select clean action(s) to run:", options, options)

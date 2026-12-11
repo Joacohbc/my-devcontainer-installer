@@ -593,7 +593,7 @@ func TestStepperFooterNamesWhatEscDoes(t *testing.T) {
 			t.Errorf("screen %d (%s) esc = %q, want %q", i, s.screens[i].field.Title, got, w)
 		}
 	}
-	if footer := keyFooter(sv.FieldInput, escCancel); !strings.Contains(footer, "esc cancel") {
+	if footer := keyFooter(sv.FieldInput, escCancel, filterNone); !strings.Contains(footer, "esc cancel") {
 		t.Errorf("footer %q does not say esc cancels", footer)
 	}
 }

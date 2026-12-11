@@ -404,20 +404,18 @@ func TestConfigureKeepsExistingScriptsWithoutProfile(t *testing.T) {
 	}
 }
 
-func TestSelectModules(t *testing.T) {
+func TestModuleStepsPickOnlyDockerfileModules(t *testing.T) {
 	defer useFakeDocker(&fakeRunner{status: 0})()
 
-	svc := GenerateService{Report: nopReporter{}}
-	base := &types.DevcontainerConfig{}
 	prompter := scriptedPrompter{answers: map[string]any{
 		categoryStepKey(types.UICategoryAITools):  []string{"claude-code", "antigravity-cli"},
 		categoryStepKey(types.UICategoryDevTools): []string{"chrome"},
 	}}
-
-	ids, err := svc.SelectModules(base, prompter)
+	state, err := prompter.Wizard(func(*State) []Step { return moduleSteps(nil) })
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
+	ids := pickedModuleIDs(state)
 
 	got := map[string]bool{}
 	for _, id := range ids {
@@ -431,7 +429,7 @@ func TestSelectModules(t *testing.T) {
 	if len(ids) != 3 {
 		t.Errorf("expected exactly 3 selected modules, got %d: %v", len(ids), ids)
 	}
-	// No services must leak into the result (a preset is a pure module bundle).
+	// No services must leak into the result (a profile is a pure module bundle).
 	for _, id := range ids {
 		if catalog.GetDockerfileModule(types.ModuleID(id)) == nil {
 			t.Errorf("selected id %q is not a Dockerfile module", id)

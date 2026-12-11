@@ -15,8 +15,9 @@ import (
 type Console struct{}
 
 var (
-	_ sv.Reporter = Console{}
-	_ sv.Prompter = Console{}
+	_ sv.Reporter      = Console{}
+	_ sv.Prompter      = Console{}
+	_ sv.FieldPrompter = Console{}
 )
 
 func (Console) Info(format string, args ...any)    { Log(fmt.Sprintf(format, args...)) }
@@ -54,6 +55,12 @@ func (Console) Multiselect(prompt string, choices []sv.Option, initial []sv.Opti
 
 func (Console) Select(prompt string, choices []sv.Option, initial sv.Option) (sv.Option, error) {
 	return Select(prompt, choices, initial)
+}
+
+// Prompt asks one field on its own, with the field's help, live validation and
+// preview; for a command that needs more than Ask, Select or Confirm offer.
+func (Console) Prompt(f sv.Field) (any, error) {
+	return Prompt(f)
 }
 
 func (Console) Wizard(build func(*sv.State) []sv.Step) (*sv.State, error) {

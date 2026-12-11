@@ -1183,46 +1183,46 @@ func baseModuleIDs(base *types.DevcontainerConfig, c types.UICategory) []string 
 	return ids
 }
 
-// SelectModules runs a trimmed wizard that only offers the per-category module
-// multiselects (no services, options, workspace, ports, volumes, …) and returns
-// the chosen module ids in catalog order. It backs `profile create`, where
-// a profile is just a reusable bundle of modules.
-func (s GenerateService) SelectModules(base *types.DevcontainerConfig, prompt Prompter) ([]string, error) {
-	build := func(*State) []Step {
-		var steps []Step
-		for _, c := range catalog.CategoriesInOrder() {
-			choices := moduleChoices(c)
-			if len(choices) == 0 {
-				continue
+// moduleSteps are the per-category module multiselects alone (no services,
+// options, workspace, ports or volumes): what a profile bundles. Each starts
+// from base's modules of its category, plus any module an earlier pick
+// requires.
+func moduleSteps(base *types.DevcontainerConfig) []Step {
+	if base == nil {
+		base = &types.DevcontainerConfig{}
+	}
+	var steps []Step
+	for _, c := range catalog.CategoriesInOrder() {
+		choices := moduleChoices(c)
+		if len(choices) == 0 {
+			continue
+		}
+		category := c
+		steps = append(steps, Step{Key: categoryStepKey(category), Build: func(st *State) Field {
+			initial := baseModuleIDs(base, category)
+			if st.Has(categoryStepKey(category)) {
+				initial = st.Strings(categoryStepKey(category))
 			}
-			category := c
-			steps = append(steps, Step{Key: categoryStepKey(category), Build: func(st *State) Field {
-				initial := baseModuleIDs(base, category)
-				if st.Has(categoryStepKey(category)) {
-					initial = st.Strings(categoryStepKey(category))
-				}
 
-				// Pre-select any module in this category required by already selected modules
-				reqs := requiredModulesForSelected(selectedEntryIDs(st))
-				for _, reqID := range slices.Sorted(maps.Keys(reqs)) {
-					if spec := catalog.GetDockerfileModule(reqID); spec != nil && spec.UICategory == category {
-						if !slices.Contains(initial, string(reqID)) {
-							initial = append(initial, string(reqID))
-						}
+			// Pre-select any module in this category required by already selected modules
+			reqs := requiredModulesForSelected(selectedEntryIDs(st))
+			for _, reqID := range slices.Sorted(maps.Keys(reqs)) {
+				if spec := catalog.GetDockerfileModule(reqID); spec != nil && spec.UICategory == category {
+					if !slices.Contains(initial, string(reqID)) {
+						initial = append(initial, string(reqID))
 					}
 				}
+			}
 
-				return categoryField(category, choices, initial)
-			}})
-		}
-		return steps
+			return categoryField(category, choices, initial)
+		}})
 	}
+	return steps
+}
 
-	state, err := prompt.Wizard(build)
-	if err != nil {
-		return nil, err
-	}
-
+// pickedModuleIDs are the modules checked in the moduleSteps, in catalog
+// order.
+func pickedModuleIDs(state *State) []string {
 	selected := selectedModuleIDs(state)
 	var ids []string
 	for _, m := range catalog.DockerfileModules {
@@ -1230,7 +1230,7 @@ func (s GenerateService) SelectModules(base *types.DevcontainerConfig, prompt Pr
 			ids = append(ids, string(m.ID))
 		}
 	}
-	return ids, nil
+	return ids
 }
 
 // ProfileChoices lists the profiles usable for --profile under the "profiles"
@@ -1465,9 +1465,9 @@ func skillIDStrings(ids []types.SkillID) []string {
 	return out
 }
 
-// SelectSkills runs a skills-only wizard: which agent skills a profile carries
-// and how a project using it installs them. It backs `profile create`,
-// where skills are part of the bundle just like modules.
+// SelectSkills runs a skills-only wizard: which agent skills a project gets
+// and how they install. It backs `workspace init` when module flags answered
+// everything but the skills.
 func (s GenerateService) SelectSkills(base types.SkillsConfig, prompt Prompter) (types.SkillsConfig, error) {
 	if len(catalog.AllAgentSkills(domain.SkillDirs()...)) == 0 {
 		return types.SkillsConfig{}, nil

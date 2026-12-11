@@ -18,6 +18,32 @@ type screen struct {
 	sections []string // every section of the run, in order
 	review   []reviewEntry
 	esc      string // what esc does here: escBack, escCancel or escToReview
+	// lone marks a single prompt asked outside a wizard: it has no progress
+	// header, and its echo stays on screen once answered.
+	lone bool
+}
+
+// loneScreen is the screen of a single prompt outside a wizard. A filterable
+// list gets its labels without colour codes: huh filters on the raw label, so
+// the digits of an escape sequence would match what the user types.
+func loneScreen(f sv.Field) screen {
+	sc := screen{field: f, position: 1, total: 1, esc: escCancel, lone: true}
+	if sc.filterable() {
+		choices := make([]sv.Option, len(f.Choices))
+		for i, c := range f.Choices {
+			c.Label = ansi.Strip(c.Label)
+			choices[i] = c
+		}
+		sc.field.Choices = choices
+	}
+	return sc
+}
+
+// filterable reports whether the list can be filtered by typing: only a lone
+// select longer than the screen. The wizard never filters, because a filtered
+// list shows rows the scroll marks cannot count.
+func (sc screen) filterable() bool {
+	return sc.lone && sc.field.Kind == sv.FieldSelect && len(sc.field.Choices) > maxVisibleChoices
 }
 
 // reviewEntry is one answered step as the review lists it.
@@ -153,13 +179,29 @@ func renderHeader(sc screen) string {
 	return strings.Join(parts, styleSectionNext.Render(" › ")) + "  " + counter
 }
 
+// filterMode is what typing to filter a list can do on a screen.
+type filterMode int
+
+const (
+	filterNone    filterMode = iota // the list cannot be filtered
+	filterOffered                   // "/" starts filtering
+	filterTyping                    // the user is typing the filter
+)
+
 // keyFooter is the single key-help line of a screen; esc names what it does
-// there (go back, cancel on the first step, or return to the review).
-func keyFooter(kind sv.FieldKind, esc string) string {
+// there (go back, cancel on the first step, or return to the review), unless
+// the user is typing a filter, which esc clears.
+func keyFooter(kind sv.FieldKind, esc string, filter filterMode) string {
 	if esc == "" {
 		esc = escBack
 	}
 	escHelp := " · esc " + esc + " · ctrl+c quit"
+	switch filter {
+	case filterTyping:
+		return "type to filter · ↑/↓ move · enter choose · esc clear filter · ctrl+c quit"
+	case filterOffered:
+		return "↑/↓ move · / filter · enter choose" + escHelp
+	}
 	switch kind {
 	case sv.FieldMultiselect:
 		return "↑/↓ move · space check · enter confirm" + escHelp
@@ -181,6 +223,7 @@ type stepExtras struct {
 	hovered      string   // help of the hovered choice
 	preview      []string // the typed answer spelled out
 	err          error    // validation error of the typed answer
+	filter       filterMode
 }
 
 // renderStep lays out a screen: progress header, the step's title and help,
@@ -188,22 +231,30 @@ type stepExtras struct {
 // hovered choice's help, and the key footer.
 func renderStep(sc screen, form string, extras stepExtras, width int) string {
 	var b strings.Builder
-	b.WriteString(renderHeader(sc))
-	b.WriteString("\n\n")
+	if !sc.lone {
+		b.WriteString(renderHeader(sc))
+		b.WriteString("\n\n")
+	}
 	b.WriteString(wrap(styleStepTitle, sc.field.Title, width))
 	b.WriteString("\n")
 	if sc.field.Description != "" {
 		b.WriteString(wrap(styleStepHelp, sc.field.Description, width))
 		b.WriteString("\n")
 	}
-	b.WriteString("\n")
+	// While filtering, the list shows only the matching rows, which the
+	// scroll marks cannot count: they give way to blank lines, so the layout
+	// stays still.
+	above, below := extras.above, extras.below
+	if extras.filter == filterTyping {
+		above, below = 0, 0
+	}
 	if extras.scrollable {
-		b.WriteString(scrollMark("↑", extras.above))
+		b.WriteString(scrollMark("↑", above))
 	}
 	b.WriteString(trimBlankTail(form))
 	b.WriteString("\n")
 	if extras.scrollable {
-		b.WriteString(scrollMark("↓", extras.below))
+		b.WriteString(scrollMark("↓", below))
 	}
 	for _, line := range extras.preview {
 		b.WriteString(wrap(stylePreview, "  ↳ "+line, width))
@@ -217,7 +268,7 @@ func renderStep(sc screen, form string, extras stepExtras, width int) string {
 		b.WriteString("\n")
 	}
 	b.WriteString("\n")
-	b.WriteString(hintStyle.Render(keyFooter(sc.field.Kind, sc.esc)))
+	b.WriteString(hintStyle.Render(keyFooter(sc.field.Kind, sc.esc, extras.filter)))
 	b.WriteString("\n")
 	return b.String()
 }
@@ -242,6 +293,12 @@ func trimBlankTail(form string) string {
 	return strings.Join(lines, "\n")
 }
 
+// renderEcho is what a lone prompt leaves on screen once answered: its title
+// and the answer, so the scrollback keeps what was chosen.
+func renderEcho(f sv.Field, value any) string {
+	return styleSectionDone.Render("✓ ") + styleStepTitle.Render(f.Title) + " " + styleStepHelp.Render(formatAnswer(f, value)) + "\n"
+}
+
 func wrap(style lipgloss.Style, s string, width int) string {
 	if width > 4 {
 		style = style.Width(width - 2)
@@ -258,13 +315,17 @@ const (
 
 // reviewChoices turns the answers into the review list: confirm first, one
 // "Section › Title: answer" row per step to edit it, cancel last. Each row's
-// hover help repeats the answer untruncated.
+// hover help repeats the answer untruncated. A review field may name its
+// confirm row with a ReviewConfirm choice; the init wizard's is the default.
 func reviewChoices(sc screen) []sv.Option {
-	choices := []sv.Option{{
-		Value:       reviewActionConfirm,
-		Label:       "✓ Confirm and generate",
-		Description: "Write the devcontainer with these answers.",
-	}}
+	confirm := sv.Option{Label: "✓ Confirm and generate", Description: "Write the devcontainer with these answers."}
+	for _, c := range sc.field.Choices {
+		if c.Value == sv.ReviewConfirm {
+			confirm = c
+		}
+	}
+	confirm.Value = reviewActionConfirm
+	choices := []sv.Option{confirm}
 	for _, e := range sc.review {
 		choices = append(choices, sv.Option{
 			Value:       e.key,

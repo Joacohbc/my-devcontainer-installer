@@ -181,7 +181,7 @@ func (s SshSetupService) selectComposeService(req *SshSetupRequest, services map
 		if services[key].ContainerName != "" {
 			label = fmt.Sprintf("%s (container: %s)", key, services[key].ContainerName)
 		}
-		choices[i] = Option{Value: key, Label: label}
+		choices[i] = Option{Value: key, Label: label, Description: fmt.Sprintf("Set up SSH access to the compose service %q.", key)}
 	}
 	chosen, err := s.UI.Select("Select SSH service:", choices, Option{Value: keys[0]})
 	if err != nil {
@@ -316,7 +316,11 @@ func (s SshSetupService) containerIP(req *SshSetupRequest) (string, error) {
 	}
 	choices := make([]Option, len(entries))
 	for i, entry := range entries {
-		choices[i] = Option{Value: entry.IP, Label: fmt.Sprintf("%s (%s)", entry.Network, entry.IP)}
+		choices[i] = Option{
+			Value:       entry.IP,
+			Label:       fmt.Sprintf("%s (%s)", entry.Network, entry.IP),
+			Description: fmt.Sprintf("SSH reaches the container at %s, its address on the network %s.", entry.IP, entry.Network),
+		}
 	}
 	sel, err := s.UI.Select("Container is on multiple networks. Select one:", choices, choices[0])
 	return sel.Value, err
@@ -405,10 +409,14 @@ func ResolveAliasConflict(p AliasPrompter, req *SshSetupRequest) (AliasAction, e
 	if req.AssumeYes {
 		return AliasOverwrite, nil
 	}
-	overwrite := Option{Value: "overwrite", Label: "Overwrite the existing alias"}
+	overwrite := Option{Value: "overwrite", Label: "Overwrite the existing alias", Description: fmt.Sprintf("Write this container as 'Host %s' in the managed SSH config, replacing a managed entry or taking precedence over yours; 'ssh %s' then reaches it.", req.Alias, req.Alias)}
 	choice, err := p.Select(
 		fmt.Sprintf("Host '%s' already exists. What do you want to do?", req.Alias),
-		[]Option{overwrite, {Value: "rename", Label: "Choose a new alias"}, {Value: "skip", Label: "Skip ssh config update"}},
+		[]Option{
+			overwrite,
+			{Value: "rename", Label: "Choose a new alias", Description: fmt.Sprintf("Keep 'Host %s' as it is and write this container under another name.", req.Alias)},
+			{Value: "skip", Label: "Skip ssh config update", Description: "Write no Host block for this container; the key is still installed."},
+		},
 		overwrite,
 	)
 	if err != nil {

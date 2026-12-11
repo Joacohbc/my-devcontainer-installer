@@ -2,7 +2,6 @@ package commands
 
 import (
 	"fmt"
-	"os"
 	"slices"
 	"strings"
 
@@ -231,16 +230,17 @@ func describeSkills(p catalog.Profile) string {
 func newProfileCreateCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "create",
-		Short: "Create a user profile via an interactive picker",
+		Short: "Create a user profile with an interactive wizard",
 		Long: `devcontainer-cli profile create — interactively create a new user profile.
 
-It prompts for a profile id and label, opens the module picker so you can choose
-which Dockerfile modules the profile bundles, then lets you add your own scripts
-(copied into the profile, so it stays self-contained) and pick when each one
-runs, and finally pick the agent skills the profile carries and how they
-install. Esc on any question or on the first step of either picker, and
-ctrl+c anywhere, cancel without saving; inside a picker esc goes back one
-step. Saved as ~/.config/devcontainer-cli/profiles/<id>/profile.yml and
+A wizard asks, in sections, for the profile id (checked as you type: format
+and that no profile already uses it) and label, the Dockerfile modules the
+profile bundles, your own scripts (comma-separated path[:when] specs, copied
+into the profile so it stays self-contained) and the agent skills it carries
+and how they install. A final review lists every answer: confirm to save, or
+pick one to change it. Esc goes back one step (on the first step it cancels)
+and ctrl+c quits; nothing is saved before the review is confirmed.
+Saved as ~/.config/devcontainer-cli/profiles/<id>/profile.yml and
 committed to the configuration repository. Add services, volumes, env or an image by
 editing that profile.yml. This is an interactive command: it cannot run
 with --no-interactive.`,
@@ -258,160 +258,17 @@ func runProfileCreate(cmd *cobra.Command, _ []string) error {
 		return fmt.Errorf("profile create is an interactive wizard; cannot run with --no-interactive")
 	}
 
-	profileID, err := console.Ask("Profile ID (alphanumeric, dashes, underscores):")
+	draft, err := (service.GenerateService{Report: console}).ProfileWizard(console)
 	if err != nil {
 		return err
 	}
-	profileID = strings.TrimSpace(profileID)
-	if err := domain.ValidateProfileID(profileID); err != nil {
-		return err
-	}
-	if _, ok := catalog.Resolve(profileID, domain.ProfileDirs()...); ok {
-		return fmt.Errorf("profile %q already exists", profileID)
-	}
-
-	label, err := console.Ask("Enter a label/description for the profile:")
-	if err != nil {
-		return err
-	}
-	if label == "" {
-		label = fmt.Sprintf("Custom Profile %s", profileID)
-	}
-
-	cwd, err := currentDir()
+	path, err := service.NewProfileStore(console).Save(draft.Profile(), fmt.Sprintf("feat(profile): add %s", draft.ID))
 	if err != nil {
 		return err
 	}
 
-	// A profile's modules are a pure bundle: the wizard only offers module
-	// selection (no services, ports, volumes or build mode).
-	modules, err := (service.GenerateService{Report: console}).SelectModules(domain.DefaultConfig(cwd), console)
-	if err != nil {
-		return err
-	}
-
-	scripts, err := askCustomScripts()
-	if err != nil {
-		return err
-	}
-
-	skills, err := (service.GenerateService{Report: console}).SelectSkills(types.SkillsConfig{}, console)
-	if err != nil {
-		return err
-	}
-
-	profile := catalog.Profile{
-		ID:         profileID,
-		Label:      label,
-		Modules:    modules,
-		Scripts:    scripts,
-		Skills:     skills.Skills,
-		SkillsMode: skills.Mode,
-	}
-	path, err := service.NewProfileStore(console).Save(profile, fmt.Sprintf("feat(profile): add %s", profileID))
-	if err != nil {
-		return err
-	}
-
-	console.Success("Profile %q successfully created at %s", profileID, path)
+	console.Success("Profile %q successfully created at %s", draft.ID, path)
 	return nil
-}
-
-// askCustomScripts collects the user's own scripts for a new profile: a host
-// path and, for each, when it should run. The files themselves are copied in by
-// the profile store, so the profile stays self-contained.
-func askCustomScripts() ([]types.CustomScript, error) {
-	add, err := console.Confirm("Add custom scripts to this profile?")
-	if err != nil {
-		return nil, err
-	}
-	if !add {
-		return nil, nil
-	}
-
-	whenChoices := make([]service.Option, 0, len(types.ScriptWhens))
-	for _, w := range types.ScriptWhens {
-		whenChoices = append(whenChoices, service.Option{Value: string(w), Label: scriptWhenLabel(w)})
-	}
-
-	var scripts []types.CustomScript
-	for {
-		path, err := console.Ask("Path to the script (.sh) — empty to finish:")
-		if err != nil {
-			return nil, err
-		}
-		if strings.TrimSpace(path) == "" {
-			return scripts, nil
-		}
-		script, err := domain.ParseScriptSpec(path)
-		if err != nil {
-			console.Warn("%v", err)
-			continue
-		}
-		if _, serr := os.Stat(script.Source); serr != nil {
-			console.Warn("cannot read %s: %v", script.Source, serr)
-			continue
-		}
-		// The path may already carry a `when` suffix (the --script spelling); if it
-		// does, that is what the picker starts on instead of the default.
-		when, err := console.Select(fmt.Sprintf("When should %s run?", script.File), whenChoices, whenOption(whenChoices, script.ResolvedWhen()))
-		if err != nil {
-			return nil, err
-		}
-		script.When = types.ScriptWhen(when.Value)
-
-		// Two different paths can share a base name (~/a/setup.sh and
-		// ~/b/setup.sh). They would land on one file inside the profile, so the
-		// second silently replaced the first and the manifest listed it twice.
-		// Make the overwrite a decision instead.
-		if i := indexOfScript(scripts, script); i >= 0 {
-			replace, err := console.Confirm(fmt.Sprintf("%s is already in this profile (%s). Replace it?", script.File, scripts[i].Source))
-			if err != nil {
-				return nil, err
-			}
-			if !replace {
-				console.Info("Skipped %s. Rename the file if you need both.", script.Source)
-				continue
-			}
-			scripts[i] = script
-			continue
-		}
-		scripts = append(scripts, script)
-	}
-}
-
-// indexOfScript finds an already-collected script that would occupy the same
-// file name inside the profile, or -1.
-func indexOfScript(scripts []types.CustomScript, s types.CustomScript) int {
-	for i, cur := range scripts {
-		if cur.File == s.File {
-			return i
-		}
-	}
-	return -1
-}
-
-// whenOption is the choice matching w, so the picker opens on it.
-func whenOption(choices []service.Option, w types.ScriptWhen) service.Option {
-	for _, c := range choices {
-		if c.Value == string(w) {
-			return c
-		}
-	}
-	return choices[0]
-}
-
-func scriptWhenLabel(w types.ScriptWhen) string {
-	switch w {
-	case types.ScriptWhenStart:
-		return "start — run once per container on start"
-	case types.ScriptWhenService:
-		return "service — run in background on every container start"
-	case types.ScriptWhenManual:
-		return "manual — only copy it to ~/post-script/"
-	default:
-		return "build — bake it into the image"
-	}
 }
 
 func newProfileCopyCommand() *cobra.Command {
@@ -455,18 +312,13 @@ func runProfileCopy(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("profile %q already exists", newID)
 	}
 
-	var label string
-	var err error
+	label := p.Label
 	if interactiveFlag(cmd) {
-		label, err = console.Ask(fmt.Sprintf("Enter a label/description for the new profile (default: %q):", p.Label))
+		asked, err := console.AskDefault("Label/description for the new profile:", p.Label, nil)
 		if err != nil {
-			label = p.Label
+			return err
 		}
-	} else {
-		label = p.Label
-	}
-	if label == "" {
-		label = p.Label
+		label = copiedProfileLabel(asked, p.Label)
 	}
 
 	// Resolve the source scripts so the profile store copies the files themselves, not
@@ -519,7 +371,7 @@ func runProfileRemove(cmd *cobra.Command, args []string) error {
 		if !interactiveFlag(cmd) {
 			return fmt.Errorf("refusing to remove profile(s) without confirmation; pass --yes to confirm in non-interactive mode")
 		}
-		proceed, err := console.Confirm(fmt.Sprintf("Remove %d user profile(s): %s?", len(args), strings.Join(args, ", ")))
+		proceed, err := confirmRemoval("user profile(s)", args)
 		if err != nil {
 			return err
 		}
@@ -561,4 +413,13 @@ func completeProfileCopyArgs(_ *cobra.Command, args []string, toComplete string)
 		}
 	}
 	return out, cobra.ShellCompDirectiveNoFileComp
+}
+
+// copiedProfileLabel is the label a copied profile gets: the one typed, or the
+// source's when the answer is left blank.
+func copiedProfileLabel(asked, source string) string {
+	if label := strings.TrimSpace(asked); label != "" {
+		return label
+	}
+	return source
 }

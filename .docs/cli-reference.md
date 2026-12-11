@@ -897,7 +897,7 @@ Copy any profile into a new user profile
 
 ## `devcontainer-cli profile create`
 
-Create a user profile via an interactive picker
+Create a user profile with an interactive wizard
 
 ### Banderas
 
@@ -972,7 +972,7 @@ Add a user-defined agent skill or discover skills from a source
 | `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
 | `--no-interactive` |  | bool | `false` | Non-interactive mode (fail instead of prompting) |
 | `--pick` |  | string | - | Comma-separated list of discovered skill names or IDs to save |
-| `--ref` |  | string | - | Install source the Skills CLI resolves (owner/repo, or a repository URL) |
+| `--ref` |  | string | - | Install source the Skills CLI resolves: owner/repo, or an https://, http:// or git@ repository URL |
 | `--requires-modules` |  | string | - | Comma-separated Dockerfile module ids this skill's tooling needs |
 | `--skill` |  | string | - | Skill selector, only needed when --ref holds more than one skill |
 | `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |

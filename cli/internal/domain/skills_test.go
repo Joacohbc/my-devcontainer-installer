@@ -399,3 +399,45 @@ func TestAgentSkillsRequireNodejs(t *testing.T) {
 		t.Errorf("expected ui-ux-pro-max ref 'nextlevelbuilder/ui-ux-pro-max-skill#ui-ux-pro-max', got %v", refs)
 	}
 }
+
+func TestValidateSkillRef(t *testing.T) {
+	cases := []struct {
+		ref     string
+		wantErr bool
+	}{
+		{"vercel-labs/skills", false},
+		{"owner/repo.name", false},
+		{"https://github.com/owner/repo", false},
+		{"http://git.example.com/owner/repo.git", false},
+		{"git@github.com:owner/repo.git", false},
+		{"", true},
+		{"owner", true},
+		{"owner/", true},
+		{"/repo", true},
+		{"owner/repo/extra", true},
+		{"owner/repo#skill", true},
+		{"owner/re po", true},
+		{"owner/repo\r", true},
+		{"https://", true},
+		{"ftp://example.com/owner/repo", true},
+	}
+	for _, tc := range cases {
+		err := domain.ValidateSkillRef(tc.ref)
+		if (err != nil) != tc.wantErr {
+			t.Errorf("ValidateSkillRef(%q) error = %v, want error %v", tc.ref, err, tc.wantErr)
+		}
+	}
+}
+
+func TestDescribeSkillRef(t *testing.T) {
+	cases := map[string]string{
+		"owner/repo":                    "GitHub repository github.com/owner/repo",
+		"https://gitlab.com/owner/repo": "repository URL https://gitlab.com/owner/repo",
+		"git@github.com:owner/repo.git": "repository URL git@github.com:owner/repo.git",
+	}
+	for ref, want := range cases {
+		if got := domain.DescribeSkillRef(ref); got != want {
+			t.Errorf("DescribeSkillRef(%q) = %q, want %q", ref, got, want)
+		}
+	}
+}

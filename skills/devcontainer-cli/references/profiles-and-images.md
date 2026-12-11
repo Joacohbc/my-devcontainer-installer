@@ -57,7 +57,7 @@ Use it:
     devcontainer-cli agent create --profile my-profile
     devcontainer-cli agent run --profile my-profile        # throwaway container
 
-`profile create` is an interactive picker — **do not run it from an agent**.
+`profile create` is an interactive wizard — **do not run it from an agent**.
 Write the directory yourself (copy one from `../examples/profiles/`), or start
 from an existing one with `devcontainer-cli profile copy <src> <new-id>` (every
 setting and script carries over; the copy is never `remote`).
