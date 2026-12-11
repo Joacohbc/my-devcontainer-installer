@@ -82,7 +82,7 @@ func runPasswordShow(cmd *cobra.Command, _ []string) error {
 		return err
 	}
 	fmt.Println(password)
-	fmt.Fprintln(os.Stderr, ui.Subtle("Initial password only — a password changed via 'password change' is hashed and cannot be retrieved."))
+	ui.Fprintln(os.Stderr, ui.Subtle("Initial password only — a password changed via 'password change' is hashed and cannot be retrieved."))
 	return nil
 }
 

@@ -1,7 +1,6 @@
 package commands
 
 import (
-	"fmt"
 	"io"
 	"os"
 	"strings"
@@ -40,7 +39,7 @@ func checkStartupUpdates(cmd *cobra.Command, currentVersion string, svc service.
 	}
 	status := svc.Check(currentVersion, false)
 	for _, line := range service.FormatUpdateWarnings(status) {
-		fmt.Fprintln(errOut, ui.YellowS("! %s", line))
+		ui.Fprintln(errOut, ui.YellowS("! %s", line))
 	}
 }
 
