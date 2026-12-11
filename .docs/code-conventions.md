@@ -66,6 +66,7 @@ La presentación del asistente se declara en `service` y `cli/ui` solo la dibuja
 - Todo paso de `workspace init` declara `Section` y `Description` (una o dos líneas, en inglés, que explican qué decide la respuesta). `TestEveryWizardStepExplainsItself` lo verifica y exige además `Option.Description` en las opciones de los pasos que orientan toda la configuración (modo, variante, perfil, categorías, volúmenes compartidos, modo de habilidades).
 - Todo módulo Dockerfile y servicio Compose seleccionable (ni `Always` ni `Internal`) declara `Description`: una línea factual en inglés que el asistente muestra mientras la entrada está resaltada. `TestSelectableEntriesHaveDescription` lo verifica.
 - `Field.Validate` y `Field.Preview` se declaran en `service` sobre reglas de `domain` (`ValidatePortSpecs`, `ParsePortSpec`, `ParseVolumeSpec`). Los volúmenes extra se validan con `domain.ValidateVolumeSpecs` solo en el asistente; los valores de banderas y de archivos de configuración no pasan por ella.
+- Fuera del asistente, un comando que necesita ayuda, validación en vivo o vista previa en una pregunta usa `Console.Prompt(service.Field)` en lugar de `Ask`, `Select` o `Confirm` (por ejemplo, la referencia de `skill add`, validada con `domain.ValidateSkillRef` y descrita con `domain.DescribeSkillRef`). Toda `Option` cuya etiqueta no diga por sí sola qué hace la elección lleva `Description`, y cada descripción se verifica contra el código que ejecuta esa elección (D41).
 
 ### Tabla de Banderas y Atajos Canónicos
 
