@@ -134,6 +134,46 @@ Cada módulo implementa `dockerfile.ModuleSpec` y declara sus contratos de const
 | `cleanup` | Sistema | Módulo final siempre activo. Elimina cachés de apt, temporales de compilación y ajusta permisos finales. |
 | `shell_init` | Sistema | Genera los enlaces de inicio de shell (`.zshrc`, `.bashrc`, `.zshenv`) asegurando la carga de variables y alias. |
 
+### Fuentes de los Módulos
+
+Dónde consultar la versión vigente de cada módulo y su fin de soporte. Las audita el subagente `module-version-auditor`.
+
+- **Fija** (constante en el código) y **lista** (opciones que elige el usuario): quedan atrasadas si no se actualiza el código.
+- **Flotante** (la última al construir la imagen o al ejecutar el script de instalación): basta con comprobar que la fuente siga activa.
+
+Los módulos que solo instalan paquetes de Ubuntu (`c-cpp`, `ffmpeg`, `redis-client`, `sqlite`) no aparecen: su versión depende de la imagen base. Al agregar un módulo o cambiar su origen, se actualiza su fila en el mismo cambio.
+
+| Módulo | Versión | Fuente oficial | Notas |
+|---|---|---|---|
+| `base` | Fija: `UbuntuLTS` | https://endoflife.date/ubuntu | Cambiarla actualiza también los paquetes de Ubuntu (Python, GCC, CMake) y exige que cada repositorio apt de terceros publique el nuevo nombre en clave. |
+| `base` (Zsh) | Flotante | https://github.com/ohmyzsh/ohmyzsh · https://github.com/romkatv/powerlevel10k · https://github.com/zsh-users | Se instala desde la rama principal, sin versión publicada. |
+| `nodejs` | Lista; fnm y nvm flotantes | https://endoflife.date/nodejs · https://github.com/Schniz/fnm/releases · https://github.com/nvm-sh/nvm/releases | La opción `lts` cambia sola de versión mayor: hay que comprobar los módulos que dependen de Node.js. |
+| `pnpm` | Flotante | https://github.com/pnpm/pnpm/releases | - |
+| `yarn` | Flotante | https://github.com/yarnpkg/berry/releases · https://github.com/nodejs/corepack/releases | Depende de Corepack, que Node.js dejó de incluir desde la versión 25. |
+| `bun` | Flotante | https://github.com/oven-sh/bun/releases | - |
+| `python` | La de Ubuntu; uv flotante | https://endoflife.date/python · https://github.com/astral-sh/uv/releases | - |
+| `go` | Flotante, con respaldo fijo: `DEFAULT_GO_VERSION` | https://endoflife.date/go · https://go.dev/doc/devel/release | El respaldo está en `golang_utils.sh`. |
+| `rust` | Flotante | https://github.com/rust-lang/rust/releases | - |
+| `php` | Flotante | https://endoflife.date/php · https://launchpad.net/~ondrej/+archive/ubuntu/php · https://github.com/composer/composer/releases | - |
+| `java-temurin` | Lista | https://endoflife.date/eclipse-temurin · https://adoptium.net/support/ | - |
+| `java-openjdk` | Lista | https://packages.ubuntu.com/search?keywords=openjdk | Solo sirven las versiones que publica la versión de Ubuntu de `base`. |
+| `android-sdk` | Fija: `androidCmdlineToolsBuild`; lista: nivel de API | https://developer.android.com/studio#command-line-tools-only · https://dl.google.com/android/repository/repository2-3.xml | Desde la API 37 el paquete lleva versión menor (`platforms;android-37.0`). |
+| `postgres-client` | Lista: `PostgresClientVersions` | https://endoflife.date/postgresql | Debe cubrir las versiones del servicio `postgres`; si falta una, `auto` instala el cliente de Ubuntu. |
+| `mongo-client` | Fija: serie del repositorio apt; mongosh flotante | https://github.com/mongodb-js/mongosh/releases · https://endoflife.date/mongodb | - |
+| `claude-code` | Flotante | https://github.com/anthropics/claude-code/releases | - |
+| `opencode` | Flotante | https://github.com/anomalyco/opencode/releases | - |
+| `codex-cli` | Flotante | https://github.com/openai/codex/releases | - |
+| `copilot-cli` | Flotante | https://github.com/github/copilot-cli/releases | - |
+| `antigravity-cli` | Flotante | https://antigravity.google/ | El instalador crea el comando `agy`. |
+| `herdr` | Flotante | https://github.com/herdrdev/herdr/releases | - |
+| `capy-web` | Flotante | https://github.com/Joacohbc/capy/releases | - |
+| `skills` | Flotante | https://github.com/vercel-labs/skills | El workflow `skills-refs.yml` valida los repositorios de `skills.yml`. |
+| `github-cli` | Flotante | https://github.com/cli/cli/releases | - |
+| `zellij` | Flotante | https://github.com/zellij-org/zellij/releases | - |
+| `chrome` | Flotante | https://launchpad.net/~xtradeb/+archive/ubuntu/apps · https://chromiumdash.appspot.com/releases?platform=Linux | El PPA no es oficial y puede ir por detrás de la versión estable, sin parches de seguridad. |
+| `dod` | Flotante | https://endoflife.date/docker-engine · https://docs.docker.com/engine/release-notes/ | - |
+| `cloudflared` | Flotante | https://github.com/cloudflare/cloudflared/releases | - |
+
 ---
 
 ## 3. Catálogo de Servicios Compose (`compose.ServiceSpec`)
@@ -147,6 +187,16 @@ Servicios complementarios definidos en `docker-compose.yml`:
 | `redis` | `redis:alpine` | `6379:6379` | Cache en memoria con persistencia en `<workspace>-redis-data`. |
 | `mongo` | `mongo:latest` | `27017:27017` | Base de datos NoSQL con volumen persistente `<workspace>-mongo-data`. |
 | `dind_engine` | `docker:dind` | Interno | Motor de Docker secundario para escenarios avanzados de Docker-in-Docker sin exponer el socket del host. |
+
+### Fuentes de los Servicios
+
+Todas las versiones son de tipo lista y corresponden a etiquetas de imágenes oficiales de Docker Hub.
+
+| Servicio | Fuente oficial | Notas |
+|---|---|---|
+| `postgres` | https://endoflife.date/postgresql · https://hub.docker.com/_/postgres | Desde la versión 18, la imagen exige montar el volumen en `/var/lib/postgresql`. Se actualiza junto con `postgres-client`. |
+| `redis` | https://endoflife.date/redis · https://hub.docker.com/_/redis | La licencia cambia según la versión: https://redis.io/legal/licenses/ |
+| `mongo` | https://endoflife.date/mongodb · https://hub.docker.com/_/mongo | - |
 
 ---
 

@@ -106,6 +106,7 @@ When operating on devcontainer workspaces, agents must strictly use the provided
 | `task-judge` | Giving an independent PASS/FAIL verdict on a SPEC, or on a branch against its acceptance criteria |
 | `doc-editor` | Keeping `.docs/*.md`, `README.md`, `AGENTS.md`, skills, and subagents 100% synchronized with code |
 | `docker-optimizer` | Auditing Dockerfile generators, layer caching, `apt-get --no-install-recommends`, and compose topology |
+| `module-version-auditor` | Auditing catalog modules and Compose services against official sources for end-of-life, missing LTS or broken versions, and applying the updates (`audit` or `update`) |
 | `contract-auditor` | Auditing multi-file synchronization contracts (remote variants, release triplets, shared volumes, labels, CLI reference) |
 | `command-help-auditor` | Auditing the help (`Short`/`Long`/`Example`, flag help, hints) of every command a change adds, moves or alters, against the code and the domain tree |
 
