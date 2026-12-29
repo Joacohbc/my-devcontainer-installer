@@ -123,7 +123,7 @@ Cada módulo implementa `dockerfile.ModuleSpec` y declara sus contratos de const
 | `android-sdk` | Herramientas de desarrollo | Android SDK en `/opt/android-sdk` (`ANDROID_HOME`): cmdline-tools fijados, platform-tools (`adb`, `fastboot`), plataforma y build-tools del nivel de API elegido (34 o 35). Requiere `java-temurin` y se renderiza después del JDK. Sin emulador: los dispositivos se alcanzan con `adb connect`. |
 | `bun` | Lenguajes | Runtime de JavaScript Bun instalado en `~/.bun/bin`, integrado en `ProvidesEnv`. |
 | `pnpm` | Herramientas | Gestor de paquetes de Node.js. Requiere el módulo `nodejs`. |
-| `yarn` | Herramientas | Gestor de paquetes clásico/moderno de Node.js. Requiere el módulo `nodejs`. |
+| `yarn` | Herramientas | Gestor de paquetes clásico/moderno de Node.js. Requiere el módulo `nodejs`. Usa Corepack, que se instala desde npm porque Node 25 y posteriores ya no lo incluyen. |
 | `sqlite` | Bases de Datos | Cliente de línea de comandos SQLite3 y librerías de desarrollo. |
 | `dbclients` | Bases de Datos | Clientes de conexión de bases de datos (`psql`, `mongosh`, `redis-cli`) para interactuar con servicios Compose. |
 | `github-cli` | Herramientas | CLI oficial de GitHub (`gh`) y configuración de credenciales. |
@@ -143,7 +143,7 @@ Servicios complementarios definidos en `docker-compose.yml`:
 | Servicio ID | Imagen Base | Puertos Típicos | Volúmenes y Características |
 |---|---|---|---|
 | `devcontainer` | Construida localmente o GHCR | Ninguno por defecto (`22` interno para SSH) | Montaje del workspace en `/workspaces/<ws>`, volúmenes compartidos por módulo opt-in (`devcontainer-vol-<id>` en `/mnt/shared/<id>`) y red interna (`/28`). |
-| `postgres` | `postgres:alpine` | `5432:5432` | Volumen de datos persistente `<workspace>-postgres-data`, variables `POSTGRES_USER` y `POSTGRES_PASSWORD`. |
+| `postgres` | `postgres:alpine` | `5432:5432` | Volumen de datos persistente `<workspace>-postgres-data`, montado en `/var/lib/postgresql/data` hasta la versión 17 y en `/var/lib/postgresql` desde la 18 (la imagen no arranca con la ruta anterior); variables `POSTGRES_USER` y `POSTGRES_PASSWORD`. |
 | `redis` | `redis:alpine` | `6379:6379` | Cache en memoria con persistencia en `<workspace>-redis-data`. |
 | `mongo` | `mongo:latest` | `27017:27017` | Base de datos NoSQL con volumen persistente `<workspace>-mongo-data`. |
 | `dind_engine` | `docker:dind` | Interno | Motor de Docker secundario para escenarios avanzados de Docker-in-Docker sin exponer el socket del host. |
