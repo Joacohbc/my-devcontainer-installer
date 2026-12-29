@@ -1,7 +1,7 @@
 ---
 name: dc-big-plan
-description: Plan and orchestrate a multi-step initiative as a DAG of vertical slices. Chains dependent steps as Stacked PRs (git + gh pr create --base) and isolates independent steps in sibling git worktrees so multiple agents or sessions can work in parallel safely.
-argument-hint: "plan|status|restack|cleanup [initiative slug or description]"
+description: Plan and orchestrate a multi-step initiative as a DAG of vertical slices. Chains dependent steps as Stacked PRs (git + gh pr create --base) and isolates independent steps in sibling git worktrees so multiple agents or sessions can work in parallel safely. With iterate, delivers every step unattended with maximum testing and opens its PR.
+argument-hint: "plan|iterate|status|restack|cleanup [initiative slug or description]"
 ---
 
 # Big plan (DAG + Stacked PRs + Parallel Worktrees)
@@ -24,7 +24,7 @@ Use when an initiative spans multiple vertical slices that should ship as small 
 
 - **Slug**: `<slug>`
 - **Work Source**: `ad-hoc`
-- **Reserved Dn**: `D32` (S1), `D33` (S3)
+- **Reserved Dn**: `<next free Dn>` (S1), `<the one after>` (S3)
 
 | Step | Title | Depends On | Mode | Branch | Base | Worktree | Status | PR |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -53,6 +53,16 @@ git worktree add ../wt-<slug>-s3 -b feat/<slug>-s3 origin/main
 ```
 - Each parallel agent/session runs the same quality bar (`test-runner` in `cli/` → isolated `code-reviewer` + domain subagents → `doc-editor` for its own `.docs/` section) and opens its PR against `main`.
 - Update the step's `Status` and `PR` column in `.docs/wayfinder/<slug>.md` as each step finishes.
+
+## Unattended Execution (`iterate`)
+Runs Phases 1 and 2 without pauses after one confirmation at the start, using the `iterate` mode of `/dc-task` for each step. Its strict planning and review, authorization limits, maximum testing, and stop conditions apply here too. Only run it when the user asks for it by name.
+
+1. **Plan**: Build the DAG and ask every open question for **all** the steps in one message. Write the SPEC of each step in the tracker, plus the acceptance criteria of the whole initiative. `task-judge` must return `PASS` on the DAG and the SPECs. Then show **one contract** for the initiative: the overall objectives, which step solves each one, the round limits per step, and the maximum number of steps that may end `blocked` before everything stops (default 1). Wait for confirmation; after it, the contract is frozen.
+2. **Execute in topological order**: Run `/dc-task iterate` for each step with its approved SPEC (skip its planning and contract, already confirmed). Its `Base` from the tracker replaces `main` when creating the branch, computing the review diff, and opening the PR. Independent steps can run in parallel worktrees.
+3. **Test the combination**: Before opening a stacked PR, run the full `dc-dev-ops-verify` gate on its branch, which already contains the steps below. When the independent steps are done, merge all the branches into a temporary local branch, regenerate `.docs/cli-reference.md` there if several steps changed it, run the full gate and the end-to-end flow, and delete that branch.
+4. **Judge the initiative**: Run `task-judge` on the combined result against the overall acceptance criteria. Send each failure back to the step that owns it.
+5. **If a step stops**, mark it `blocked` in the tracker, pause everything that depends on it, and continue with the independent steps.
+6. **Report** the tracker, the PRs in merge order, the evidence, and the decisions made without the user. The user merges; `restack` and `cleanup` come after.
 
 ## Phase 3: Restack After Base Merge (`restack`)
 When a base PR (`S1`) merges into `main` (or receives review edits), propagate cleanly up the stack:

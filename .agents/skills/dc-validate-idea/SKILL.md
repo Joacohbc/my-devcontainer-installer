@@ -11,7 +11,7 @@ Read-only by default. Be constructively critical (anti-sycophancy): surface real
 ## Steps
 1. **Read governing docs**: Inspect the existing `.docs/` files relevant to the idea:
    - `.docs/product.md` (personas: human developer & AI agent, core flows)
-   - `.docs/architecture.md` (4-layer boundaries, workspace isolation, Environment as Data, decisions `D1..D31`)
+   - `.docs/architecture.md` (4-layer boundaries, workspace isolation, Environment as Data, decisions `D1..Dn`)
    - `.docs/domain-model.md` (Dockerfile modules, Compose services, profiles, agent skills)
    - `.docs/code-conventions.md` (domain-based CLI paradigm, canonical flags, non-prompting recovery hints)
    - `.docs/tailscale.md` / `.docs/cloudflare-tunnel.md` / `NETWORKING.md` (when touching connectivity or security)
