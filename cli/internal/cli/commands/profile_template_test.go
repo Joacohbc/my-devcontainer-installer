@@ -51,7 +51,7 @@ modules:
   - nodejs
 services:
   - id: postgres
-  - redis
+  - valkey
 volumes:
   - cache:/home/devuser/.cache
 env:
@@ -65,7 +65,7 @@ env:
 	for _, s := range config.Compose.Services {
 		ids = append(ids, s.ID)
 	}
-	if !slices.Equal(ids, []types.ServiceID{types.ServicePostgres, "redis"}) {
+	if !slices.Equal(ids, []types.ServiceID{types.ServicePostgres, "valkey"}) {
 		t.Errorf("services = %v", ids)
 	}
 	if !slices.Contains(config.Compose.Volumes, "cache:/home/devuser/.cache") {
@@ -83,11 +83,11 @@ modules: [nodejs]
 services: [postgres]
 volumes: ["a:/a"]
 `)
-	config, err := applyProfileFlag(t, "web-db", map[string]string{"services": "redis", "volumes": "b:/b"})
+	config, err := applyProfileFlag(t, "web-db", map[string]string{"services": "valkey", "volumes": "b:/b"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(config.Compose.Services) != 1 || config.Compose.Services[0].ID != "redis" {
+	if len(config.Compose.Services) != 1 || config.Compose.Services[0].ID != "valkey" {
 		t.Errorf("services = %+v", config.Compose.Services)
 	}
 	if !slices.Equal(config.Compose.Volumes, []string{"b:/b"}) {

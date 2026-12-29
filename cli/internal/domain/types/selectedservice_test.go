@@ -15,7 +15,7 @@ func TestSelectedServiceUnmarshalJSON(t *testing.T) {
 		wantVersion string
 	}{
 		{"bare string", `"mongo"`, "mongo", ""},
-		{"object without options", `{"id":"redis"}`, "redis", ""},
+		{"object without options", `{"id":"valkey"}`, "valkey", ""},
 		{"object with options", `{"id":"postgres","options":{"version":"16"}}`, "postgres", "16"},
 	}
 	for _, c := range cases {

@@ -297,3 +297,24 @@ func TestSaveConfig_RejectsInvalidPortSpec(t *testing.T) {
 		t.Errorf("config must not be written when invalid, stat err = %v", err)
 	}
 }
+
+// Redis support was removed without a migration: a stored config that still names
+// it must stop with an error that names the replacement, never silently swap the
+// server behind the project's data and hostname.
+func TestRemovedRedisIDsFailAndPointAtValkey(t *testing.T) {
+	dir := t.TempDir()
+	body := `{"mode":"custom","image":"x:local","workspace":"ws","dockerfile":{"modules":[{"id":"redis-client"}]},"compose":{"services":[{"id":"redis"}]}}`
+	if err := os.WriteFile(filepath.Join(dir, types.ConfigFile), []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := domain.LoadConfig(dir)
+	if err != nil {
+		t.Fatalf("LoadConfig: %v", err)
+	}
+	if _, err := domain.GenerateCompose(cfg); err == nil || !strings.Contains(err.Error(), "--services valkey") {
+		t.Errorf("service error = %v, want a pointer to valkey", err)
+	}
+	if _, err := domain.GenerateDockerfile(cfg); err == nil || !strings.Contains(err.Error(), "--modules valkey-client") {
+		t.Errorf("module error = %v, want a pointer to valkey-client", err)
+	}
+}

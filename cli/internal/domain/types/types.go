@@ -20,7 +20,7 @@ const (
 	ModuleRust           ModuleID = "rust"
 	ModuleCCpp           ModuleID = "c-cpp"
 	ModulePostgresClient ModuleID = "postgres-client"
-	ModuleRedisClient    ModuleID = "redis-client"
+	ModuleValkeyClient   ModuleID = "valkey-client"
 	ModuleMongoClient    ModuleID = "mongo-client"
 	ModuleNodejs         ModuleID = "nodejs"
 	ModulePnpm           ModuleID = "pnpm"
@@ -48,7 +48,7 @@ type ServiceID string
 const (
 	ServiceDevcontainer ServiceID = "devcontainer"
 	ServiceMongo        ServiceID = "mongo"
-	ServiceRedis        ServiceID = "redis"
+	ServiceValkey       ServiceID = "valkey"
 	ServicePostgres     ServiceID = "postgres"
 )
 

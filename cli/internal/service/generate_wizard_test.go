@@ -766,7 +766,7 @@ func TestServiceOptionsOf(t *testing.T) {
 	if opts := ServiceOptionsOf(services, "postgres"); opts["version"] != "16" {
 		t.Errorf("ServiceOptionsOf returned %v, want version=16", opts)
 	}
-	if opts := ServiceOptionsOf(services, "redis"); len(opts) != 0 {
+	if opts := ServiceOptionsOf(services, "valkey"); len(opts) != 0 {
 		t.Errorf("ServiceOptionsOf for absent id = %v, want empty", opts)
 	}
 }

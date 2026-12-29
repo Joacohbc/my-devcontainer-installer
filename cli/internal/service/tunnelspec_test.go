@@ -71,7 +71,7 @@ func TestParsePortMapping(t *testing.T) {
 }
 
 func TestParsePortMapping_ConflictingService(t *testing.T) {
-	if _, err := ParseTunnelSpec("5432:postgres:5432", "redis", false); err == nil {
+	if _, err := ParseTunnelSpec("5432:postgres:5432", "valkey", false); err == nil {
 		t.Error("expected conflicting target host error")
 	}
 }

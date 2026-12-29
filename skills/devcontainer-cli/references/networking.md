@@ -63,7 +63,7 @@ Three things to know before reaching for it:
 - **The host service must answer on an address this machine can dial.** A
   server bound to `127.0.0.1` here is fine (the tunnel dials from here); one
   that is not running yet is not.
-- **A sibling compose service is not this.** `postgres`, `redis` and `mongo`
+- **A sibling compose service is not this.** `postgres`, `valkey` and `mongo`
   from the project's own stack are reached inside the container by service
   name — no tunnel at all. Use a reverse tunnel only for something running
   outside the stack.
@@ -77,7 +77,7 @@ one permanent for a project, put it in its `forward_ports` instead — a
 ## Other stacks and HTTP local routing (`network` & `route`)
 
 Sibling services are reached **inside** the container by compose service name
-(`postgres`, `redis`, `mongo`), never `localhost`.
+(`postgres`, `valkey`, `mongo`), never `localhost`.
 
 To attach an unrelated running Docker container to `<workspace>-network` on the
 fly with a predictable DNS alias (instead of publishing ports on the host):

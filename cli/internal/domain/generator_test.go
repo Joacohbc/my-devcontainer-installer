@@ -161,7 +161,7 @@ func TestGenerateDockerfile_AllSelectedModules(t *testing.T) {
 			{ID: "sqlite"},
 			{ID: "go"},
 			{ID: "postgres-client"},
-			{ID: "redis-client"},
+			{ID: "valkey-client"},
 			{ID: "mongo-client"},
 			{ID: "nodejs"},
 			{ID: "bun"},
@@ -177,7 +177,7 @@ func TestGenerateDockerfile_AllSelectedModules(t *testing.T) {
 	assertContainsStr(t, df, "sqlite3", "full dockerfile")
 	assertContainsStr(t, df, "install_golang", "full dockerfile")
 	assertContainsStr(t, df, "postgresql-client", "full dockerfile")
-	assertContainsStr(t, df, "redis-tools", "full dockerfile")
+	assertContainsStr(t, df, "valkey-tools", "full dockerfile")
 	assertContainsStr(t, df, "mongodb-mongosh", "full dockerfile")
 	assertContainsStr(t, df, "fnm install --lts", "full dockerfile")
 	assertContainsStr(t, df, "bun.sh/install", "full dockerfile")
@@ -424,8 +424,8 @@ func TestGenerateCompose_ValidYAMLWithExpectedServices(t *testing.T) {
 	if services["mongo"] == nil {
 		t.Error("expected mongo service")
 	}
-	if services["redis"] != nil {
-		t.Error("expected redis to be absent")
+	if services["valkey"] != nil {
+		t.Error("expected valkey to be absent")
 	}
 	if services["postgres"] != nil {
 		t.Error("expected postgres to be absent")
@@ -1181,11 +1181,11 @@ func TestGenerateDockerfile_CapyWebRunsAsAService(t *testing.T) {
 
 func TestGenerateCompose_DependsOnSortedRegardlessOfInputOrder(t *testing.T) {
 	orders := [][]types.SelectedService{
-		{{ID: "redis"}, {ID: "postgres"}, {ID: "mongo"}},
-		{{ID: "mongo"}, {ID: "redis"}, {ID: "postgres"}},
-		{{ID: "postgres"}, {ID: "mongo"}, {ID: "redis"}},
+		{{ID: "valkey"}, {ID: "postgres"}, {ID: "mongo"}},
+		{{ID: "mongo"}, {ID: "valkey"}, {ID: "postgres"}},
+		{{ID: "postgres"}, {ID: "mongo"}, {ID: "valkey"}},
 	}
-	want := []any{"mongo", "postgres", "redis"}
+	want := []any{"mongo", "postgres", "valkey"}
 	for _, services := range orders {
 		cfg := makeConfig(func(c *types.DevcontainerConfig) {
 			c.Compose.Services = services
@@ -1312,7 +1312,7 @@ func TestCollectRequiredEnvVars_ServicesAndModules(t *testing.T) {
 
 func TestGenerateCompose_DeterministicAcrossRuns(t *testing.T) {
 	cfg := makeConfig(func(c *types.DevcontainerConfig) {
-		c.Compose.Services = []types.SelectedService{{ID: "mongo"}, {ID: "postgres"}, {ID: "redis"}}
+		c.Compose.Services = []types.SelectedService{{ID: "mongo"}, {ID: "postgres"}, {ID: "valkey"}}
 		c.Compose.Subnet = "172.25.0.0/24"
 	})
 	first := mustGenerateCompose(t, cfg)

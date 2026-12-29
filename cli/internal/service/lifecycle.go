@@ -24,7 +24,7 @@ func (s LifecycleService) Compose(composeFile, verb string) error {
 // forwarding args verbatim after "-f <composeFile> [--env-file <envFile>]". It
 // backs the "compose"/"dc" escape hatch: any compose verb the CLI does not wrap
 // (exec, ps, top, config, kill, run, …) reaches every service in the generated
-// stack — including database services like postgres/redis/mongo — scoped to this
+// stack — including database services like postgres/valkey/mongo — scoped to this
 // project. envFile is prepended as a top-level --env-file flag (before the
 // subcommand) when non-empty; pass "" to let compose fall back to its own .env
 // autoload. args is forwarded exactly as the user typed it.

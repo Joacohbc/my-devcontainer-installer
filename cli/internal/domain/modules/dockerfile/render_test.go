@@ -449,7 +449,7 @@ func TestDatabaseClientModulesRender(t *testing.T) {
 	}{
 		// Default / auto (no version pin) -> generic Ubuntu packages.
 		{"postgres generic", dockerfile.PostgresClientModule, nil, []string{"POSTGRESQL CLIENT", "postgresql-client"}, []string{"apt.postgresql.org"}},
-		{"redis", dockerfile.RedisClientModule, nil, []string{"REDIS CLIENT", "redis-tools"}, nil},
+		{"valkey", dockerfile.ValkeyClientModule, nil, []string{"VALKEY CLIENT", "valkey-tools"}, nil},
 		{"mongo", dockerfile.MongoClientModule, nil, []string{"MONGODB CLIENT", "mongodb-mongosh", "repo.mongodb.org"}, nil},
 		// Pinned versions -> vendor apt repos.
 		{"postgres 16 (PGDG)", dockerfile.PostgresClientModule, map[string]any{"version": "16"},
@@ -510,7 +510,7 @@ func TestAptModulesIncludeStandardCleanup(t *testing.T) {
 		{"java-temurin", dockerfile.JavaTemurinModule, nil},
 		{"java-openjdk", dockerfile.JavaOpenjdkModule, nil},
 		{"postgres-client", dockerfile.PostgresClientModule, nil},
-		{"redis-client", dockerfile.RedisClientModule, nil},
+		{"valkey-client", dockerfile.ValkeyClientModule, nil},
 		{"mongo-client", dockerfile.MongoClientModule, nil},
 	}
 	for _, tc := range cases {

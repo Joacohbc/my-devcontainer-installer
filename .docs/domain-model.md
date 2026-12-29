@@ -125,7 +125,7 @@ Cada módulo implementa `dockerfile.ModuleSpec` y declara sus contratos de const
 | `pnpm` | Herramientas | Gestor de paquetes de Node.js. Requiere el módulo `nodejs`. |
 | `yarn` | Herramientas | Gestor de paquetes clásico/moderno de Node.js. Requiere el módulo `nodejs`. Usa Corepack, que se instala desde npm porque Node 25 y posteriores ya no lo incluyen. |
 | `sqlite` | Bases de Datos | Cliente de línea de comandos SQLite3 y librerías de desarrollo. |
-| `dbclients` | Bases de Datos | Clientes de conexión de bases de datos (`psql`, `mongosh`, `redis-cli`) para interactuar con servicios Compose. |
+| `dbclients` | Bases de Datos | Clientes de conexión de bases de datos (`psql`, `mongosh`, `valkey-cli`) para interactuar con servicios Compose. |
 | `github-cli` | Herramientas | CLI oficial de GitHub (`gh`) y configuración de credenciales. |
 | `ai-clis` | IA | Scripts de arranque para CLIs de asistencia de IA (`claude-code`, `opencode`, `codex-cli`, `copilot-cli`, `antigravity-cli`, `herdr`). |
 | `capy-web` | IA | Servicio que muestra en un navegador las terminales, archivos y git del contenedor (puerto 7474, protegido por un token). Se instala en el primer arranque y vuelve en cada inicio. No declara volumen compartido: su estado describe las terminales de un solo contenedor. |
@@ -141,7 +141,7 @@ Dónde consultar la versión vigente de cada módulo y su fin de soporte. Las au
 - **Fija** (constante en el código) y **lista** (opciones que elige el usuario): quedan atrasadas si no se actualiza el código.
 - **Flotante** (la última al construir la imagen o al ejecutar el script de instalación): basta con comprobar que la fuente siga activa.
 
-Los módulos que solo instalan paquetes de Ubuntu (`c-cpp`, `ffmpeg`, `redis-client`, `sqlite`) no aparecen: su versión depende de la imagen base. Al agregar un módulo o cambiar su origen, se actualiza su fila en el mismo cambio.
+Los módulos que solo instalan paquetes de Ubuntu (`c-cpp`, `ffmpeg`, `sqlite`, `valkey-client`) no aparecen: su versión depende de la imagen base. Al agregar un módulo o cambiar su origen, se actualiza su fila en el mismo cambio.
 
 | Módulo | Versión | Fuente oficial | Notas |
 |---|---|---|---|
@@ -184,18 +184,18 @@ Servicios complementarios definidos en `docker-compose.yml`:
 |---|---|---|---|
 | `devcontainer` | Construida localmente o GHCR | Ninguno por defecto (`22` interno para SSH) | Montaje del workspace en `/workspaces/<ws>`, volúmenes compartidos por módulo opt-in (`devcontainer-vol-<id>` en `/mnt/shared/<id>`) y red interna (`/28`). |
 | `postgres` | `postgres:alpine` | `5432:5432` | Volumen de datos persistente `<workspace>-postgres-data`, montado en `/var/lib/postgresql/data` hasta la versión 17 y en `/var/lib/postgresql` desde la 18 (la imagen no arranca con la ruta anterior); variables `POSTGRES_USER` y `POSTGRES_PASSWORD`. |
-| `redis` | `redis:alpine` | `6379:6379` | Cache en memoria con persistencia en `<workspace>-redis-data`. |
+| `valkey` | `valkey/valkey:alpine` | `6379:6379` | Cache en memoria con persistencia en `<workspace>-valkey-data`. Reemplaza a Redis y usa su mismo protocolo. |
 | `mongo` | `mongo:latest` | `27017:27017` | Base de datos NoSQL con volumen persistente `<workspace>-mongo-data`. |
 | `dind_engine` | `docker:dind` | Interno | Motor de Docker secundario para escenarios avanzados de Docker-in-Docker sin exponer el socket del host. |
 
 ### Fuentes de los Servicios
 
-Todas las versiones son de tipo lista y corresponden a etiquetas de imágenes oficiales de Docker Hub.
+Todas las versiones son de tipo lista y corresponden a etiquetas de imágenes que cada proyecto publica en Docker Hub.
 
 | Servicio | Fuente oficial | Notas |
 |---|---|---|
 | `postgres` | https://endoflife.date/postgresql · https://hub.docker.com/_/postgres | Desde la versión 18, la imagen exige montar el volumen en `/var/lib/postgresql`. Se actualiza junto con `postgres-client`. |
-| `redis` | https://endoflife.date/redis · https://hub.docker.com/_/redis | La licencia cambia según la versión: https://redis.io/legal/licenses/ |
+| `valkey` | https://endoflife.date/valkey · https://hub.docker.com/r/valkey/valkey | Reemplaza al servicio `redis`, sin migración automática (D42). Valkey no puede leer los datos de Redis 7.4 o posterior: https://valkey.io/topics/migration/ |
 | `mongo` | https://endoflife.date/mongodb · https://hub.docker.com/_/mongo | - |
 
 ---

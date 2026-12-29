@@ -34,9 +34,9 @@ func TestSelectableByCategoryMapping(t *testing.T) {
 	want := map[types.UICategory][]string{
 		types.UICategoryAITools:   {"claude-code", "opencode", "codex-cli", "antigravity-cli", "copilot-cli", "herdr", "capy-web"},
 		types.UICategoryLanguages: {"java-temurin", "java-openjdk", "python", "go", "php", "rust", "c-cpp", "nodejs", "pnpm", "yarn", "bun"},
-		types.UICategoryDatabases: {"sqlite", "mongo", "redis", "postgres"},
+		types.UICategoryDatabases: {"sqlite", "mongo", "valkey", "postgres"},
 		types.UICategoryDevTools:  {"github-cli", "android-sdk", "chrome", "ffmpeg", "dod", "cloudflared"},
-		types.UICategoryClients:   {"postgres-client", "redis-client", "mongo-client"},
+		types.UICategoryClients:   {"postgres-client", "valkey-client", "mongo-client"},
 	}
 
 	for cat, wantIDs := range want {

@@ -59,7 +59,7 @@ this container", the command answers "what is true at this moment".
   (`devcontainer-cli access forward reverse:<port>`), which makes it answer on
   this container's own `127.0.0.1:<port>`. Ask for one instead of assuming the
   host's `localhost` is yours.
-- Sibling services (postgres, redis, mongo, …) are reached by their **compose
+- Sibling services (postgres, valkey, mongo, …) are reached by their **compose
   service name** as hostname, not `localhost`. Names, ports and credentials are
   in `~/CONTEXT.md`.
 - **A change to the image itself does not belong inside the container.** Adding

@@ -46,6 +46,9 @@ func seedSelectedModules(selected []types.SelectedModule) (map[types.ModuleID]ma
 		}
 	}
 	for _, sel := range selected {
+		if sel.ID == legacyRedisClient {
+			return nil, ResolverError{fmt.Errorf("module %q is no longer supported: replace it with %q in %s, or pass --modules %s", sel.ID, types.ModuleValkeyClient, types.ConfigFile, types.ModuleValkeyClient)}
+		}
 		if catalog.GetDockerfileModule(sel.ID) == nil {
 			return nil, ResolverError{fmt.Errorf("unknown module %q: run 'devcontainer-cli agent cli-info' to list available modules; third-party tools can be added as a profile script (when: start)", sel.ID)}
 		}

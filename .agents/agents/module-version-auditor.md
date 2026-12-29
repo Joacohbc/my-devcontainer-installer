@@ -26,9 +26,9 @@ You keep the versions offered by the module catalog current. Your prompt names a
 4. **Coupled modules**: `postgres` with `postgres-client`, `nodejs` with the modules that require it, and `base` with every third-party apt repository.
 
 ## Update Mode
-**Apply without asking**: add a supported version to a list, correct a false label or help text, and raise a fixed version within the same major or a fallback that is end-of-life.
+**Apply without asking**: add a supported version to a list, correct a false label or help text, and raise a fixed version within the same major or a fallback that is end-of-life, and remove an option that is already end-of-life. If the removed option was the default, report the new default as a decision. A stored configuration keeps its version when it is removed from the list, unless the code maps it to something else.
 
-**Do not apply; report as a decision**: changing a default, removing an option (existing projects may use it), moving `UbuntuLTS`, replacing an install source, and any upgrade that needs a data migration.
+**Do not apply; report as a decision**: changing a default, removing an option that is still supported, moving `UbuntuLTS`, replacing an install source, and any upgrade that needs a data migration.
 
 For what you apply:
 1. Follow `dc-add-dockerfile-module` or `dc-add-compose-service`, and the invariants in `AGENTS.md`.

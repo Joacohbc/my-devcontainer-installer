@@ -91,14 +91,14 @@ func TestMongoRender(t *testing.T) {
 	}
 }
 
-func TestRedisRender(t *testing.T) {
-	def := compose.RedisService.Render(compose.RenderContext{})
-	if def.Image != "redis:7.4-alpine" {
-		t.Errorf("default image = %q, want redis:7.4-alpine", def.Image)
+func TestValkeyRender(t *testing.T) {
+	def := compose.ValkeyService.Render(compose.RenderContext{})
+	if def.Image != "valkey/valkey:9.2-alpine" {
+		t.Errorf("default image = %q, want valkey/valkey:9.2-alpine", def.Image)
 	}
-	custom := compose.RedisService.Render(compose.RenderContext{Options: map[string]any{"version": "8.0-alpine"}})
-	if custom.Image != "redis:8.0-alpine" {
-		t.Errorf("custom image = %q, want redis:8.0-alpine", custom.Image)
+	custom := compose.ValkeyService.Render(compose.RenderContext{Options: map[string]any{"version": "8.1-alpine"}})
+	if custom.Image != "valkey/valkey:8.1-alpine" {
+		t.Errorf("custom image = %q, want valkey/valkey:8.1-alpine", custom.Image)
 	}
 }
 
@@ -114,7 +114,7 @@ func TestDatabaseVersionOptionDefaultMatchesRenderedImage(t *testing.T) {
 	}{
 		{compose.PostgresService, "postgres"},
 		{compose.MongoService, "mongo"},
-		{compose.RedisService, "redis"},
+		{compose.ValkeyService, "valkey/valkey"},
 	}
 	for _, c := range cases {
 		t.Run(c.repo, func(t *testing.T) {
@@ -149,7 +149,7 @@ func versionOptionDefault(svc *compose.ServiceSpec) (string, bool) {
 // Every choice a version option offers must be a usable image tag, so a value
 // picked in the wizard can never render an image the registry does not have.
 func TestDatabaseVersionChoicesIncludeTheDefault(t *testing.T) {
-	for _, svc := range []*compose.ServiceSpec{compose.PostgresService, compose.MongoService, compose.RedisService} {
+	for _, svc := range []*compose.ServiceSpec{compose.PostgresService, compose.MongoService, compose.ValkeyService} {
 		declared, ok := versionOptionDefault(svc)
 		if !ok {
 			t.Fatalf("%s declares no string default for its version option", svc.ID)

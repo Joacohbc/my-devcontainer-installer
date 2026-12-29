@@ -222,7 +222,7 @@ func TestModuleContextSectionsAreNonEmpty(t *testing.T) {
 		CCppModule, SqliteModule, ZellijModule, ChromeModule, FfmpegModule,
 		CloudflaredModule, DodModule, ClaudeCodeModule, CodexCliModule,
 		AntigravityCliModule, CopilotCliModule, OpencodeModule, HerdrModule, CapyWebModule,
-		PostgresClientModule, RedisClientModule, MongoClientModule,
+		PostgresClientModule, ValkeyClientModule, MongoClientModule,
 	} {
 		sec := m.Context(nil)
 		if sec == nil {

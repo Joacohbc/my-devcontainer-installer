@@ -570,7 +570,7 @@ ports:
 
 func TestMergeProfilesTemplateFields(t *testing.T) {
 	a := catalog.Profile{ID: "a", Services: []types.SelectedService{{ID: "postgres", Options: map[string]any{"v": 1}}}, Volumes: []string{"x:/x"}, Env: map[string]string{"A": "1"}}
-	b := catalog.Profile{ID: "b", Services: []types.SelectedService{{ID: "postgres"}, {ID: "redis"}}, Volumes: []string{"x:/x", "y:/y"}, Env: map[string]string{"B": "2"}, Image: "android"}
+	b := catalog.Profile{ID: "b", Services: []types.SelectedService{{ID: "postgres"}, {ID: "valkey"}}, Volumes: []string{"x:/x", "y:/y"}, Env: map[string]string{"B": "2"}, Image: "android"}
 	m, err := catalog.MergeProfiles(a, b)
 	if err != nil {
 		t.Fatal(err)
