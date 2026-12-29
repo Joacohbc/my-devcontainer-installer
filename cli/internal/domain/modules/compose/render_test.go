@@ -42,6 +42,35 @@ func TestPostgresRender(t *testing.T) {
 	}
 }
 
+// The official image moved its data directory in 18: it refuses to start when a
+// volume is mounted at the old path, so the mount has to follow the major version.
+func TestPostgresVolumeMountFollowsMajorVersion(t *testing.T) {
+	const legacy = "postgres_data:/var/lib/postgresql/data"
+	const versioned = "postgres_data:/var/lib/postgresql"
+	cases := map[string]string{
+		"":          legacy,
+		"16-alpine": legacy,
+		"17-alpine": legacy,
+		"17.5":      legacy,
+		"18-alpine": versioned,
+		"18":        versioned,
+		"19-alpine": versioned,
+		"latest":    versioned,
+	}
+	for version, want := range cases {
+		t.Run(version, func(t *testing.T) {
+			options := map[string]any{}
+			if version != "" {
+				options["version"] = version
+			}
+			def := compose.PostgresService.Render(compose.RenderContext{Options: options})
+			if len(def.Volumes) != 1 || def.Volumes[0] != want {
+				t.Errorf("volumes = %v, want [%s]", def.Volumes, want)
+			}
+		})
+	}
+}
+
 func TestMongoRender(t *testing.T) {
 	def := compose.MongoService.Render(compose.RenderContext{})
 	if def == nil {
