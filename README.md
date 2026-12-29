@@ -276,7 +276,7 @@ devcontainer-cli system clean all
 ## Guías de Uso
 
 - [**`NETWORKING.md`**](NETWORKING.md) — Modelo de red `/28`, por qué todo va a `127.0.0.1`, SSH y cuándo usar `forward`, `route` o `network`.
-- [**`UTILITIES.md`**](UTILITIES.md) — Sesiones persistentes en segundo plano (Zellij / `nohup`) y resumen de acceso remoto privado (Cloudflare Tunnel y Tailscale).
+- [**`UTILITIES.md`**](UTILITIES.md) — Sesiones persistentes en segundo plano (Zellij / `nohup`), terminales en el navegador (`capy-web`) y resumen de acceso remoto privado (Cloudflare Tunnel y Tailscale).
 - [**`MANUAL.md`**](MANUAL.md) — Casos de uso paso a paso (VS Code, servidores LAN con `via`, Tailscale, bases de datos, agentes).
 - [**`.docs/cli-reference.md`**](.docs/cli-reference.md) — Referencia completa de comandos y flags.
 - [**`.docs/post-install.md`**](.docs/post-install.md) — Operaciones post-instalación y administración de bases de datos.

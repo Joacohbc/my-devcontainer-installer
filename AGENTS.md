@@ -20,7 +20,7 @@ This file holds the constitutional rules an agent must follow. Detailed document
 | Tailscale private network access (host or Docker gateway) | `.docs/tailscale.md` |
 | Post-install shell access, credentials, and DB operations | `.docs/post-install.md` |
 | User connectivity overview (loopback default, SSH modes, forward/route/network) | `NETWORKING.md` |
-| Container utilities (Zellij, detached processes, remote access overview) | `UTILITIES.md` |
+| Container utilities (Zellij, detached processes, capy-web, remote access overview) | `UTILITIES.md` |
 | Automated CLI commands and flags reference | `.docs/cli-reference.md` |
 
 ## Commands
