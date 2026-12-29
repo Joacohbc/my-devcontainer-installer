@@ -526,12 +526,15 @@ func GenerateCompose(config *types.DevcontainerConfig) (string, error) {
 }
 
 // unknownServiceError reports a service id with no catalog entry. The removed
-// "tunnel" service gets a pointer at its replacement: LoadConfig migrates stored
-// configs, but "--service tunnel" typed from an old script or README reaches
-// here untouched.
+// "tunnel" and "redis" services get a pointer at their replacement. LoadConfig
+// migrates a stored "tunnel", but one typed from an old script reaches here;
+// "redis" is never migrated.
 func unknownServiceError(id string) error {
 	if id == legacyTunnelService {
 		return fmt.Errorf("compose service %q was replaced by the %q dockerfile module, which installs cloudflared inside the container: use --modules %s", id, types.ModuleCloudflared, types.ModuleCloudflared)
+	}
+	if id == string(legacyRedisService) {
+		return fmt.Errorf("compose service %q is no longer supported: replace it with %q in %s, or pass --services %s (host %q, new empty data volume)", id, types.ServiceValkey, types.ConfigFile, types.ServiceValkey, types.ServiceValkey)
 	}
 	return fmt.Errorf("unknown compose service: %s", id)
 }

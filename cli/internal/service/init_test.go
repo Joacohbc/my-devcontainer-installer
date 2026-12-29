@@ -124,7 +124,7 @@ func writeInitProfile(t *testing.T, manifest string) {
 // auto-init is additive: a profile's modules and services join the detected
 // and explicitly requested ones instead of replacing them.
 func TestInitProfileTemplateIsAdditive(t *testing.T) {
-	writeInitProfile(t, "id: tpl\nmodules: [sqlite]\nservices: [redis]\nenv:\n  APP_ENV: dev\n")
+	writeInitProfile(t, "id: tpl\nmodules: [sqlite]\nservices: [valkey]\nenv:\n  APP_ENV: dev\n")
 	dir := t.TempDir()
 	_ = os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module x"), 0o644)
 	defer useFakeDocker(&fakeRunner{status: 0})()
@@ -146,8 +146,8 @@ func TestInitProfileTemplateIsAdditive(t *testing.T) {
 	for _, s := range cfg.Compose.Services {
 		svcs = append(svcs, s.ID)
 	}
-	if !slices.Contains(svcs, types.ServicePostgres) || !slices.Contains(svcs, "redis") {
-		t.Errorf("services = %v, want the explicit postgres plus the profile's redis", svcs)
+	if !slices.Contains(svcs, types.ServicePostgres) || !slices.Contains(svcs, "valkey") {
+		t.Errorf("services = %v, want the explicit postgres plus the profile's valkey", svcs)
 	}
 	if cfg.Env["APP_ENV"] != "dev" {
 		t.Errorf("env = %v", cfg.Env)

@@ -32,7 +32,7 @@ Optionally accepts a Git repository URL to clone first.`,
   devcontainer-cli workspace auto-init ./backend --no-up
 
   # Initialize with extra modules and compose services
-  devcontainer-cli workspace auto-init --modules redis-client --services redis`,
+  devcontainer-cli workspace auto-init --modules valkey-client --services valkey`,
 		Args:         cobra.MaximumNArgs(2),
 		SilenceUsage: true,
 		RunE:         runAutoInit,
@@ -47,7 +47,7 @@ func addAutoInitFlags(cmd *cobra.Command) {
 	f.String(flagMode, "", "Build mode: custom (default) or profiles (pull prebuilt image)")
 	f.String(flagRegistry, "", "Container registry prefix for remote images")
 	f.String(flagModules, "", "Additional dockerfile modules (e.g. nodejs,golang,rust)")
-	f.String(flagServices, "", "Additional compose services (e.g. mongo,postgres,redis)")
+	f.String(flagServices, "", "Additional compose services (e.g. mongo,postgres,valkey)")
 	f.String(flagWorkspace, "", "Workspace name (default: directory name or repo name)")
 	f.String(flagPorts, "", "Ports to publish on the devcontainer (e.g. 8080:80,5432:5432)")
 	f.String(flagVolumes, "", "Extra volume mounts on the devcontainer")

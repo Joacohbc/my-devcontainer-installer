@@ -22,7 +22,7 @@ var dbClientLinks = []dbClientLink{
 }
 
 // majorBeforeDash returns the leading segment before the first '-', e.g.
-// "17-alpine" -> "17". Postgres/redis service versions carry an image suffix
+// "17-alpine" -> "17". Postgres/valkey service versions carry an image suffix
 // the client package version must not include.
 func majorBeforeDash(v string) string {
 	if i := strings.IndexByte(v, '-'); i >= 0 {

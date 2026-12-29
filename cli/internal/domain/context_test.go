@@ -149,7 +149,7 @@ func TestGenerateContext_IncludesSelectedServices(t *testing.T) {
 		}
 	}
 
-	if strings.Contains(out, "## Redis (sibling container)") {
+	if strings.Contains(out, "## Valkey (sibling container)") {
 		t.Errorf("an unselected service must not appear:\n%s", out)
 	}
 

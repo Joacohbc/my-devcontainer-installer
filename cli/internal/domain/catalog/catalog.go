@@ -26,7 +26,7 @@ var DockerfileModules = []*dockerfile.ModuleSpec{
 	dockerfile.RustModule,
 	dockerfile.CCppModule,
 	dockerfile.PostgresClientModule,
-	dockerfile.RedisClientModule,
+	dockerfile.ValkeyClientModule,
 	dockerfile.MongoClientModule,
 	dockerfile.NodejsModule,
 	dockerfile.PnpmModule,
@@ -52,7 +52,7 @@ var DockerfileModules = []*dockerfile.ModuleSpec{
 var ComposeServices = []*compose.ServiceSpec{
 	compose.DevcontainerService,
 	compose.MongoService,
-	compose.RedisService,
+	compose.ValkeyService,
 	compose.PostgresService,
 }
 

@@ -35,7 +35,7 @@ Run the phase named in `$ARGUMENTS` (`plan`, `approve`, `review`, `finish`, `jud
 3. **Re-verify**: Re-run `test-runner` (and the flagging domain subagent if needed) so the branch stays green.
 
 ## finish (docs + retrospective + commit & PR)
-1. **Docs & Cleanup**: Run `doc-editor` to update affected `.docs/*.md` files, `.docs/context.md`, regenerate `.docs/cli-reference.md` if commands/flags changed (`UPDATE_CLI_REF=1 go test ./internal/cli/commands -run TestCLIReference_UpToDate`), and record new `Dn` entries in `.docs/architecture.md`. Remove any ephemeral `.docs/wayfinder/<slug>.md` file if one was created.
+1. **Docs & Cleanup**: Run `doc-editor` to update affected `.docs/*.md` files, `.docs/context.md`, regenerate `.docs/cli-reference.md` if commands/flags changed (`UPDATE_CLI_REF=1 go test ./internal/cli/commands -run TestCLIReference_UpToDate`), and record new `Dn` entries in `.docs/architecture.md`. Add user-facing changes to `CHANGELOG.md` under `[Unreleased]` (D42). Remove any ephemeral `.docs/wayfinder/<slug>.md` file if one was created.
 2. **Retrospective**:
    - Classify any mistake, user correction, or misleading doc as **one-off** (do nothing) or **systemic** (likely to happen again to another agent).
    - For systemic items only, propose the smallest effective fix in this order: 1) clarify the misleading sentence in the existing `.docs/` file; 2) add a mechanical test/architecture rule; 3) add one line in the `.docs/` file that owns the topic. A new `AGENTS.md` rule is the last resort.

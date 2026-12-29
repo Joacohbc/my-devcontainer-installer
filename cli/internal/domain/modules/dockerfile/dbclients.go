@@ -7,7 +7,7 @@ import (
 )
 
 // aptClientModule builds a ModuleSpec for a database client installed from apt
-// with a fixed package (used by the version-agnostic clients: redis, mongo).
+// with a fixed package (used by the version-agnostic clients: valkey, mongo).
 // Each client is its own selectable module under the "clients" UI category so
 // they can be picked individually in the wizard. setupCmds are optional shell
 // commands (e.g. adding a vendor apt repo) chained into the same RUN, before the
@@ -56,7 +56,7 @@ func versionOption(label string, choices []types.ModuleOptionChoice) types.Modul
 }
 
 // PostgresClientVersions are the psql releases installable from the PGDG repo.
-var PostgresClientVersions = []string{"16", "17", "18"}
+var PostgresClientVersions = []string{"16", "17", "18", "19"}
 
 // isPostgresClientVersion reports whether v names a pinned PGDG release.
 func isPostgresClientVersion(v string) bool {
@@ -76,6 +76,7 @@ var PostgresClientModule = &ModuleSpec{
 	UICategory:  types.UICategoryClients,
 	Options: []types.ModuleOption{
 		versionOption("psql version", []types.ModuleOptionChoice{
+			{Value: "19", Label: "PostgreSQL 19 (PGDG)"},
 			{Value: "18", Label: "PostgreSQL 18 (PGDG)"},
 			{Value: "17", Label: "PostgreSQL 17 (PGDG)"},
 			{Value: "16", Label: "PostgreSQL 16 (PGDG)"},
@@ -120,17 +121,17 @@ RUN install -m 0755 -d /etc/apt/keyrings && \
 	},
 }
 
-var RedisClientModule = aptClientModule(
-	types.ModuleRedisClient,
-	"Redis client (redis-cli)",
-	"redis-cli to inspect a Redis server, such as the Redis service.",
-	"REDIS CLIENT",
+var ValkeyClientModule = aptClientModule(
+	types.ModuleValkeyClient,
+	"Valkey client (valkey-cli)",
+	"valkey-cli to inspect a Valkey or Redis server, such as the Valkey service.",
+	"VALKEY CLIENT",
 	nil,
-	"redis-tools",
+	"valkey-tools",
 	&types.ContextSection{
-		Title: "Redis client",
+		Title: "Valkey client",
 		Body: ctxBody(
-			"`redis-cli` is installed. It is only the client — the server, if any, is a",
+			"`valkey-cli` is installed. It is only the client — the server, if any, is a",
 			"sibling container described below.",
 		),
 	},

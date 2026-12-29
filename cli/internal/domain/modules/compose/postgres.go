@@ -44,7 +44,8 @@ var PostgresService = &ServiceSpec{
 			Type:  types.ModuleOptionSelect,
 			Choices: []types.ModuleOptionChoice{
 				{Value: defaultPostgresVersion, Label: "PostgreSQL 17"},
-				{Value: "18-alpine", Label: "PostgreSQL 18 (latest)"},
+				{Value: "19-alpine", Label: "PostgreSQL 19"},
+				{Value: "18-alpine", Label: "PostgreSQL 18"},
 				{Value: "16-alpine", Label: "PostgreSQL 16"},
 			},
 			Default: defaultPostgresVersion,

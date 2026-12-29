@@ -88,7 +88,7 @@ them by re-running generation, not by hand.
 `<workspace>` defaults to the sanitized directory name, and container names are
 `<workspace>-<service>`: the dev container itself is
 `<workspace>-devcontainer-ssh`, databases are `<workspace>-postgres`,
-`<workspace>-redis`, `<workspace>-mongo`.
+`<workspace>-valkey`, `<workspace>-mongo`.
 
 ### Several agents or git worktrees at once
 
@@ -125,7 +125,7 @@ services instead of spinning up an environment with generic defaults.
 - **Prebuilt profile first**: If the stack matches a prebuilt profile (`nodejs`,
   `bun`, `python`, `go`, `node-python`, `node-go`, etc.), prefer `--mode profiles --profile <id>`
   for fast remote pull instead of a slow local build.
-- **Databases**: Add `--services postgres`, `redis`, or `mongo` as requested in the prompt.
+- **Databases**: Add `--services postgres`, `valkey`, or `mongo` as requested in the prompt.
 - **Client tools**: Add `--modules postgres-client` if the user will need CLI tools (`psql`).
 
 ### 2. Optional workspace agent skills (explicit user approval required)
@@ -184,7 +184,7 @@ generated files without asking.
 | `--script <path>[:build\|start\|service\|manual]` | Add a script of your own (repeatable): baked into the image, run once per container start, run as background service on every start, or only copied to `~/post-script/` |
 | `--skills find-skills,agent-browser,impeccable` | Agent skills installed **into the project workspace** via the Skills CLI. Adds the internal `skills` module, which requires `nodejs` |
 | `--skills-mode manual\|auto` | `manual` (default) leaves `install-skills` to the user; never pass `auto` unless the user explicitly requests automatic installation on every container start |
-| `--services mongo,postgres,redis` | Add database services to the compose stack |
+| `--services mongo,postgres,valkey` | Add database services to the compose stack |
 | `--ports 3000:3000,8080:80` | Publish container ports (bound to 127.0.0.1 unless an IP is given). **Avoid this by default** — prefer `agent forward`/`access route add` instead (see below) |
 | `--forward-ports 3000,reverse:5432` | Tunnels `access forward` opens for this project when called with no argument. Nothing is published; a `reverse:` spec brings a host port into the container instead |
 | `--volumes myvol:/data,./cache:/cache` | Extra mounts on the dev container |
@@ -194,7 +194,7 @@ generated files without asking.
 
 Module ids for `--modules`: `github-cli`, `nodejs`, `pnpm`, `yarn`, `bun`,
 `python`, `go`, `rust`, `php`, `c-cpp`, `java-temurin`, `java-openjdk`,
-`android-sdk`, `sqlite`, `postgres-client`, `redis-client`, `mongo-client`,
+`android-sdk`, `sqlite`, `postgres-client`, `valkey-client`, `mongo-client`,
 `claude-code`, `codex-cli`, `copilot-cli`, `opencode`, `antigravity-cli`,
 `herdr`, `capy-web`, `chrome`, `ffmpeg`, `dod` (Docker-out-of-Docker), `cloudflared`. Pick
 only one of the two `java-*` modules.
@@ -375,7 +375,7 @@ project for good.
     devcontainer-cli access ssh --no-interactive -- go version  # only locally if SSH semantics are needed
 
 Inside the container, sibling services are reached by compose service name
-(`postgres`, `redis`, `mongo`), never `localhost`. Both `agent forward` and
+(`postgres`, `valkey`, `mongo`), never `localhost`. Both `agent forward` and
 `access route add` bind strictly to `127.0.0.1` by default and stay in the
 foreground. Bind addresses, reverse-tunnel limits, permanent `forward_ports`,
 routes (`remove`/`stop`) and `network disconnect`: `references/networking.md`.

@@ -15,8 +15,9 @@ import (
 // We install the same container-friendly Chromium .deb (binary: chromium) on
 // every architecture, from the xtradeb/apps PPA. This keeps the binary name and
 // behaviour identical across amd64 and arm64 — Ubuntu's own chromium-browser is
-// a snap shim that cannot install during a docker build, and Google's
-// google-chrome is amd64-only, so neither works everywhere.
+// a snap shim that cannot install during a docker build, and google-chrome is
+// proprietary. The PPA may track Chromium's Extended Stable, which is older than
+// Stable but still gets security fixes.
 var ChromeModule = &ModuleSpec{
 	ID:          types.ModuleChrome,
 	Label:       "Chromium (headless-capable, cross-arch)",

@@ -10,7 +10,7 @@ import (
 // Every service that declares a Context must produce a placeable section for a
 // bare RenderContext: a title with no body renders as a dangling heading.
 func TestServiceContextSectionsAreWellFormed(t *testing.T) {
-	for _, svc := range []*ServiceSpec{DevcontainerService, PostgresService, RedisService, MongoService} {
+	for _, svc := range []*ServiceSpec{DevcontainerService, PostgresService, ValkeyService, MongoService} {
 		if svc.Context == nil {
 			t.Errorf("service %q declares no Context; an agent cannot discover it", svc.ID)
 			continue
@@ -91,7 +91,7 @@ func TestDatabaseContextMentionsRenderedImage(t *testing.T) {
 		want    string
 	}{
 		{PostgresService, map[string]any{"version": "16-alpine"}, "postgres:16-alpine"},
-		{RedisService, map[string]any{"version": "8.0-alpine"}, "redis:8.0-alpine"},
+		{ValkeyService, map[string]any{"version": "8.1-alpine"}, "valkey/valkey:8.1-alpine"},
 		{MongoService, map[string]any{"version": "7.0"}, "mongo:7.0"},
 	}
 	for _, c := range cases {
@@ -108,7 +108,7 @@ func TestDatabaseContextMentionsRenderedImage(t *testing.T) {
 // Database services must steer the agent away from localhost — the single most
 // common wrong assumption when a database is a sibling container.
 func TestDatabaseContextWarnsAgainstLocalhost(t *testing.T) {
-	for _, svc := range []*ServiceSpec{PostgresService, RedisService, MongoService} {
+	for _, svc := range []*ServiceSpec{PostgresService, ValkeyService, MongoService} {
 		body := svc.Context(RenderContext{}).Body
 		if !strings.Contains(body, "not** on") || !strings.Contains(body, "`localhost`") {
 			t.Errorf("service %q must warn that it is not on localhost:\n%s", svc.ID, body)

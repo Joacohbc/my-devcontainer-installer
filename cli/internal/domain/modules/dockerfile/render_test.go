@@ -1,6 +1,7 @@
 package dockerfile_test
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -183,6 +184,16 @@ func TestNodejsModuleRender(t *testing.T) {
 			name: "nvm pinned version",
 			opts: map[string]any{"manager": "nvm", "version": "22"},
 			want: []string{"nvm install 22"},
+		},
+		{
+			name: "nvm newest listed version",
+			opts: map[string]any{"manager": "nvm", "version": "26"},
+			want: []string{"nvm install 26", "nvm use 26"},
+		},
+		{
+			name: "fnm newest listed version",
+			opts: map[string]any{"manager": "fnm", "version": "26"},
+			want: []string{"fnm install 26", "fnm use 26"},
 		},
 		{
 			name:    "fnm manager",
@@ -449,11 +460,13 @@ func TestDatabaseClientModulesRender(t *testing.T) {
 	}{
 		// Default / auto (no version pin) -> generic Ubuntu packages.
 		{"postgres generic", dockerfile.PostgresClientModule, nil, []string{"POSTGRESQL CLIENT", "postgresql-client"}, []string{"apt.postgresql.org"}},
-		{"redis", dockerfile.RedisClientModule, nil, []string{"REDIS CLIENT", "redis-tools"}, nil},
+		{"valkey", dockerfile.ValkeyClientModule, nil, []string{"VALKEY CLIENT", "valkey-tools"}, nil},
 		{"mongo", dockerfile.MongoClientModule, nil, []string{"MONGODB CLIENT", "mongodb-mongosh", "repo.mongodb.org"}, nil},
 		// Pinned versions -> vendor apt repos.
 		{"postgres 16 (PGDG)", dockerfile.PostgresClientModule, map[string]any{"version": "16"},
 			[]string{"postgresql-client-16", "apt.postgresql.org", "pgdg main"}, nil},
+		{"postgres 19 (PGDG)", dockerfile.PostgresClientModule, map[string]any{"version": "19"},
+			[]string{"postgresql-client-19", "apt.postgresql.org", "pgdg main"}, nil},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -510,7 +523,7 @@ func TestAptModulesIncludeStandardCleanup(t *testing.T) {
 		{"java-temurin", dockerfile.JavaTemurinModule, nil},
 		{"java-openjdk", dockerfile.JavaOpenjdkModule, nil},
 		{"postgres-client", dockerfile.PostgresClientModule, nil},
-		{"redis-client", dockerfile.RedisClientModule, nil},
+		{"valkey-client", dockerfile.ValkeyClientModule, nil},
 		{"mongo-client", dockerfile.MongoClientModule, nil},
 	}
 	for _, tc := range cases {
@@ -730,6 +743,74 @@ func TestModuleRendersStayLean(t *testing.T) {
 		pyCtx := dockerfile.PythonModule.Context(opts)
 		if pyCtx == nil || !strings.Contains(pyCtx.Body, "`c-cpp`") {
 			t.Errorf("python Context (opts %v) should point at the c-cpp module for source builds, got %+v", opts, pyCtx)
+		}
+	}
+}
+
+// choiceValues returns the values a module offers for one of its options.
+func choiceValues(t *testing.T, m *dockerfile.ModuleSpec, optionID string) []string {
+	t.Helper()
+	for _, opt := range m.Options {
+		if opt.ID != optionID {
+			continue
+		}
+		values := make([]string, 0, len(opt.Choices))
+		for _, choice := range opt.Choices {
+			values = append(values, choice.Value)
+		}
+		return values
+	}
+	t.Fatalf("module %q has no option %q", m.ID, optionID)
+	return nil
+}
+
+// The wizard's choices and the versions Render accepts are separate lists: a
+// choice missing from the second would install Ubuntu's client instead.
+func TestPostgresClientChoicesMatchPinnedVersions(t *testing.T) {
+	var pinned []string
+	for _, v := range choiceValues(t, dockerfile.PostgresClientModule, "version") {
+		if v != "auto" {
+			pinned = append(pinned, v)
+		}
+	}
+	slices.Sort(pinned)
+	want := slices.Sorted(slices.Values(dockerfile.PostgresClientVersions))
+	if !slices.Equal(pinned, want) {
+		t.Errorf("choices = %v, want PostgresClientVersions %v", pinned, want)
+	}
+}
+
+func TestJavaModulesOfferCurrentLTS(t *testing.T) {
+	cases := []struct {
+		module *dockerfile.ModuleSpec
+		pkg    string
+	}{
+		{dockerfile.JavaTemurinModule, "temurin-25-jdk"},
+		{dockerfile.JavaOpenjdkModule, "openjdk-25-jdk-headless"},
+	}
+	for _, tc := range cases {
+		t.Run(string(tc.module.ID), func(t *testing.T) {
+			if !slices.Contains(choiceValues(t, tc.module, "versions"), "25") {
+				t.Error("JDK 25 must be selectable")
+			}
+			if out := tc.module.Render(map[string]any{"versions": []string{"25"}}); !strings.Contains(out, tc.pkg) {
+				t.Errorf("expected %q:\n%s", tc.pkg, out)
+			}
+		})
+	}
+}
+
+func TestAndroidSdkRendersEveryAPILevel(t *testing.T) {
+	levels := choiceValues(t, dockerfile.AndroidSdkModule, "api")
+	if !slices.Contains(levels, "36") {
+		t.Errorf("API 36 must be selectable, got %v", levels)
+	}
+	for _, api := range levels {
+		out := dockerfile.AndroidSdkModule.Render(map[string]any{"api": api})
+		for _, want := range []string{`"platforms;android-` + api + `"`, `"build-tools;` + api + `.0.0"`} {
+			if !strings.Contains(out, want) {
+				t.Errorf("api %s: expected %s:\n%s", api, want, out)
+			}
 		}
 	}
 }

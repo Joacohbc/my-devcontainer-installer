@@ -25,6 +25,7 @@ var JavaOpenjdkModule = &ModuleSpec{
 				{Value: "11", Label: "openjdk-11-jdk-headless"},
 				{Value: "17", Label: "openjdk-17-jdk-headless"},
 				{Value: "21", Label: "openjdk-21-jdk-headless"},
+				{Value: "25", Label: "openjdk-25-jdk-headless"},
 			},
 			Default: []string{"17"},
 		},

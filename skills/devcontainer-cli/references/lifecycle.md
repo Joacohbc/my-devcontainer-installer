@@ -43,7 +43,7 @@ you whether a change needs `start`, `up`, a rebuild, or nothing.
 |---|---|---|---|---|
 | Project files (host bind mount) | ✔ | ✔ | ✔ | ✔ (destroy keeps your code) |
 | Opted-in module shared volumes (configs, caches) | ✔ | ✔ | ✔ | ✔ (reusable across projects) |
-| Service data (postgres, redis, mongo volumes) | ✔ | ✔ | ✔ | ✘ |
+| Service data (postgres, valkey, mongo volumes) | ✔ | ✔ | ✔ | ✘ |
 | Extra named volumes (`--volumes`) | ✔ | ✔ | ✔ | ✘ |
 | Anything else in `$HOME` or the system | ✔ | ✘ | ✘ | ✘ |
 | `start` script sentinels (`.done`) | ✔ — skipped | ✘ — they run again | ✘ | ✘ |

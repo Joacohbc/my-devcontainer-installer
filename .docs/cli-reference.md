@@ -361,7 +361,7 @@ Generate, build and start a devcontainer for the current directory
 | `--profile` |  | string | - | Apply profile(s): comma-separated module bundles for mode=custom (e.g. 'nodejs,my-tools'), or a single pull target for mode=profiles (must be [remote]-tagged). See 'profile list'. |
 | `--registry` |  | string | - | Container registry prefix for remote images (overrides global) |
 | `--script` |  | stringArray | `[]` | Custom script to add, as <path>[:build\|start\|service\|manual] (default build); repeatable. build bakes it into the image, start runs once per container, service runs as background service on every start, manual only copies it to ~/post-script/ |
-| `--services` |  | string | - | Comma-separated compose services (e.g. mongo,postgres,redis) |
+| `--services` |  | string | - | Comma-separated compose services (e.g. mongo,postgres,valkey) |
 | `--shared-volumes` |  | string | - | Comma-separated reusable module shared volumes to mount (e.g. java,claude-code); all = every volume the selected modules offer, none = no shared volumes; see 'volume list' |
 | `--skills` |  | string | - | Comma-separated agent skills installed into the project workspace; implies the nodejs module. See 'skill list' (built-in + your own) |
 | `--skills-mode` |  | string | - | How the project's agent skills get installed: manual (default — you run 'install-skills') or auto (on every container start, writing into the workspace unprompted) |
@@ -1210,6 +1210,21 @@ Self-update the CLI binary from the latest GitHub release
 | `--pre-release` |  | bool | `false` | Install the latest pre-release (testing) if it is newer |
 | `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
 
+## `devcontainer-cli system upgrade changelog`
+
+Show and validate the changes an upgrade would bring
+
+### Banderas
+
+| Bandera | Atajo | Tipo | Por defecto | Descripción |
+|---|---|---|---|---|
+| `--file` |  | string | - | Validate this local changelog instead of a published one |
+| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
+| `--no-interactive` |  | bool | `false` | Fail if any value is missing instead of prompting |
+| `--pre-release` |  | bool | `false` | Compare with the latest pre-release (testing) if it is newer |
+| `--release` |  | string | - | Show only this release (e.g. v1.28.0) |
+| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
+
 ## `devcontainer-cli volume`
 
 Manage reusable per-module shared Docker volumes
@@ -1335,7 +1350,7 @@ Auto-initialize a devcontainer by detecting project stack or cloning a repositor
 | `--ports` |  | string | - | Ports to publish on the devcontainer (e.g. 8080:80,5432:5432) |
 | `--profile` |  | string | - | Apply profile bundle(s) (comma-separated for custom builds) |
 | `--registry` |  | string | - | Container registry prefix for remote images |
-| `--services` |  | string | - | Additional compose services (e.g. mongo,postgres,redis) |
+| `--services` |  | string | - | Additional compose services (e.g. mongo,postgres,valkey) |
 | `--shared-volumes` |  | string | - | Comma-separated reusable module shared volumes to mount (e.g. java,claude-code); all = every volume the selected modules offer, none = no shared volumes; see 'volume list' |
 | `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
 | `--volumes` |  | string | - | Extra volume mounts on the devcontainer |
@@ -1427,7 +1442,7 @@ Create a devcontainer for the current project with the interactive wizard
 | `--profile` |  | string | - | Apply profile(s): comma-separated module bundles for mode=custom (e.g. 'nodejs,my-tools'), or a single pull target for mode=profiles (must be [remote]-tagged). See 'profile list'. |
 | `--registry` |  | string | - | Container registry prefix for remote images (overrides global) |
 | `--script` |  | stringArray | `[]` | Custom script to add, as <path>[:build\|start\|service\|manual] (default build); repeatable. build bakes it into the image, start runs once per container, service runs as background service on every start, manual only copies it to ~/post-script/ |
-| `--services` |  | string | - | Comma-separated compose services (e.g. mongo,postgres,redis) |
+| `--services` |  | string | - | Comma-separated compose services (e.g. mongo,postgres,valkey) |
 | `--shared-volumes` |  | string | - | Comma-separated reusable module shared volumes to mount (e.g. java,claude-code); all = every volume the selected modules offer, none = no shared volumes; see 'volume list' |
 | `--skills` |  | string | - | Comma-separated agent skills installed into the project workspace; implies the nodejs module. See 'skill list' (built-in + your own) |
 | `--skills-mode` |  | string | - | How the project's agent skills get installed: manual (default — you run 'install-skills') or auto (on every container start, writing into the workspace unprompted) |

@@ -74,30 +74,30 @@ Este manual proporciona una guía directa, exhaustiva y orientada a la práctica
 
 ---
 
-### Caso 1.3: Desarrollo Fullstack con Bases de Datos (`postgres`, `redis`, `mongo`)
+### Caso 1.3: Desarrollo Fullstack con Bases de Datos (`postgres`, `valkey`, `mongo`)
 
-**Escenario**: Su aplicación requiere PostgreSQL y Redis locales para desarrollo. Desea que los datos persistan y poder consultar la base de datos tanto desde el contenedor como desde el anfitrión con herramientas gráficas (DBeaver, TablePlus).
+**Escenario**: Su aplicación requiere PostgreSQL y Valkey locales para desarrollo. Desea que los datos persistan y poder consultar la base de datos tanto desde el contenedor como desde el anfitrión con herramientas gráficas (DBeaver, TablePlus).
 
 **Paso a paso**:
 1. Genere el devcontainer incluyendo los servicios deseados y los clientes de consola:
    ```bash
-   devcontainer-cli workspace init --modules nodejs,pnpm,postgres-client,redis-client --services postgres,redis
+   devcontainer-cli workspace init --modules nodejs,pnpm,postgres-client,valkey-client --services postgres,valkey
    devcontainer-cli workspace up
    ```
 2. **Conexión desde el código dentro del contenedor**:
    - Host de PostgreSQL: `postgres` (resuelto internamente por la red privada de Docker, **nunca** `localhost`).
    - Puerto: `5432` | Usuario: `devuser` | Contraseña: `devpass` | Base de datos: `devdb`.
-   - Host de Redis: `redis` | Puerto: `6379`.
+   - Host de Valkey: `valkey` | Puerto: `6379`.
 3. **Consulta interactiva desde la terminal del contenedor**:
    ```bash
    devcontainer-cli access shell -- psql -h postgres -U devuser -d devdb
-   devcontainer-cli access shell -- redis-cli -h redis ping
+   devcontainer-cli access shell -- valkey-cli -h valkey ping
    ```
 4. **Conexión desde el Host (DBeaver, TablePlus, Navicat)**:
    - Dado que los puertos están publicados en el host, configure la conexión en su cliente local apuntando a:
      - Host: `127.0.0.1` | Puerto: `5432` | Usuario: `devuser` | Contraseña: `devpass`.
 5. **Persistencia de Datos**:
-   - Los datos se almacenan en volúmenes Docker independientes (`<workspace>-postgres-data` y `<workspace>-redis-data`). Un `devcontainer-cli workspace down` o reinicio conserva toda su información intacta.
+   - Los datos se almacenan en volúmenes Docker independientes (`<workspace>-postgres-data` y `<workspace>-valkey-data`). Un `devcontainer-cli workspace down` o reinicio conserva toda su información intacta.
 
 ---
 

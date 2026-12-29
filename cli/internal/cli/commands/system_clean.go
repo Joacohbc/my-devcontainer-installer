@@ -100,7 +100,7 @@ With no names it removes managed containers that are NOT running, or — with --
   devcontainer-cli system clean containers
 
   # Remove specific containers by name
-  devcontainer-cli system clean containers myproject-postgres myproject-redis
+  devcontainer-cli system clean containers myproject-postgres myproject-valkey
 
   # Remove every managed container, no prompt
   devcontainer-cli system clean containers --include-active --yes`,

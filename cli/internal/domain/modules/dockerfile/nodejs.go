@@ -58,7 +58,8 @@ var NodejsModule = &ModuleSpec{
 			Choices: []types.ModuleOptionChoice{
 				{Value: "lts", Label: "LTS (auto)"},
 				{Value: "22", Label: "Node 22 (Maintenance LTS)"},
-				{Value: "24", Label: "Node 24 (Active LTS)"},
+				{Value: "24", Label: "Node 24 (Maintenance LTS)"},
+				{Value: "26", Label: "Node 26 (Active LTS)"},
 			},
 			Default: "lts",
 		},

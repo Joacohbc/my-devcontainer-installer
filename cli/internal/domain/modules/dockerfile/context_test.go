@@ -66,6 +66,7 @@ func TestNodejsContextReportsManagerAndVersion(t *testing.T) {
 		{nil, []string{"fnm", "the latest LTS"}},
 		{map[string]any{"manager": "nvm", "version": "22"}, []string{"nvm", "Node 22"}},
 		{map[string]any{"manager": "fnm", "version": "24"}, []string{"fnm", "Node 24"}},
+		{map[string]any{"manager": "fnm", "version": "26"}, []string{"fnm", "Node 26"}},
 	}
 	for _, c := range cases {
 		body := contextBodyFor(t, NodejsModule, c.opts)
@@ -222,7 +223,7 @@ func TestModuleContextSectionsAreNonEmpty(t *testing.T) {
 		CCppModule, SqliteModule, ZellijModule, ChromeModule, FfmpegModule,
 		CloudflaredModule, DodModule, ClaudeCodeModule, CodexCliModule,
 		AntigravityCliModule, CopilotCliModule, OpencodeModule, HerdrModule, CapyWebModule,
-		PostgresClientModule, RedisClientModule, MongoClientModule,
+		PostgresClientModule, ValkeyClientModule, MongoClientModule,
 	} {
 		sec := m.Context(nil)
 		if sec == nil {
@@ -248,4 +249,34 @@ func TestCleanupModuleHasNoContext(t *testing.T) {
 		t.Error("the cleanup module should contribute nothing to ~/CONTEXT.md")
 	}
 	_ = types.ModuleCleanup
+}
+
+// The installer creates `agy`, not a command named after the product.
+func TestAntigravityContextNamesTheInstalledCommand(t *testing.T) {
+	body := contextBodyFor(t, AntigravityCliModule, nil)
+	if !strings.Contains(body, "Run it with `agy`.") {
+		t.Errorf("the section must name the `agy` command:\n%s", body)
+	}
+}
+
+// The d8 and r8 commands in build-tools 36 are compiled for Java 21, while the
+// module also accepts older JDKs.
+func TestAndroidContextWarnsWhenBuildToolsNeedJava21(t *testing.T) {
+	const warning = "need Java 21"
+	if body := contextBodyFor(t, AndroidSdkModule, map[string]any{"api": "36"}); !strings.Contains(body, warning) {
+		t.Errorf("API 36 must state the Java requirement:\n%s", body)
+	}
+	if body := contextBodyFor(t, AndroidSdkModule, map[string]any{"api": "35"}); strings.Contains(body, warning) {
+		t.Errorf("API 35 runs on Java 17 and must not carry the warning:\n%s", body)
+	}
+}
+
+// The PPA's unversioned packages follow its default branch, which is not the
+// newest PHP release.
+func TestPhpIsNotDescribedAsLatest(t *testing.T) {
+	for _, text := range []string{PhpModule.Label, PhpModule.Description, contextBodyFor(t, PhpModule, nil), PhpModule.Render(nil)} {
+		if strings.Contains(strings.ToLower(text), "latest php") || strings.Contains(text, "Latest version") {
+			t.Errorf("PHP must not be described as the latest version:\n%s", text)
+		}
+	}
 }

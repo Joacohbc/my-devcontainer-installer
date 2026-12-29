@@ -26,14 +26,14 @@ You keep the versions offered by the module catalog current. Your prompt names a
 4. **Coupled modules**: `postgres` with `postgres-client`, `nodejs` with the modules that require it, and `base` with every third-party apt repository.
 
 ## Update Mode
-**Apply without asking**: add a supported version to a list, correct a false label or help text, and raise a fixed version within the same major or a fallback that is end-of-life.
+**Apply without asking**: add a supported version to a list, correct a false label or help text, and raise a fixed version within the same major or a fallback that is end-of-life, and remove an option that is already end-of-life. If the removed option was the default, report the new default as a decision. A stored configuration keeps its version when it is removed from the list, unless the code maps it to something else.
 
-**Do not apply; report as a decision**: changing a default, removing an option (existing projects may use it), moving `UbuntuLTS`, replacing an install source, and any upgrade that needs a data migration.
+**Do not apply; report as a decision**: changing a default, removing an option that is still supported, moving `UbuntuLTS`, replacing an install source, and any upgrade that needs a data migration.
 
 For what you apply:
 1. Follow `dc-add-dockerfile-module` or `dc-add-compose-service`, and the invariants in `AGENTS.md`.
 2. Write the test first when you fix something broken, and update the tests that name the old version.
-3. Update the affected notes in `.docs/domain-model.md`. Do not write current version numbers in the source tables.
+3. Add the changes that affect users to `CHANGELOG.md` under `[Unreleased]`, and update the affected notes in `.docs/domain-model.md`. Do not write current version numbers in the source tables.
 4. Run the checks of `dc-dev-ops-verify` and report their real result. If the toolchain is not available, say so.
 5. Leave the changes uncommitted. Never commit, push or open a pull request.
 

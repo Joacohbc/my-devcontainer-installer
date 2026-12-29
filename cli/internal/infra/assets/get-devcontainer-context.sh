@@ -76,7 +76,7 @@ cargo|--version|Cargo
 gcc|--version|GCC
 sqlite3|--version|SQLite
 psql|--version|PostgreSQL client
-redis-cli|--version|Redis client
+valkey-cli|--version|Valkey client
 mongosh|--version|MongoDB shell
 git|--version|Git
 gh|--version|GitHub CLI
@@ -134,7 +134,7 @@ tool_version() { # $1 = command, $2 = version flag
 # "<hostname>|<port>|<label>"
 SERVICES='
 postgres|5432|PostgreSQL
-redis|6379|Redis
+valkey|6379|Valkey
 mongo|27017|MongoDB
 '
 

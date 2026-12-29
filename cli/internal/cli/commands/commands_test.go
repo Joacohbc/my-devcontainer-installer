@@ -391,7 +391,7 @@ func TestParseGenFlags_PluralCSVFlags(t *testing.T) {
 	addGenerateFlags(cmd)
 	if err := cmd.ParseFlags([]string{
 		"--modules", "nodejs,golang",
-		"--services", "postgres,redis",
+		"--services", "postgres,valkey",
 		"--skills", "agent-browser",
 	}); err != nil {
 		t.Fatalf("ParseFlags: %v", err)
@@ -403,8 +403,8 @@ func TestParseGenFlags_PluralCSVFlags(t *testing.T) {
 	if !slices.Equal(flags.withModules, []string{"nodejs", "golang"}) {
 		t.Errorf("modules = %v, want [nodejs golang]", flags.withModules)
 	}
-	if !slices.Equal(flags.services, []string{"postgres", "redis"}) {
-		t.Errorf("services = %v, want [postgres redis]", flags.services)
+	if !slices.Equal(flags.services, []string{"postgres", "valkey"}) {
+		t.Errorf("services = %v, want [postgres valkey]", flags.services)
 	}
 	if len(flags.skills) != 1 || flags.skills[0] != types.SkillAgentBrowser {
 		t.Errorf("skills = %v, want [agent-browser]", flags.skills)

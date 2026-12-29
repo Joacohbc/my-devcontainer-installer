@@ -31,7 +31,7 @@ straight through, use flags exactly as docker compose expects them (e.g.
   devcontainer-cli workspace compose ps
 
   # Follow logs for two services
-  devcontainer-cli workspace compose logs -f devcontainer redis`,
+  devcontainer-cli workspace compose logs -f devcontainer valkey`,
 		SilenceUsage:       true,
 		DisableFlagParsing: true,
 		RunE:               runCompose,

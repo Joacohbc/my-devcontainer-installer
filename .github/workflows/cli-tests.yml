@@ -5,11 +5,13 @@ on:
     branches: [ "main" ]
     paths:
       - 'cli/**'
+      - 'CHANGELOG.md'
       - '.github/workflows/**'
   pull_request:
     branches: [ "main" ]
     paths:
       - 'cli/**'
+      - 'CHANGELOG.md'
       - '.github/workflows/**'
   workflow_dispatch:
 

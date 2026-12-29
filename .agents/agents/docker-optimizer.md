@@ -18,7 +18,7 @@ You audit container generation templates and Dockerfile module outputs strictly 
    - The container must run as `devuser` (UID/GID dynamic) with passwordless sudo.
    - Ports in Compose templates must default to binding `127.0.0.1`, never exposing unauthenticated ports to `0.0.0.0`.
 4. **Volume Scoping**:
-   - Compose services (Postgres, Mongo, Redis) must scope volume names to `<workspace>-<service>-data` to prevent collisions.
+   - Compose services (Postgres, Mongo, Valkey) must scope volume names to `<workspace>-<service>-data` to prevent collisions.
 
 ## Output Format
 ```

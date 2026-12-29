@@ -29,7 +29,7 @@ A profile.yml may set:
   modules        Dockerfile modules to build (with image: only those it lacks)
   image          an 'image' definition name or registry reference to start from
   scripts        your own .sh files, copied into the profile directory
-  services       companion compose services (postgres, redis, ...)
+  services       companion compose services (postgres, valkey, ...)
   volumes        extra mounts on the devcontainer service
   shared_volumes opt-in reusable module shared volumes (or [all])
   env            environment variables for the project

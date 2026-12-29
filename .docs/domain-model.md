@@ -118,14 +118,14 @@ Cada módulo implementa `dockerfile.ModuleSpec` y declara sus contratos de const
 | `nodejs` | Lenguajes | Instalación de Node.js mediante gestor de versiones (fnm/nvm). Declara `NodeCurrentLink` (`~/.node-current`) en `ProvidesEnv` para procesos sin shell. |
 | `python` | Lenguajes | Python 3, `uv`, `UV_SYSTEM_PYTHON=1`, `UV_BREAK_SYSTEM_PACKAGES=1` y permisos en rutas de `sysconfig.get_path`. Prohibido `VIRTUAL_ENV` global. |
 | `golang` | Lenguajes | Toolchain Go descargado y verificado en `/usr/local/go`. Añade `/usr/local/go/bin` y `~/go/bin` al `ProvidesEnv`. |
-| `java-temurin` | Lenguajes | Eclipse Temurin OpenJDK (versiones seleccionables: 17, 21, etc.). Incompatible con `java-openjdk`. |
+| `java-temurin` | Lenguajes | Eclipse Temurin OpenJDK (una o varias versiones LTS). Incompatible con `java-openjdk`. |
 | `java-openjdk` | Lenguajes | OpenJDK estándar de distribución con `--no-install-recommends` (headless). Incompatible con `java-temurin`. |
-| `android-sdk` | Herramientas de desarrollo | Android SDK en `/opt/android-sdk` (`ANDROID_HOME`): cmdline-tools fijados, platform-tools (`adb`, `fastboot`), plataforma y build-tools del nivel de API elegido (34 o 35). Requiere `java-temurin` y se renderiza después del JDK. Sin emulador: los dispositivos se alcanzan con `adb connect`. |
+| `android-sdk` | Herramientas de desarrollo | Android SDK en `/opt/android-sdk` (`ANDROID_HOME`): cmdline-tools fijados, platform-tools (`adb`, `fastboot`), plataforma y build-tools del nivel de API elegido. Requiere `java-temurin` y se renderiza después del JDK. Sin emulador: los dispositivos se alcanzan con `adb connect`. |
 | `bun` | Lenguajes | Runtime de JavaScript Bun instalado en `~/.bun/bin`, integrado en `ProvidesEnv`. |
 | `pnpm` | Herramientas | Gestor de paquetes de Node.js. Requiere el módulo `nodejs`. |
 | `yarn` | Herramientas | Gestor de paquetes clásico/moderno de Node.js. Requiere el módulo `nodejs`. Usa Corepack, que se instala desde npm porque Node 25 y posteriores ya no lo incluyen. |
 | `sqlite` | Bases de Datos | Cliente de línea de comandos SQLite3 y librerías de desarrollo. |
-| `dbclients` | Bases de Datos | Clientes de conexión de bases de datos (`psql`, `mongosh`, `redis-cli`) para interactuar con servicios Compose. |
+| `dbclients` | Bases de Datos | Clientes de conexión de bases de datos (`psql`, `mongosh`, `valkey-cli`) para interactuar con servicios Compose. |
 | `github-cli` | Herramientas | CLI oficial de GitHub (`gh`) y configuración de credenciales. |
 | `ai-clis` | IA | Scripts de arranque para CLIs de asistencia de IA (`claude-code`, `opencode`, `codex-cli`, `copilot-cli`, `antigravity-cli`, `herdr`). |
 | `capy-web` | IA | Servicio que muestra en un navegador las terminales, archivos y git del contenedor (puerto 7474, protegido por un token). Se instala en el primer arranque y vuelve en cada inicio. No declara volumen compartido: su estado describe las terminales de un solo contenedor. |
@@ -141,7 +141,7 @@ Dónde consultar la versión vigente de cada módulo y su fin de soporte. Las au
 - **Fija** (constante en el código) y **lista** (opciones que elige el usuario): quedan atrasadas si no se actualiza el código.
 - **Flotante** (la última al construir la imagen o al ejecutar el script de instalación): basta con comprobar que la fuente siga activa.
 
-Los módulos que solo instalan paquetes de Ubuntu (`c-cpp`, `ffmpeg`, `redis-client`, `sqlite`) no aparecen: su versión depende de la imagen base. Al agregar un módulo o cambiar su origen, se actualiza su fila en el mismo cambio.
+Los módulos que solo instalan paquetes de Ubuntu (`c-cpp`, `ffmpeg`, `sqlite`, `valkey-client`) no aparecen: su versión depende de la imagen base. Al agregar un módulo o cambiar su origen, se actualiza su fila en el mismo cambio.
 
 | Módulo | Versión | Fuente oficial | Notas |
 |---|---|---|---|
@@ -154,10 +154,10 @@ Los módulos que solo instalan paquetes de Ubuntu (`c-cpp`, `ffmpeg`, `redis-cli
 | `python` | La de Ubuntu; uv flotante | https://endoflife.date/python · https://github.com/astral-sh/uv/releases | - |
 | `go` | Flotante, con respaldo fijo: `DEFAULT_GO_VERSION` | https://endoflife.date/go · https://go.dev/doc/devel/release | El respaldo está en `golang_utils.sh`. |
 | `rust` | Flotante | https://github.com/rust-lang/rust/releases | - |
-| `php` | Flotante | https://endoflife.date/php · https://launchpad.net/~ondrej/+archive/ubuntu/php · https://github.com/composer/composer/releases | - |
+| `php` | Flotante | https://endoflife.date/php · https://launchpad.net/~ondrej/+archive/ubuntu/php · https://github.com/composer/composer/releases | El paquete `php` instala la versión predeterminada del PPA, que puede ser anterior a la última de PHP. |
 | `java-temurin` | Lista | https://endoflife.date/eclipse-temurin · https://adoptium.net/support/ | - |
 | `java-openjdk` | Lista | https://packages.ubuntu.com/search?keywords=openjdk | Solo sirven las versiones que publica la versión de Ubuntu de `base`. |
-| `android-sdk` | Fija: `androidCmdlineToolsBuild`; lista: nivel de API | https://developer.android.com/studio#command-line-tools-only · https://dl.google.com/android/repository/repository2-3.xml | Desde la API 37 el paquete lleva versión menor (`platforms;android-37.0`). |
+| `android-sdk` | Fija: `androidCmdlineToolsBuild`; lista: nivel de API | https://developer.android.com/studio#command-line-tools-only · https://dl.google.com/android/repository/repository2-3.xml | Desde la API 37 el paquete lleva versión menor (`platforms;android-37.0`). Desde las build-tools 36, los comandos `d8` y `r8` necesitan Java 21. Desde cmdline-tools 23.0, `sdkmanager` es un script que llama a un binario solo para x86-64. En Linux, Google publica `adb` y las build-tools solo para x86-64. |
 | `postgres-client` | Lista: `PostgresClientVersions` | https://endoflife.date/postgresql | Debe cubrir las versiones del servicio `postgres`; si falta una, `auto` instala el cliente de Ubuntu. |
 | `mongo-client` | Fija: serie del repositorio apt; mongosh flotante | https://github.com/mongodb-js/mongosh/releases · https://endoflife.date/mongodb | - |
 | `claude-code` | Flotante | https://github.com/anthropics/claude-code/releases | - |
@@ -170,7 +170,7 @@ Los módulos que solo instalan paquetes de Ubuntu (`c-cpp`, `ffmpeg`, `redis-cli
 | `skills` | Flotante | https://github.com/vercel-labs/skills | El workflow `skills-refs.yml` valida los repositorios de `skills.yml`. |
 | `github-cli` | Flotante | https://github.com/cli/cli/releases | - |
 | `zellij` | Flotante | https://github.com/zellij-org/zellij/releases | - |
-| `chrome` | Flotante | https://launchpad.net/~xtradeb/+archive/ubuntu/apps · https://chromiumdash.appspot.com/releases?platform=Linux | El PPA no es oficial y puede ir por detrás de la versión estable, sin parches de seguridad. |
+| `chrome` | Flotante | https://launchpad.net/~xtradeb/+archive/ubuntu/apps · https://chromiumdash.appspot.com/releases?platform=Linux | Se elige Chromium y no Google Chrome, por ser de código abierto. El PPA no es oficial y puede seguir la versión *Extended Stable*, anterior a la estable pero con parches: antes de darla por atrasada, comparar con https://chromiumdash.appspot.com/releases?platform=Windows (canal Extended). |
 | `dod` | Flotante | https://endoflife.date/docker-engine · https://docs.docker.com/engine/release-notes/ | - |
 | `cloudflared` | Flotante | https://github.com/cloudflare/cloudflared/releases | - |
 
@@ -184,19 +184,19 @@ Servicios complementarios definidos en `docker-compose.yml`:
 |---|---|---|---|
 | `devcontainer` | Construida localmente o GHCR | Ninguno por defecto (`22` interno para SSH) | Montaje del workspace en `/workspaces/<ws>`, volúmenes compartidos por módulo opt-in (`devcontainer-vol-<id>` en `/mnt/shared/<id>`) y red interna (`/28`). |
 | `postgres` | `postgres:alpine` | `5432:5432` | Volumen de datos persistente `<workspace>-postgres-data`, montado en `/var/lib/postgresql/data` hasta la versión 17 y en `/var/lib/postgresql` desde la 18 (la imagen no arranca con la ruta anterior); variables `POSTGRES_USER` y `POSTGRES_PASSWORD`. |
-| `redis` | `redis:alpine` | `6379:6379` | Cache en memoria con persistencia en `<workspace>-redis-data`. |
+| `valkey` | `valkey/valkey:alpine` | `6379:6379` | Cache en memoria con persistencia en `<workspace>-valkey-data`. Reemplaza a Redis y usa su mismo protocolo. |
 | `mongo` | `mongo:latest` | `27017:27017` | Base de datos NoSQL con volumen persistente `<workspace>-mongo-data`. |
 | `dind_engine` | `docker:dind` | Interno | Motor de Docker secundario para escenarios avanzados de Docker-in-Docker sin exponer el socket del host. |
 
 ### Fuentes de los Servicios
 
-Todas las versiones son de tipo lista y corresponden a etiquetas de imágenes oficiales de Docker Hub.
+Todas las versiones son de tipo lista y corresponden a etiquetas de imágenes que cada proyecto publica en Docker Hub.
 
 | Servicio | Fuente oficial | Notas |
 |---|---|---|
 | `postgres` | https://endoflife.date/postgresql · https://hub.docker.com/_/postgres | Desde la versión 18, la imagen exige montar el volumen en `/var/lib/postgresql`. Se actualiza junto con `postgres-client`. |
-| `redis` | https://endoflife.date/redis · https://hub.docker.com/_/redis | La licencia cambia según la versión: https://redis.io/legal/licenses/ |
-| `mongo` | https://endoflife.date/mongodb · https://hub.docker.com/_/mongo | - |
+| `valkey` | https://endoflife.date/valkey · https://hub.docker.com/r/valkey/valkey | Reemplaza al servicio `redis`, sin migración automática (D42). Valkey no puede leer los datos de Redis 7.4 o posterior: https://valkey.io/topics/migration/ |
+| `mongo` | https://endoflife.date/mongodb · https://hub.docker.com/_/mongo | MongoDB no publica versiones LTS: las etiquetas no deben decirlo. |
 
 ---
 

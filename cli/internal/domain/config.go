@@ -82,6 +82,15 @@ func migrateTunnel(cfg *types.DevcontainerConfig) {
 	})
 }
 
+// legacyRedisService and legacyRedisClient are the ids of the removed Redis
+// compose service and client module. They are not migrated: Valkey changes the
+// hostname and cannot load data written by Redis 7.4 or later, so the project
+// has to opt in. The ids only exist to name the replacement in the error.
+const (
+	legacyRedisService types.ServiceID = "redis"
+	legacyRedisClient  types.ModuleID  = "redis-client"
+)
+
 func removeService(services []types.SelectedService, id types.ServiceID) (remaining []types.SelectedService, removed bool) {
 	remaining = make([]types.SelectedService, 0, len(services))
 	for _, s := range services {
@@ -107,7 +116,7 @@ func hasModule(modules []types.SelectedModule, id types.ModuleID) bool {
 // values to the individual client modules that replaced it.
 var dbclientLegacyIDs = map[string]types.ModuleID{
 	"postgres": types.ModulePostgresClient,
-	"redis":    types.ModuleRedisClient,
+	"redis":    legacyRedisClient,
 	"mongo":    types.ModuleMongoClient,
 }
 
