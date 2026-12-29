@@ -64,6 +64,26 @@ tail -f /tmp/mi-comando.log
 
 ---
 
+## Terminales del Contenedor en un Navegador (`capy-web`)
+
+El módulo `capy-web` mantiene en marcha [capy-web](https://github.com/Joacohbc/capy), que muestra las terminales, los archivos y git del contenedor en un navegador. Sirve para dejar un agente trabajando en otra máquina y seguirlo desde un teléfono.
+
+```bash
+# En la máquina que ejecuta Docker
+devcontainer-cli agent create --modules <sus-módulos>,capy-web --ports 7474:7474
+
+# Dirección con su token
+devcontainer-cli agent exec -- /home/devuser/post-script/service-capy-web.sh url
+```
+
+- **Seguridad:** quien tenga esa dirección controla las terminales del contenedor. No la comparta ni la guarde en el repositorio.
+- **Puerto:** `--ports` publica solo en `127.0.0.1`. Para otro contenedor de la misma máquina use otro puerto del host (por ejemplo, `7475:7474`) y cámbielo en la dirección. Sin publicar nada, `devcontainer-cli access forward 7474` abre un túnel temporal.
+- **Desde otro equipo:** en la máquina con Docker ejecute `tailscale serve 7474` y reemplace `http://127.0.0.1:7474` por la dirección HTTPS que muestra, conservando `#token=…`. Otros contenedores de la misma red de Docker también llegan al puerto, pero necesitan el token.
+- **Primer arranque:** la instalación necesita Internet y tarda unos segundos. El registro queda en `~/.post-script-state/service-capy-web.sh.log`.
+- **Reinicios:** el token y los espacios se conservan con `stop`/`start`, pero las terminales se cierran. Al recrear el contenedor (`workspace rebuild`) también se pierden el token y los espacios.
+
+---
+
 ## 3. Acceso Privado y Túneles Remotos (Cloudflare Tunnel y Tailscale)
 
 Para conectarse a devcontainers o publicar puertos de forma segura desde otros dispositivos sin exponer puertos en `0.0.0.0`, utilice una de estas dos estrategias según dónde desee ejecutar el cliente de red:

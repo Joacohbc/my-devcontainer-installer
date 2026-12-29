@@ -38,6 +38,7 @@ var DockerfileModules = []*dockerfile.ModuleSpec{
 	dockerfile.AntigravityCliModule,
 	dockerfile.CopilotCliModule,
 	dockerfile.HerdrModule,
+	dockerfile.CapyWebModule,
 	dockerfile.ZellijModule,
 	dockerfile.ChromeModule,
 	dockerfile.FfmpegModule,

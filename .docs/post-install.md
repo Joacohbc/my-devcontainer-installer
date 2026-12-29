@@ -75,6 +75,8 @@ Los instaladores no interactivos se ejecutan automáticamente en segundo plano a
 ~/post-script/start.d/50-install-copilot.sh          # GitHub Copilot
 ```
 
+El módulo `capy-web` no usa `start.d`: es un servicio que arranca con el contenedor. Consulte `UTILITIES.md`.
+
 Si no incluyó un módulo en la imagen inicial, puede materializar cualquiera de estos instaladores en un contenedor en ejecución con:
 ```bash
 devcontainer-cli access copy --asset <nombre>

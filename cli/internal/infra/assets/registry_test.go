@@ -56,6 +56,7 @@ func TestBuildOnlyAssetsAreNotCopyable(t *testing.T) {
 		"install-antigravity", "install-claude-code",
 		"install-codex-cli", "install-copilot",
 		"install-herdr", "install-opencode", "login-github-cli",
+		"service-capy-web",
 	}
 	if len(CopyableNames()) != len(want) {
 		t.Fatalf("expected %d copyable assets, got %v", len(want), CopyableNames())

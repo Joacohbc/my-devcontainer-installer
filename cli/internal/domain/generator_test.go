@@ -2,6 +2,7 @@ package domain_test
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -1158,6 +1159,24 @@ func TestGenerateDockerfile_Herdr(t *testing.T) {
 	})
 	df := mustGenerateDockerfile(t, cfg)
 	assertContainsStr(t, df, "install-herdr.sh", "herdr script")
+}
+
+func TestGenerateDockerfile_CapyWebRunsAsAService(t *testing.T) {
+	cfg := makeConfig(func(c *types.DevcontainerConfig) {
+		c.Dockerfile.Modules = []types.SelectedModule{{ID: "capy-web"}}
+	})
+	df := mustGenerateDockerfile(t, cfg)
+	assertContainsStr(t, df, "COPY service-capy-web.sh /home/devuser/post-script/services.d/", "service copy")
+	assertContainsStr(t, df, "ln -sfn services.d/service-capy-web.sh /home/devuser/post-script/service-capy-web.sh", "service symlink")
+	assertNotContainsStr(t, df, "start.d/", "a service must not run once per container")
+
+	files, err := domain.CollectRequiredPostScriptFiles(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(files, "service-capy-web.sh") {
+		t.Errorf("the service script must reach the build context, got %v", files)
+	}
 }
 
 func TestGenerateCompose_DependsOnSortedRegardlessOfInputOrder(t *testing.T) {

@@ -41,6 +41,7 @@ var Registry = []Asset{
 	{Name: "install-herdr", File: "install-herdr.sh", Kind: KindScript, Label: "Herdr CLI installer"},
 	{Name: "install-opencode", File: "install-opencode.sh", Kind: KindScript, Label: "OpenCode installer"},
 	{Name: "login-github-cli", File: "login-github-cli.sh", Kind: KindScript, Label: "GitHub CLI login helper"},
+	{Name: "service-capy-web", File: "service-capy-web.sh", Kind: KindScript, Label: "capy-web installer and service"},
 	{Name: "setup-help", File: "setup-help.sh", Kind: KindBuild, Label: "~/help quick reference writer"},
 	{Name: "skill-devcontainer-context", File: "skill-devcontainer-context.md", Kind: KindDoc, Label: "Global agent skill: read the container context"},
 	{Name: "update-golang", File: "update_golang.sh", Kind: KindBuild, Label: "Go update script"},

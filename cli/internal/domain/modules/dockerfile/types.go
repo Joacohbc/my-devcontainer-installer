@@ -51,7 +51,12 @@ type ModuleSpec struct {
 	// agents (e.g. skills) use a high value so they run last. Zero falls
 	// back to the default order.
 	PostScriptStartOrder int
-	Render               func(opts map[string]any) string
+	// ServiceFiles are long-running scripts the entrypoint starts in the
+	// background on every container start, like the user's `when: service` ones.
+	// Such a script must install what it needs itself: auto-start installers run
+	// at the same time, not before it.
+	ServiceFiles func(opts map[string]any) []string
+	Render       func(opts map[string]any) string
 	// Context is this module's entry in the generated ~/CONTEXT.md: what it puts
 	// in the container and how an AI agent is expected to use it. Nil means the
 	// module adds nothing an agent needs to know (pure build plumbing). Returning
