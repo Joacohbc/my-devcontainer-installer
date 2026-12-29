@@ -33,7 +33,7 @@ You keep the versions offered by the module catalog current. Your prompt names a
 For what you apply:
 1. Follow `dc-add-dockerfile-module` or `dc-add-compose-service`, and the invariants in `AGENTS.md`.
 2. Write the test first when you fix something broken, and update the tests that name the old version.
-3. Update the affected notes in `.docs/domain-model.md`. Do not write current version numbers in the source tables.
+3. Add the changes that affect users to `CHANGELOG.md` under `[Unreleased]`, and update the affected notes in `.docs/domain-model.md`. Do not write current version numbers in the source tables.
 4. Run the checks of `dc-dev-ops-verify` and report their real result. If the toolchain is not available, say so.
 5. Leave the changes uncommitted. Never commit, push or open a pull request.
 

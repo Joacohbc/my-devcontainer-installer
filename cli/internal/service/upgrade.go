@@ -12,9 +12,10 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"strconv"
 	"strings"
 	"time"
+
+	"github.com/joacohbc/my-devcontainer-installer/cli/internal/domain"
 )
 
 // UpgradeService replaces the running binary with the latest GitHub release. It
@@ -71,62 +72,7 @@ func getTargetTriplet() (triplet string, err error) {
 	return osName + "-" + archName, nil
 }
 
-func splitVersion(s string) (main []string, pre string, hasPre bool) {
-	noV := strings.TrimPrefix(s, "v")
-	if i := strings.Index(noV, "-"); i != -1 {
-		return strings.Split(noV[:i], "."), noV[i+1:], true
-	}
-	return strings.Split(noV, "."), "", false
-}
-
-func compareVersions(a, b string) int {
-	am, ap, ahas := splitVersion(a)
-	bm, bp, bhas := splitVersion(b)
-	n := len(am)
-	if len(bm) > n {
-		n = len(bm)
-	}
-	for i := 0; i < n; i++ {
-		ai, bi := "0", "0"
-		if i < len(am) {
-			ai = am[i]
-		}
-		if i < len(bm) {
-			bi = bm[i]
-		}
-		an, aerr := strconv.Atoi(ai)
-		bn, berr := strconv.Atoi(bi)
-		if aerr == nil && berr == nil {
-			if an != bn {
-				if an < bn {
-					return -1
-				}
-				return 1
-			}
-		} else if ai != bi {
-			if ai < bi {
-				return -1
-			}
-			return 1
-		}
-	}
-	if !ahas && !bhas {
-		return 0
-	}
-	if !ahas {
-		return 1
-	}
-	if !bhas {
-		return -1
-	}
-	if ap == bp {
-		return 0
-	}
-	if ap < bp {
-		return -1
-	}
-	return 1
-}
+func compareVersions(a, b string) int { return domain.CompareVersions(a, b) }
 
 // CompareVersions reports whether version a is older (-1), equal (0) or newer
 // (1) than b, honoring pre-release suffixes.

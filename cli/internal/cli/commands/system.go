@@ -18,7 +18,8 @@ Subcommands:
   clean       Remove CLI-managed containers, images, networks, volumes, SSH
               blocks, build cache and stale catalog entries.
   builder     Inspect the devcontainer-cli BuildKit builder and its build cache.
-  upgrade     Self-update the CLI binary from the latest GitHub release.
+  upgrade     Self-update the CLI binary from the latest GitHub release, or read
+              its changes first (changelog).
 
 Shared per-module volumes are never swept by 'system clean'; remove them with
 'volume remove'.`,
@@ -30,6 +31,7 @@ Shared per-module volumes are never swept by 'system clean'; remove them with
 
   # Check for and install a CLI update
   devcontainer-cli system upgrade --check
+  devcontainer-cli system upgrade changelog
   devcontainer-cli system upgrade`,
 		SilenceUsage: true,
 	}

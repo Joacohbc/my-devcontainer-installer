@@ -254,6 +254,9 @@ graph LR
 <summary><b>Actualizar, desinstalar y problemas frecuentes</b></summary>
 
 ```bash
+# Ver qué cambia antes de actualizar
+devcontainer-cli system upgrade changelog
+
 # Actualizar la CLI
 devcontainer-cli system upgrade
 

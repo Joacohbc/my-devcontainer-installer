@@ -99,7 +99,7 @@ La CLI estructura todas sus operaciones en 10 dominios canónicos orientados a r
 6. **`image`**: Ciclo de vida y registro de imágenes independientes de proyecto (`list`, `info`, `create`, `build`, `pull`, `export`, `remove`); actualizar la imagen de un proyecto es `workspace update` (D37).
 7. **`skill`**: Skills de agente instaladas en proyectos (`list`, `info`, `add`, `remove`, `install`).
 8. **`volume`**: Volúmenes compartidos reutilizables por módulo (`list`, `create`, `remove`, `sync`, `backup`, `restore`).
-9. **`system`**: Mantenimiento de toda la máquina (`clean`, incluido `build-cache`; `builder` (`status`); `upgrade`, que actualiza el binario de la CLI y no debe confundirse con `workspace update`).
+9. **`system`**: Mantenimiento de toda la máquina (`clean`, incluido `build-cache`; `builder` (`status`); `upgrade`, que actualiza el binario de la CLI y no debe confundirse con `workspace update`; `upgrade changelog` muestra antes los cambios).
 10. **`config`**: Parámetros globales aplicados a todo proyecto (`registry`, `git-init`, `db-user`, `db-password`, `ssh-key`, `ssh-config-file`, `alias`).
 
 **Fachada `agent`**:

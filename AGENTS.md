@@ -10,7 +10,7 @@ This file holds the constitutional rules an agent must follow. Detailed document
 |---|---|
 | Product purpose, personas, and end-to-end flows | `.docs/product.md` |
 | Practical use cases handbook (human and agentic) | `MANUAL.md` |
-| 4-layer architecture, boundaries, and decisions D1–D41 | `.docs/architecture.md` |
+| 4-layer architecture, boundaries, and decisions D1–D42 | `.docs/architecture.md` |
 | Entities, Dockerfile modules, compose services, profiles | `.docs/domain-model.md` |
 | Domain vocabulary (ubiquitous language) | `.docs/context.md` |
 | Code conventions, `hbc-code-design`, command authoring | `.docs/code-conventions.md` |
@@ -60,6 +60,7 @@ When operating on devcontainer workspaces, agents must strictly use the provided
 - **Python container contract**: `UV_SYSTEM_PYTHON=1`, `UV_BREAK_SYSTEM_PACKAGES=1`, non-recursive `chown` on `sysconfig` paths. Never image-wide `VIRTUAL_ENV`.
 - **Layer caching**: leading Dockerfile layers remain byte-identical across variants for `devcontainer-base` cache reuse; every `apt-get` passes `--no-install-recommends`.
 - **Tests first for bugs**: every bug fix ships with a reproducing test.
+- **Changelog**: every change that affects users adds an entry under `[Unreleased]` in `CHANGELOG.md`; an incompatible one goes under `Breaking`, with the steps to migrate (D42).
 - **Documentation hygiene**: update the affected `.docs/` file and `.docs/context.md` in the same change.
 
 ## NEVER

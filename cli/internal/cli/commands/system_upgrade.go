@@ -22,16 +22,24 @@ By default the latest stable release is installed; a newer pre-release is only
 offered (prompted) unless you pass --pre-release to opt in. This updates the CLI
 itself — to update a project's container images use 'devcontainer-cli workspace update'.
 
+Read 'devcontainer-cli system upgrade changelog' first to see the changes,
+including the breaking ones.
+
 Environment:
   GITHUB_TOKEN    Optional token to avoid GitHub's 60 req/hour anonymous limit.`,
 		Example: `  # See whether an update is available
   devcontainer-cli system upgrade --check
+
+  # Read what changed since the installed version
+  devcontainer-cli system upgrade changelog
 
   # Install the latest stable release
   devcontainer-cli system upgrade
 
   # Opt into the latest pre-release
   devcontainer-cli system upgrade --pre-release`,
+		// Reject a mistyped subcommand instead of upgrading.
+		Args:         cobra.NoArgs,
 		SilenceUsage: true,
 		RunE:         runSelfUpdate,
 	}
@@ -39,6 +47,7 @@ Environment:
 	cmd.Flags().Bool("force", false, "Reinstall even if the current version matches latest")
 	cmd.Flags().Bool("pre-release", false, "Install the latest pre-release (testing) if it is newer")
 	addInteractiveFlag(cmd)
+	cmd.AddCommand(newSystemUpgradeChangelogCommand())
 	return cmd
 }
 
@@ -142,6 +151,7 @@ func printUpgradeCheck(svc service.UpgradeService, current string, target *servi
 	switch {
 	case cmp < 0:
 		console.Warn("Update available: %s → %s", current, target.Tag)
+		console.Info("See the changes : devcontainer-cli system upgrade changelog")
 	case cmp == 0:
 		console.Success("Already up to date.")
 	default:

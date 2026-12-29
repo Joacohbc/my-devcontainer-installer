@@ -1210,6 +1210,21 @@ Self-update the CLI binary from the latest GitHub release
 | `--pre-release` |  | bool | `false` | Install the latest pre-release (testing) if it is newer |
 | `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
 
+## `devcontainer-cli system upgrade changelog`
+
+Show and validate the changes an upgrade would bring
+
+### Banderas
+
+| Bandera | Atajo | Tipo | Por defecto | Descripción |
+|---|---|---|---|---|
+| `--file` |  | string | - | Validate this local changelog instead of a published one |
+| `--log-level` |  | string | `warn` | Log level: debug\|info\|warn\|error |
+| `--no-interactive` |  | bool | `false` | Fail if any value is missing instead of prompting |
+| `--pre-release` |  | bool | `false` | Compare with the latest pre-release (testing) if it is newer |
+| `--release` |  | string | - | Show only this release (e.g. v1.28.0) |
+| `--verbose` |  | bool | `false` | Enable debug logging (shortcut for --log-level debug) |
+
 ## `devcontainer-cli volume`
 
 Manage reusable per-module shared Docker volumes

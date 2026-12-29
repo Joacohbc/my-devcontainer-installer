@@ -28,7 +28,7 @@ Si Go no está instalado en el anfitrión, estos comandos se ejecutan dentro del
 ## 2. Flujos de Trabajo en GitHub Actions (`.github/workflows/`)
 
 ### 1. `cli-tests.yml`
-- **Disparador**: Cada `push` o `pull_request` que afecte archivos bajo `cli/**` o `.github/workflows/**` (`TestWorkflowInvocationsExist` revisa los comandos que ejecutan los workflows).
+- **Disparador**: Cada `push` o `pull_request` que afecte a `CHANGELOG.md` o a archivos bajo `cli/**` o `.github/workflows/**` (`TestWorkflowInvocationsExist` revisa los comandos que ejecutan los workflows).
 - **Trabajos**: Ejecuta de forma estricta `gofmt`, `go vet`, `go build` y `go test`. Cualquier fallo en una de las cuatro etapas bloquea la integración.
 
 ### 2. `docker-image.yml`
@@ -47,7 +47,8 @@ Si Go no está instalado en el anfitrión, estos comandos se ejecutan dentro del
 
 ### 4. `cli-release.yml`
 - **Disparador**: Evento de publicación de una Release en GitHub (`release: published`).
-- **Propósito**: Ejecuta `goreleaser release` para compilar los binarios de producción, calcular los hashes SHA-256 y adjuntarlos a la versión publicada.
+- **Propósito**: Valida `CHANGELOG.md`, ejecuta `goreleaser release` para compilar los binarios de producción, calcula los hashes SHA-256 y los adjunta a la versión publicada junto con `CHANGELOG.md`.
+- **Antes de publicar**: fusionar en `main` el cambio que renombra `[Unreleased]` a `[X.Y.Z] - AAAA-MM-DD` y comprobarlo desde `cli/` con `go run ./cmd/devcontainer-cli system upgrade changelog --file ../CHANGELOG.md --release vX.Y.Z`. El tag debe tener la forma `vX.Y.Z` e incluir ese commit: si falta la sección, el workflow falla y la release queda publicada sin binarios.
 
 ---
 
@@ -75,6 +76,7 @@ Si el binario se compila localmente sin inyección, el valor por defecto de `ver
 - Descarga el binario correspondiente al triplete de la máquina actual y su hash `.sha256`.
 - Valida la integridad mediante comparación en tiempo constante (`subtle.ConstantTimeCompare`).
 - Reemplaza el binario en ejecución mediante una operación atómica de renombramiento en el sistema de archivos y actualiza el caché local de versiones.
+- `devcontainer-cli system upgrade changelog` descarga el `CHANGELOG.md` adjunto a la versión, lo valida y muestra los cambios desde la versión instalada, sin instalar nada.
 - **Validación automática al arrancar (`PersistentPreRunE`)**: en compilaciones versionadas (`version != "dev"`), la CLI consulta y almacena en caché de 24 h (`~/.config/devcontainer-cli/update-check.json`, tiempo máximo HTTP 1 500 ms y backoff de 1 h si no hay red) tanto el último tag estable como el SHA-256 remoto de `skills/devcontainer-cli/SKILL.md`. Si el binario o alguna copia instalada del skill del anfitrión están desactualizados, emite una advertencia en `stderr` sin afectar salidas `--json`. Se omite en `completion`, `help`, `system upgrade` o definiendo `DEVCONTAINER_CLI_NO_UPDATE_CHECK=1`. `devcontainer-cli system upgrade --check` fuerza la verificación de ambos al momento.
 
 ---

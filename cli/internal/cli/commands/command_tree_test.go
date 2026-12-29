@@ -79,6 +79,17 @@ func TestSystemGroupsMaintenance(t *testing.T) {
 	}
 }
 
+// A mistyped "changelog" must never fall through to installing a release.
+func TestSystemUpgradeRejectsUnknownSubcommand(t *testing.T) {
+	upgrade := findSubcommand(findSubcommand(NewRootCommand("test"), "system"), "upgrade")
+	if findSubcommand(upgrade, "changelog") == nil {
+		t.Error("system upgrade changelog not registered")
+	}
+	if err := upgrade.Args(upgrade, []string{"changelgo"}); err == nil {
+		t.Error("system upgrade must reject unknown arguments")
+	}
+}
+
 func TestContainerLifecycleRequiresTarget(t *testing.T) {
 	for _, verb := range []string{"start", "stop", "restart"} {
 		t.Run(verb, func(t *testing.T) {
