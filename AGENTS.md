@@ -82,13 +82,14 @@ When operating on devcontainer workspaces, agents must strictly use the provided
 | Skill | Use when |
 |---|---|
 | `dc-load-context` | Reading the exact `.docs/` sections, glossary terms, and action skills governing a change before touching code |
-| `dc-task` | Executing a task end-to-end (`plan \| approve \| review \| finish`) with SPEC, isolated review, and systemic retrospective |
+| `dc-task` | Executing a task end-to-end (`plan \| approve \| review \| finish`) with SPEC, isolated review, and systemic retrospective; `judge`, `improve`, and unattended `iterate` |
 | `dc-fix` | Applying a small, localized surgical fix with minimal blast radius and automatic escalation guardrail |
 | `dc-explain` | Producing a read-only high-level explanation with 1–2 syntax-safe Mermaid diagrams |
 | `dc-validate-idea` | Critically auditing a raw product or technical idea against `.docs/` before writing code |
-| `dc-big-plan` | Planning and orchestrating multi-step initiatives as a DAG of Stacked PRs and parallel `git worktree`s |
+| `dc-big-plan` | Planning and orchestrating multi-step initiatives as a DAG of Stacked PRs and parallel `git worktree`s; `iterate` delivers every step unattended |
 | `dc-compress` | Auditing or compressing `.docs/`, `AGENTS.md`, and `.agents/skills/` to remove duplication and prose bloat |
 | `dc-best-practices` | Enforcing Go 1.26 / Cobra / GoReleaser standards and executing scoped dependency updates |
+| `dc-research` | Answering a question about the stack from its official documentation, at the versions the project uses |
 | `dc-dev-ops-verify` | Running local Go toolchain verification (`gofmt`, `go vet`, `go build`, `go test`, `goreleaser check`) |
 | `dc-add-dockerfile-module` | Adding or updating a Dockerfile module in `internal/domain/modules/dockerfile/` |
 | `dc-add-compose-service` | Adding or updating a companion Compose service in `internal/domain/modules/compose/` |
@@ -102,6 +103,7 @@ When operating on devcontainer workspaces, agents must strictly use the provided
 |---|---|
 | `test-runner` | Running verification checks and tests in `cli/` and reporting a compact pass/fail summary |
 | `code-reviewer` | Auditing diffs in an isolated context against the approved SPEC, `AGENTS.md`, layering, `hbc-code-design`, and doc impact |
+| `task-judge` | Giving an independent PASS/FAIL verdict on a SPEC, or on a branch against its acceptance criteria |
 | `doc-editor` | Keeping `.docs/*.md`, `README.md`, `AGENTS.md`, skills, and subagents 100% synchronized with code |
 | `docker-optimizer` | Auditing Dockerfile generators, layer caching, `apt-get --no-install-recommends`, and compose topology |
 | `contract-auditor` | Auditing multi-file synchronization contracts (remote variants, release triplets, shared volumes, labels, CLI reference) |
@@ -110,8 +112,12 @@ When operating on devcontainer workspaces, agents must strictly use the provided
 ## Workflow
 
 - Standard task: `/dc-task plan` → `/dc-task approve` → `/dc-task review` → `/dc-task finish`
+- Unattended, up to an open PR: `/dc-task iterate` (or `/dc-big-plan iterate` for several PRs)
+- Verdict on a SPEC or branch: `/dc-task judge`
+- Improvements by aspect against `.docs/`: `/dc-task improve`
 - Small surgical fix: `/dc-fix`
 - Multi-step / parallel initiative: `/dc-big-plan`
 - Discovery & comprehension: `/dc-validate-idea`, `/dc-explain`
 - Doc deduplication & token optimization: `/dc-compress`
 - Language best practices & dependency updates: `/dc-best-practices`
+- Questions about the stack, from official docs: `/dc-research`

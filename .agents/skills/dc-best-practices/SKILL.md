@@ -33,9 +33,9 @@ All Go dependency commands run strictly from `cli/`:
 2. **Scoped, Reversible Bumps**:
    - Never run a blind `go get -u ./...` across major versions in one commit. Group patch/minor updates separately from breaking upgrades (e.g., `charm.land/huh/v2`, `charm.land/bubbletea/v2`, `cobra`, `go-yaml`).
    - Run `go mod tidy` and always commit `cli/go.mod` and `cli/go.sum` together.
-   - If bumping the Go toolchain version in `cli/go.mod`, update `go-version` in `.github/workflows/cli-tests.yml` and `.github/workflows/cli-release.yml` in lockstep.
+   - If bumping the Go toolchain version in `cli/go.mod`, update `go-version` in every workflow that sets it (`grep -l go-version .github/workflows/*.yml`) in lockstep.
 3. **Compatibility & Deprecation Check**:
-   - Inspect release notes for `cobra`, `pflag`, `huh`, `bubbletea`, `lipgloss`, and `go-yaml` bumps and replace deprecated APIs immediately.
+   - Read the official release notes of each bump through `dc-research` and replace deprecated APIs immediately.
    - Charm v2 vanity paths live under `charm.land/*/v2`; never reintroduce the v1 `github.com/charmbracelet/{bubbletea,huh,lipgloss,log}` modules. lipgloss v2 does not downsample colours in `Render`: styled output must go through `lipgloss.Fprint*` (the `ui` print helpers, `ui.Fprintln`), and an unbounded huh v2 `MultiSelect` hides rows, so wizard lists set an explicit `Height` (see D41 in `.docs/architecture.md`).
    - Verify generated CLI docs and invariants still hold (`TestCLIParadigmInvariants`, `TestCLIReference_UpToDate`, `TestDocumentedInvocationsExist`).
 4. **Mandatory Post-Update Verification**:
