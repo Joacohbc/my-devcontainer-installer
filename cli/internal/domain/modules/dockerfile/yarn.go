@@ -32,16 +32,17 @@ var YarnModule = &ModuleSpec{
 		}
 	},
 	Render: func(opts map[string]any) string {
-		// Yarn ships with Node via Corepack. We source the node init script
+		// Yarn comes from Corepack, installed from npm because Node 25+ no
+		// longer bundles it. We source the node init script
 		// (.nodejs_init.sh, written by the nodejs module for both nvm and fnm)
-		// so `node`/`corepack` are on PATH at build time, then enable Corepack
+		// so `node`/`npm` are on PATH at build time, then enable Corepack
 		// and pin the stable Yarn release. The Corepack shims live in the
 		// node-manager bin dir, so they are picked up by the same shell init at
 		// runtime — no extra shell-init fragment is needed here.
 		return `##
 ## YARN (devuser, via Corepack)
 ##
-RUN su - devuser -c '. "$HOME/.nodejs_init.sh" && corepack enable && corepack prepare yarn@stable --activate'
+RUN su - devuser -c '. "$HOME/.nodejs_init.sh" && npm install -g corepack && corepack enable && corepack prepare yarn@stable --activate'
 `
 	},
 }

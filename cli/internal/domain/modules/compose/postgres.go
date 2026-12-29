@@ -2,6 +2,8 @@ package compose
 
 import (
 	"fmt"
+	"strconv"
+	"strings"
 
 	"github.com/joacohbc/my-devcontainer-installer/cli/internal/domain/types"
 )
@@ -11,6 +13,22 @@ import (
 // ~/CONTEXT.md section, so the document can never name a version the container
 // was not built with.
 const defaultPostgresVersion = "17-alpine"
+
+// postgresVersionedDataMajor is the first major whose image keeps its data in a
+// per-major directory and refuses to start with a volume mounted at the old path.
+const postgresVersionedDataMajor = 18
+
+// postgresDataMount returns the directory the data volume must be mounted at for
+// an image tag. A tag without a leading major, such as "latest", is a current
+// release.
+func postgresDataMount(version string) string {
+	major, _, _ := strings.Cut(version, "-")
+	major, _, _ = strings.Cut(major, ".")
+	if n, err := strconv.Atoi(major); err == nil && n < postgresVersionedDataMajor {
+		return "/var/lib/postgresql/data"
+	}
+	return "/var/lib/postgresql"
+}
 
 var PostgresService = &ServiceSpec{
 	ID:          types.ServicePostgres,
@@ -64,7 +82,7 @@ var PostgresService = &ServiceSpec{
 				"POSTGRES_PASSWORD": password,
 				"POSTGRES_DB":       "devdb",
 			},
-			Volumes:  []string{"postgres_data:/var/lib/postgresql/data"},
+			Volumes:  []string{"postgres_data:" + postgresDataMount(version)},
 			Networks: []string{"local-network"},
 		}
 	},

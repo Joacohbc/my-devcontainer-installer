@@ -342,14 +342,16 @@ func TestCCppModuleRender(t *testing.T) {
 
 func TestYarnModuleRender(t *testing.T) {
 	out := dockerfile.YarnModule.Render(nil)
-	// Yarn is installed through Corepack, which ships with Node.
-	if !strings.Contains(out, "corepack enable") {
-		t.Errorf("expected yarn to enable corepack:\n%s", out)
+	// Node 25+ no longer bundles Corepack, so it must be installed before use.
+	install := strings.Index(out, "npm install -g corepack")
+	enable := strings.Index(out, "corepack enable")
+	if install < 0 || enable < 0 || install > enable {
+		t.Errorf("expected yarn to install corepack and then enable it:\n%s", out)
 	}
 	if !strings.Contains(out, "corepack prepare yarn@stable --activate") {
 		t.Errorf("expected yarn to pin the stable release via corepack:\n%s", out)
 	}
-	// Build step must source the node init so node/corepack are on PATH,
+	// Build step must source the node init so node/npm are on PATH,
 	// independent of whether nvm or fnm manages Node.
 	if !strings.Contains(out, ".nodejs_init.sh") {
 		t.Errorf("expected yarn to source the node init script:\n%s", out)
