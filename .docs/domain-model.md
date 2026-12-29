@@ -170,7 +170,7 @@ Los módulos que solo instalan paquetes de Ubuntu (`c-cpp`, `ffmpeg`, `sqlite`, 
 | `skills` | Flotante | https://github.com/vercel-labs/skills | El workflow `skills-refs.yml` valida los repositorios de `skills.yml`. |
 | `github-cli` | Flotante | https://github.com/cli/cli/releases | - |
 | `zellij` | Flotante | https://github.com/zellij-org/zellij/releases | - |
-| `chrome` | Flotante | https://launchpad.net/~xtradeb/+archive/ubuntu/apps · https://chromiumdash.appspot.com/releases?platform=Linux | El PPA no es oficial y puede ir por detrás de la versión estable, sin parches de seguridad. |
+| `chrome` | Flotante | https://launchpad.net/~xtradeb/+archive/ubuntu/apps · https://chromiumdash.appspot.com/releases?platform=Linux | Se elige Chromium y no Google Chrome, por ser de código abierto. El PPA no es oficial y puede seguir la versión *Extended Stable*, anterior a la estable pero con parches: antes de darla por atrasada, comparar con https://chromiumdash.appspot.com/releases?platform=Windows (canal Extended). |
 | `dod` | Flotante | https://endoflife.date/docker-engine · https://docs.docker.com/engine/release-notes/ | - |
 | `cloudflared` | Flotante | https://github.com/cloudflare/cloudflared/releases | - |
 
