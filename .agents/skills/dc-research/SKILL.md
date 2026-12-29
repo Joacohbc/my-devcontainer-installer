@@ -29,7 +29,7 @@ Read-only, except for `sources`, which edits the table below.
 | Tailscale | Private access from the host or gateway (D29) | not pinned: the user's installation | https://tailscale.com/docs | https://tailscale.com/changelog |
 | Cloudflare Tunnel | `cloudflared` module, private network access | not pinned: see `internal/domain/modules/dockerfile/cloudflared.go` | https://developers.cloudflare.com/cloudflare-one/ · https://developers.cloudflare.com/llms.txt | https://github.com/cloudflare/cloudflared/releases |
 
-The other modules (language runtimes, agent CLIs, Zellij...) have no row: read the install URL in their file under `cli/internal/domain/modules/dockerfile/` and go to that vendor's own docs.
+The other modules and the Compose services (language runtimes, databases, agent CLIs, Zellij...) have no row here: their official sources are in `.docs/domain-model.md` §2–§3. To audit or update their versions, use the `module-version-auditor` subagent.
 
 ## Answer a question
 1. **Frame it**: State the question and the project area it affects. Check `.docs/architecture.md` first: a `Dn` decision may already answer it.
