@@ -147,7 +147,7 @@ Los módulos que solo instalan paquetes de Ubuntu (`c-cpp`, `ffmpeg`, `sqlite`, 
 |---|---|---|---|
 | `base` | Fija: `UbuntuLTS` | https://endoflife.date/ubuntu | Cambiarla actualiza también los paquetes de Ubuntu (Python, GCC, CMake) y exige que cada repositorio apt de terceros publique el nuevo nombre en clave. |
 | `base` (Zsh) | Flotante | https://github.com/ohmyzsh/ohmyzsh · https://github.com/romkatv/powerlevel10k · https://github.com/zsh-users | Se instala desde la rama principal, sin versión publicada. |
-| `nodejs` | Lista; fnm y nvm flotantes | https://endoflife.date/nodejs · https://github.com/Schniz/fnm/releases · https://github.com/nvm-sh/nvm/releases | La opción `lts` cambia sola de versión mayor: hay que comprobar los módulos que dependen de Node.js. |
+| `nodejs` | Lista; fnm y nvm flotantes | https://endoflife.date/nodejs · https://github.com/Schniz/fnm/releases · https://github.com/nvm-sh/nvm/releases | La opción `lts` cambia sola de versión mayor: hay que comprobar los módulos que dependen de Node.js y las librerías que enlaza (`libatomic1` desde la 26). |
 | `pnpm` | Flotante | https://github.com/pnpm/pnpm/releases | - |
 | `yarn` | Flotante | https://github.com/yarnpkg/berry/releases · https://github.com/nodejs/corepack/releases | Depende de Corepack, que Node.js dejó de incluir desde la versión 25. |
 | `bun` | Flotante | https://github.com/oven-sh/bun/releases | - |

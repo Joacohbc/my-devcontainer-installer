@@ -167,6 +167,22 @@ func containsPathEntry(env dockerfile.ContainerEnv, want dockerfile.PathEntry) b
 	return false
 }
 
+// Node.js 26 links against libatomic, which the base image does not carry. Without
+// it the image builds but every `node` call fails.
+func TestNodejsInstallsLibatomicBeforeNode(t *testing.T) {
+	for manager, install := range map[string]string{"fnm": "fnm install", "nvm": "nvm install"} {
+		out := dockerfile.NodejsModule.Render(map[string]any{"manager": manager})
+		libraryAt := strings.Index(out, "libatomic1")
+		installAt := strings.Index(out, install)
+		if libraryAt == -1 || libraryAt > installAt {
+			t.Errorf("%s: libatomic1 must be installed before Node.js:\n%s", manager, out)
+		}
+		if !strings.Contains(out, "node --version") {
+			t.Errorf("%s: the build must run node, so a missing library fails there:\n%s", manager, out)
+		}
+	}
+}
+
 func TestNodejsModuleRender(t *testing.T) {
 	cases := []struct {
 		name    string

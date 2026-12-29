@@ -51,6 +51,8 @@ release, rename that section to `[X.Y.Z] - YYYY-MM-DD` and open a new, empty
 
 ### Fixed
 
+- Node.js 26, which the `lts` option now installs, works in the image: it needs
+  `libatomic1`, which was missing. Rebuild images created with the `nodejs` module.
 - The `yarn` module installs Corepack from npm, since Node.js 25 and later no
   longer include it.
 - The PostgreSQL 18 service mounts its volume where the image expects it.
