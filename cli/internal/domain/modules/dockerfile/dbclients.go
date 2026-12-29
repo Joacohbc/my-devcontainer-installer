@@ -56,7 +56,7 @@ func versionOption(label string, choices []types.ModuleOptionChoice) types.Modul
 }
 
 // PostgresClientVersions are the psql releases installable from the PGDG repo.
-var PostgresClientVersions = []string{"16", "17", "18"}
+var PostgresClientVersions = []string{"16", "17", "18", "19"}
 
 // isPostgresClientVersion reports whether v names a pinned PGDG release.
 func isPostgresClientVersion(v string) bool {
@@ -76,6 +76,7 @@ var PostgresClientModule = &ModuleSpec{
 	UICategory:  types.UICategoryClients,
 	Options: []types.ModuleOption{
 		versionOption("psql version", []types.ModuleOptionChoice{
+			{Value: "19", Label: "PostgreSQL 19 (PGDG)"},
 			{Value: "18", Label: "PostgreSQL 18 (PGDG)"},
 			{Value: "17", Label: "PostgreSQL 17 (PGDG)"},
 			{Value: "16", Label: "PostgreSQL 16 (PGDG)"},

@@ -171,6 +171,33 @@ func TestDatabaseVersionChoicesIncludeTheDefault(t *testing.T) {
 	}
 }
 
+// Tags such as "9.0" keep their label when a newer release appears, so a label
+// that claims to be the latest or an LTS goes stale or was never true: neither
+// PostgreSQL nor MongoDB has an LTS line.
+func TestDatabaseVersionLabelsMakeNoReleaseClaims(t *testing.T) {
+	newest := map[*compose.ServiceSpec]string{
+		compose.PostgresService: "19-alpine",
+		compose.MongoService:    "9.0",
+	}
+	for svc, want := range newest {
+		found := false
+		for _, opt := range svc.Options {
+			if opt.ID != "version" {
+				continue
+			}
+			for _, choice := range opt.Choices {
+				found = found || choice.Value == want
+				if strings.Contains(choice.Label, "latest") || strings.Contains(choice.Label, "LTS") {
+					t.Errorf("%s label %q makes a claim that goes stale", svc.ID, choice.Label)
+				}
+			}
+		}
+		if !found {
+			t.Errorf("%s must offer %q", svc.ID, want)
+		}
+	}
+}
+
 // depends_on is now assembled by the generator (from the catalog's IsDatabase
 // flag), not by Render; the generator_test suite covers that. Render itself
 // leaves DependsOn unset.

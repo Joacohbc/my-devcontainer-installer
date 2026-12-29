@@ -1,8 +1,11 @@
 package domain
 
 import (
+	"strings"
 	"testing"
 
+	"github.com/joacohbc/my-devcontainer-installer/cli/internal/domain/catalog"
+	"github.com/joacohbc/my-devcontainer-installer/cli/internal/domain/modules/dockerfile"
 	"github.com/joacohbc/my-devcontainer-installer/cli/internal/domain/types"
 )
 
@@ -78,5 +81,39 @@ func TestMatchDBClientVersionsDoesNotMutateInput(t *testing.T) {
 	_ = MatchDBClientVersions(cfg)
 	if v, _ := cfg.Dockerfile.Modules[0].Options["version"].(string); v != "auto" {
 		t.Errorf("input config was mutated: version = %q, want auto", v)
+	}
+}
+
+// A client left on auto must install the psql of the server's own major. A
+// service version missing from PostgresClientVersions would silently fall back
+// to Ubuntu's older client, so the two lists have to grow together.
+func TestEveryPostgresServiceVersionHasAMatchingClient(t *testing.T) {
+	svc := catalog.GetComposeService(types.ServicePostgres)
+	if svc == nil {
+		t.Fatal("postgres service is not in the catalog")
+	}
+	checked := 0
+	for _, opt := range svc.Options {
+		if opt.ID != "version" {
+			continue
+		}
+		for _, choice := range opt.Choices {
+			checked++
+			t.Run(choice.Value, func(t *testing.T) {
+				modules := MatchDBClientVersions(&types.DevcontainerConfig{
+					Dockerfile: types.DockerfileConfig{Modules: []types.SelectedModule{{ID: types.ModulePostgresClient}}},
+					Compose: types.ComposeConfig{Services: []types.SelectedService{
+						{ID: types.ServicePostgres, Options: map[string]any{"version": choice.Value}},
+					}},
+				})
+				want := "postgresql-client-" + majorBeforeDash(choice.Value) + " "
+				if out := dockerfile.PostgresClientModule.Render(modules[0].Options); !strings.Contains(out, want) {
+					t.Errorf("service %s must install %q:\n%s", choice.Value, want, out)
+				}
+			})
+		}
+	}
+	if checked == 0 {
+		t.Fatal("the postgres service offers no versions")
 	}
 }

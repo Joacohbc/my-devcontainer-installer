@@ -25,8 +25,9 @@ var MongoService = &ServiceSpec{
 			Label: "MongoDB version",
 			Type:  types.ModuleOptionSelect,
 			Choices: []types.ModuleOptionChoice{
-				{Value: defaultMongoVersion, Label: "MongoDB 8.0 (LTS)"},
-				{Value: "8.3", Label: "MongoDB 8.3 (latest)"},
+				{Value: defaultMongoVersion, Label: "MongoDB 8.0"},
+				{Value: "9.0", Label: "MongoDB 9.0"},
+				{Value: "8.3", Label: "MongoDB 8.3"},
 				{Value: "7.0", Label: "MongoDB 7.0"},
 			},
 			Default: defaultMongoVersion,

@@ -29,7 +29,7 @@ var AntigravityCliModule = &ModuleSpec{
 		}
 	},
 	Context: func(opts map[string]any) *types.ContextSection {
-		return agentCtx("Antigravity CLI", "Run it with `antigravity`.", true,
+		return agentCtx("Antigravity CLI", "Run it with `agy`.", true,
 			"Settings, plugins and skills live under `~/.gemini/antigravity-cli`;",
 			"`~/.gemini`, `~/.antigravity` and `~/.config/antigravity` are persisted when",
 			"the `antigravity-cli` shared volume is mounted.")

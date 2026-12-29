@@ -12,6 +12,10 @@ const androidCmdlineToolsBuild = "11076708"
 
 const androidSdkRoot = "/opt/android-sdk"
 
+// androidJava21API is the API level whose build-tools compile the d8 and r8
+// commands for Java 21; the earlier ones offered here run on Java 17.
+const androidJava21API = "36"
+
 var AndroidSdkModule = &ModuleSpec{
 	ID:          types.ModuleAndroidSdk,
 	Label:       "Android SDK (cmdline-tools, platform-tools/adb, platform + build-tools)",
@@ -27,6 +31,7 @@ var AndroidSdkModule = &ModuleSpec{
 			Choices: []types.ModuleOptionChoice{
 				{Value: "34", Label: "Android 14 (API 34)"},
 				{Value: "35", Label: "Android 15 (API 35)"},
+				{Value: "36", Label: "Android 16 (API 36)"},
 			},
 			Default: "35",
 		},
@@ -42,14 +47,15 @@ var AndroidSdkModule = &ModuleSpec{
 	},
 	Context: func(opts map[string]any) *types.ContextSection {
 		api := types.StringOpt(opts, "api", "35")
-		return &types.ContextSection{
-			Title: "Android SDK",
-			Body: ctxBody(
-				fmt.Sprintf("The Android SDK lives in `%s` (`$ANDROID_HOME`) with platform API %s, its build-tools, and platform-tools (`adb`, `fastboot`).", androidSdkRoot, api),
-				"Install more packages with `sdkmanager \"<package>\"`; licenses are already accepted.",
-				"There is no emulator and no USB passthrough: reach a device with `adb connect <host>:<port>` (wireless debugging).",
-			),
+		lines := []string{
+			fmt.Sprintf("The Android SDK lives in `%s` (`$ANDROID_HOME`) with platform API %s, its build-tools, and platform-tools (`adb`, `fastboot`).", androidSdkRoot, api),
+			"Install more packages with `sdkmanager \"<package>\"`; licenses are already accepted.",
+			"There is no emulator and no USB passthrough: reach a device with `adb connect <host>:<port>` (wireless debugging).",
 		}
+		if api == androidJava21API {
+			lines = append(lines, "The `d8` and `r8` commands of these build-tools need Java 21 or later.")
+		}
+		return &types.ContextSection{Title: "Android SDK", Body: ctxBody(lines...)}
 	},
 	Render: func(opts map[string]any) string {
 		api := types.StringOpt(opts, "api", "35")

@@ -118,9 +118,9 @@ Cada módulo implementa `dockerfile.ModuleSpec` y declara sus contratos de const
 | `nodejs` | Lenguajes | Instalación de Node.js mediante gestor de versiones (fnm/nvm). Declara `NodeCurrentLink` (`~/.node-current`) en `ProvidesEnv` para procesos sin shell. |
 | `python` | Lenguajes | Python 3, `uv`, `UV_SYSTEM_PYTHON=1`, `UV_BREAK_SYSTEM_PACKAGES=1` y permisos en rutas de `sysconfig.get_path`. Prohibido `VIRTUAL_ENV` global. |
 | `golang` | Lenguajes | Toolchain Go descargado y verificado en `/usr/local/go`. Añade `/usr/local/go/bin` y `~/go/bin` al `ProvidesEnv`. |
-| `java-temurin` | Lenguajes | Eclipse Temurin OpenJDK (versiones seleccionables: 17, 21, etc.). Incompatible con `java-openjdk`. |
+| `java-temurin` | Lenguajes | Eclipse Temurin OpenJDK (una o varias versiones LTS). Incompatible con `java-openjdk`. |
 | `java-openjdk` | Lenguajes | OpenJDK estándar de distribución con `--no-install-recommends` (headless). Incompatible con `java-temurin`. |
-| `android-sdk` | Herramientas de desarrollo | Android SDK en `/opt/android-sdk` (`ANDROID_HOME`): cmdline-tools fijados, platform-tools (`adb`, `fastboot`), plataforma y build-tools del nivel de API elegido (34 o 35). Requiere `java-temurin` y se renderiza después del JDK. Sin emulador: los dispositivos se alcanzan con `adb connect`. |
+| `android-sdk` | Herramientas de desarrollo | Android SDK en `/opt/android-sdk` (`ANDROID_HOME`): cmdline-tools fijados, platform-tools (`adb`, `fastboot`), plataforma y build-tools del nivel de API elegido. Requiere `java-temurin` y se renderiza después del JDK. Sin emulador: los dispositivos se alcanzan con `adb connect`. |
 | `bun` | Lenguajes | Runtime de JavaScript Bun instalado en `~/.bun/bin`, integrado en `ProvidesEnv`. |
 | `pnpm` | Herramientas | Gestor de paquetes de Node.js. Requiere el módulo `nodejs`. |
 | `yarn` | Herramientas | Gestor de paquetes clásico/moderno de Node.js. Requiere el módulo `nodejs`. Usa Corepack, que se instala desde npm porque Node 25 y posteriores ya no lo incluyen. |
@@ -154,10 +154,10 @@ Los módulos que solo instalan paquetes de Ubuntu (`c-cpp`, `ffmpeg`, `sqlite`, 
 | `python` | La de Ubuntu; uv flotante | https://endoflife.date/python · https://github.com/astral-sh/uv/releases | - |
 | `go` | Flotante, con respaldo fijo: `DEFAULT_GO_VERSION` | https://endoflife.date/go · https://go.dev/doc/devel/release | El respaldo está en `golang_utils.sh`. |
 | `rust` | Flotante | https://github.com/rust-lang/rust/releases | - |
-| `php` | Flotante | https://endoflife.date/php · https://launchpad.net/~ondrej/+archive/ubuntu/php · https://github.com/composer/composer/releases | - |
+| `php` | Flotante | https://endoflife.date/php · https://launchpad.net/~ondrej/+archive/ubuntu/php · https://github.com/composer/composer/releases | El paquete `php` instala la versión predeterminada del PPA, que puede ser anterior a la última de PHP. |
 | `java-temurin` | Lista | https://endoflife.date/eclipse-temurin · https://adoptium.net/support/ | - |
 | `java-openjdk` | Lista | https://packages.ubuntu.com/search?keywords=openjdk | Solo sirven las versiones que publica la versión de Ubuntu de `base`. |
-| `android-sdk` | Fija: `androidCmdlineToolsBuild`; lista: nivel de API | https://developer.android.com/studio#command-line-tools-only · https://dl.google.com/android/repository/repository2-3.xml | Desde la API 37 el paquete lleva versión menor (`platforms;android-37.0`). |
+| `android-sdk` | Fija: `androidCmdlineToolsBuild`; lista: nivel de API | https://developer.android.com/studio#command-line-tools-only · https://dl.google.com/android/repository/repository2-3.xml | Desde la API 37 el paquete lleva versión menor (`platforms;android-37.0`). Desde las build-tools 36, los comandos `d8` y `r8` necesitan Java 21. Desde cmdline-tools 23.0, `sdkmanager` es un script que llama a un binario solo para x86-64. En Linux, Google publica `adb` y las build-tools solo para x86-64. |
 | `postgres-client` | Lista: `PostgresClientVersions` | https://endoflife.date/postgresql | Debe cubrir las versiones del servicio `postgres`; si falta una, `auto` instala el cliente de Ubuntu. |
 | `mongo-client` | Fija: serie del repositorio apt; mongosh flotante | https://github.com/mongodb-js/mongosh/releases · https://endoflife.date/mongodb | - |
 | `claude-code` | Flotante | https://github.com/anthropics/claude-code/releases | - |
@@ -196,7 +196,7 @@ Todas las versiones son de tipo lista y corresponden a etiquetas de imágenes qu
 |---|---|---|
 | `postgres` | https://endoflife.date/postgresql · https://hub.docker.com/_/postgres | Desde la versión 18, la imagen exige montar el volumen en `/var/lib/postgresql`. Se actualiza junto con `postgres-client`. |
 | `valkey` | https://endoflife.date/valkey · https://hub.docker.com/r/valkey/valkey | Reemplaza al servicio `redis`, sin migración automática (D42). Valkey no puede leer los datos de Redis 7.4 o posterior: https://valkey.io/topics/migration/ |
-| `mongo` | https://endoflife.date/mongodb · https://hub.docker.com/_/mongo | - |
+| `mongo` | https://endoflife.date/mongodb · https://hub.docker.com/_/mongo | MongoDB no publica versiones LTS: las etiquetas no deben decirlo. |
 
 ---
 

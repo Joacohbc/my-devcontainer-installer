@@ -8,8 +8,8 @@ import (
 
 var PhpModule = &ModuleSpec{
 	ID:          types.ModulePhp,
-	Label:       "PHP (with Composer, Ondřej PPA, Latest version)",
-	Description: "Latest PHP from the Ondřej PPA, optionally with Composer.",
+	Label:       "PHP (with Composer, Ondřej PPA)",
+	Description: "Default PHP version of the Ondřej PPA, optionally with Composer.",
 	Category:    types.CategoryLang,
 	UICategory:  types.UICategoryLanguages,
 	Options: []types.ModuleOption{
@@ -22,7 +22,7 @@ var PhpModule = &ModuleSpec{
 	},
 	Context: func(opts map[string]any) *types.ContextSection {
 		lines := []string{
-			"The latest PHP from the Ondřej PPA, with the `xml`, `zip`, `curl`, `mbstring`,",
+			"The default PHP version of the Ondřej PPA, with the `xml`, `zip`, `curl`, `mbstring`,",
 			"`gd`, `mysql` and `sqlite3` extensions plus `php-fpm`.",
 		}
 		if types.BoolOpt(opts, "composer", true) {
@@ -44,7 +44,7 @@ RUN curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local
 		}
 
 		return fmt.Sprintf(`##
-## PHP (Latest version)
+## PHP (Ondřej PPA)
 ##
 RUN apt-get update && export DEBIAN_FRONTEND=noninteractive \
     && apt-get install -y --no-install-recommends software-properties-common \

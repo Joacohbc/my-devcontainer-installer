@@ -29,14 +29,26 @@ release, rename that section to `[X.Y.Z] - YYYY-MM-DD` and open a new, empty
 - `system upgrade changelog` shows and validates the changes between the
   installed version and the latest release.
 - Every release includes this file.
+- PostgreSQL 19 and MongoDB 9.0 as service versions, and `psql` 19 in the
+  `postgres-client` module. Changing the version of a service that already has
+  data needs a manual migration.
+- Node.js 26 in the `nodejs` module.
+- JDK 25 in the `java-temurin` and `java-openjdk` modules.
+- Android 16 (API 36) in the `android-sdk` module. Its `d8` and `r8` commands
+  need Java 21 or later.
 
 ### Changed
 
 - The `go` module falls back to Go 1.27.5 when it cannot detect the latest
   version. Go 1.25.0, the previous fallback, is no longer supported.
+- Version labels are accurate again: Node.js 24 is in maintenance, PostgreSQL 18
+  and MongoDB 8.3 are no longer the latest, and MongoDB 8.0 is not an LTS.
+- The `php` module no longer claims to install the latest PHP. It installs the
+  default version of the Ondřej PPA, as before.
 
 ### Fixed
 
 - The `yarn` module installs Corepack from npm, since Node.js 25 and later no
   longer include it.
 - The PostgreSQL 18 service mounts its volume where the image expects it.
+- `~/CONTEXT.md` names the Antigravity CLI command correctly: `agy`.
