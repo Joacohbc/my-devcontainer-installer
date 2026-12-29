@@ -32,6 +32,7 @@ const (
 	ModuleAntigravityCli ModuleID = "antigravity-cli"
 	ModuleCopilotCli     ModuleID = "copilot-cli"
 	ModuleHerdr          ModuleID = "herdr"
+	ModuleCapyWeb        ModuleID = "capy-web"
 	ModuleZellij         ModuleID = "zellij"
 	ModuleChrome         ModuleID = "chrome"
 	ModuleFfmpeg         ModuleID = "ffmpeg"

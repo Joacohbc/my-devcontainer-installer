@@ -3,6 +3,7 @@ package domain
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -254,10 +255,18 @@ type postScriptStart struct {
 	Order int
 }
 
+// moduleScripts evaluates an optional script list of a module.
+func moduleScripts(list func(opts map[string]any) []string, opts map[string]any) []string {
+	if list == nil {
+		return nil
+	}
+	return list(opts)
+}
+
 // collectPartitionedPostScripts splits the required post-scripts into manual
-// (interactive, left under PostScriptDir) and auto-start (non-interactive
-// installers the entrypoint runs on start), with the auto-start set sorted by
-// run order then filename for deterministic output.
+// (interactive, left under PostScriptDir), auto-start (non-interactive
+// installers the entrypoint runs on start, sorted by run order then filename
+// for deterministic output) and services (started on every boot).
 func collectPartitionedPostScripts(config *types.DevcontainerConfig) (manual []string, autoStart []postScriptStart, services []string, err error) {
 	resolved, err := ResolveDockerfileModules(config.Dockerfile.Modules)
 	if err != nil {
@@ -265,10 +274,13 @@ func collectPartitionedPostScripts(config *types.DevcontainerConfig) (manual []s
 	}
 	seen := make(map[string]bool)
 	for _, r := range resolved {
-		if r.Module.PostScriptFiles == nil {
-			continue
+		for _, f := range moduleScripts(r.Module.ServiceFiles, r.Options) {
+			if !seen[f] {
+				seen[f] = true
+				services = append(services, f)
+			}
 		}
-		for _, f := range r.Module.PostScriptFiles(r.Options) {
+		for _, f := range moduleScripts(r.Module.PostScriptFiles, r.Options) {
 			if seen[f] {
 				continue
 			}
@@ -902,10 +914,11 @@ func CollectRequiredPostScriptFiles(config *types.DevcontainerConfig) ([]string,
 	seen := make(map[string]bool)
 	var files []string
 	for _, r := range resolved {
-		if r.Module.PostScriptFiles == nil {
-			continue
-		}
-		for _, f := range r.Module.PostScriptFiles(r.Options) {
+		scripts := slices.Concat(
+			moduleScripts(r.Module.PostScriptFiles, r.Options),
+			moduleScripts(r.Module.ServiceFiles, r.Options),
+		)
+		for _, f := range scripts {
 			if !seen[f] {
 				seen[f] = true
 				files = append(files, f)

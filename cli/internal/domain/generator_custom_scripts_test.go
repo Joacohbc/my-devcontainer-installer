@@ -87,6 +87,17 @@ func TestGenerateDockerfile_CustomServiceScript(t *testing.T) {
 	assertNotContainsStr(t, df, "start.d/", "a service script must not land in start.d")
 }
 
+// A module's service and the user's share services.d/ and one COPY.
+func TestGenerateDockerfile_ModuleAndCustomServicesCoexist(t *testing.T) {
+	cfg := makeConfig(withScripts(types.CustomScript{File: "daemon.sh", When: types.ScriptWhenService}))
+	cfg.Dockerfile.Modules = []types.SelectedModule{{ID: types.ModuleCapyWeb}}
+	df := mustGenerateDockerfile(t, cfg)
+
+	assertContainsStr(t, df, "COPY service-capy-web.sh custom-daemon.sh /home/devuser/post-script/services.d/", "both services copied")
+	assertContainsStr(t, df, "ln -sfn services.d/service-capy-web.sh ", "module service symlink")
+	assertContainsStr(t, df, "ln -sfn services.d/custom-daemon.sh ", "custom service symlink")
+}
+
 // `when: manual` only copies the script; nothing ever runs it on its own.
 func TestGenerateDockerfile_CustomManualScript(t *testing.T) {
 	df := mustGenerateDockerfile(t, makeConfig(withScripts(

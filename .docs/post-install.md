@@ -80,6 +80,8 @@ Si no incluyó un módulo en la imagen inicial, puede materializar cualquiera de
 devcontainer-cli access copy --asset <nombre>
 ```
 
+El módulo `capy-web` no usa `start.d`: es un servicio que arranca con el contenedor (consulte `UTILITIES.md`). Copiar `service-capy-web` a un contenedor en ejecución no lo deja como servicio; para eso, agregue el módulo al proyecto.
+
 ---
 
 ## Gestión de Bases de Datos

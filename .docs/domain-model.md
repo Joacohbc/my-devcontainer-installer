@@ -32,6 +32,7 @@ classDiagram
         +ContextFunc Context
         +RenderFunc Render
         +SharedVolumeFunc SharedVolume
+        +ServiceFilesFunc ServiceFiles
     }
 
     class ServiceSpec {
@@ -127,6 +128,7 @@ Cada módulo implementa `dockerfile.ModuleSpec` y declara sus contratos de const
 | `dbclients` | Bases de Datos | Clientes de conexión de bases de datos (`psql`, `mongosh`, `redis-cli`) para interactuar con servicios Compose. |
 | `github-cli` | Herramientas | CLI oficial de GitHub (`gh`) y configuración de credenciales. |
 | `ai-clis` | IA | Scripts de arranque para CLIs de asistencia de IA (`claude-code`, `opencode`, `codex-cli`, `copilot-cli`, `antigravity-cli`, `herdr`). |
+| `capy-web` | IA | Servicio que muestra en un navegador las terminales, archivos y git del contenedor (puerto 7474, protegido por un token). Se instala en el primer arranque y vuelve en cada inicio. No declara volumen compartido: su estado describe las terminales de un solo contenedor. |
 | `zellij` | Terminal | Multiplexor de terminal moderno en Rust instalado en `/usr/local/bin`. |
 | `cloudflared` | Redes | Módulo de cliente Cloudflare Tunnel para accesos remotos y Zero Trust. |
 | `cleanup` | Sistema | Módulo final siempre activo. Elimina cachés de apt, temporales de compilación y ajusta permisos finales. |
@@ -170,6 +172,8 @@ Los scripts personalizados definidos por el usuario o provistos en sus perfiles 
 | `start` | `~/post-script/start.d/90-<script>.sh` | Ejecutado por `entrypoint.sh` en orden lexicográfico una sola vez por vida de contenedor (protegido por archivo centinela `.done`). |
 | `service` | `~/post-script/services.d/<script>.sh` | Ejecutado en segundo plano por `entrypoint.sh` en cada arranque del contenedor (sin centinela `.done`). |
 | `manual` | `~/post-script/<script>.sh` | No se ejecuta automáticamente; queda disponible para ejecución manual por parte del usuario. |
+
+Un módulo también puede declarar servicios con `ServiceFiles`: se copian a `~/post-script/services.d/` y siguen las reglas de `service`. Como los instaladores de `start.d` corren a la vez que los servicios, el script de un servicio instala él mismo lo que necesita.
 
 **Contrato de entorno de scripts (D25)**: como `su -` arranca con un entorno vacío, el entrypoint antepone a los bloques de `start` y `service` las variables `DC_WORKSPACE_DIR` (directorio del proyecto, `/workspaces/<workspace>`), `DC_WORKSPACE` (su nombre) y `DC_SCRIPT_PHASE` (`start` o `service`); si no hay proyecto montado, la ruta y el nombre quedan vacíos. Un script `build` recibe solo `DC_SCRIPT_PHASE=build`, porque durante `docker build` no hay proyecto montado. Un script `manual` se ejecuta en la shell del usuario y no recibe ninguna. `domain.LintCustomScript` emite una advertencia (nunca un error) cuando un script `build` menciona `/workspaces` o `/workspace` (no bajo `$HOME`), `$WORKSPACE` o `$DC_WORKSPACE*` fuera de un comentario, en un solo aviso por script con todas las líneas; `MaterializeCustomScripts` la muestra antes de cada construcción de proyecto o de imagen.
 
