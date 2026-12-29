@@ -6,13 +6,44 @@ import (
 	"github.com/joacohbc/my-devcontainer-installer/cli/internal/domain/types"
 )
 
+const phpDefaultVersion = "default"
+
+var phpExtensionPackages = []string{"cli", "common", "fpm", "xml", "zip", "curl", "mbstring", "gd", "mysql", "sqlite3"}
+
+// phpPackages lists the apt packages of a version, one per line. The default
+// uses the PPA's unversioned packages, which follow its default branch.
+func phpPackages(version string) string {
+	prefix := "php"
+	if version != phpDefaultVersion {
+		prefix += version
+	}
+	packages := "       " + prefix
+	for _, extension := range phpExtensionPackages {
+		packages += " \\\n       " + prefix + "-" + extension
+	}
+	return packages
+}
+
 var PhpModule = &ModuleSpec{
 	ID:          types.ModulePhp,
 	Label:       "PHP (with Composer, Ondřej PPA)",
-	Description: "Default PHP version of the Ondřej PPA, optionally with Composer.",
+	Description: "PHP from the Ondřej PPA, its default version or a chosen one, optionally with Composer.",
 	Category:    types.CategoryLang,
 	UICategory:  types.UICategoryLanguages,
 	Options: []types.ModuleOption{
+		{
+			ID:    "version",
+			Label: "PHP version",
+			Type:  types.ModuleOptionSelect,
+			Choices: []types.ModuleOptionChoice{
+				{Value: phpDefaultVersion, Label: "Default of the Ondřej PPA"},
+				{Value: "8.6", Label: "PHP 8.6"},
+				{Value: "8.5", Label: "PHP 8.5"},
+				{Value: "8.4", Label: "PHP 8.4"},
+				{Value: "8.3", Label: "PHP 8.3 (security fixes only)"},
+			},
+			Default: phpDefaultVersion,
+		},
 		{
 			ID:      "composer",
 			Label:   "Install Composer (Dependency Manager)",
@@ -21,8 +52,12 @@ var PhpModule = &ModuleSpec{
 		},
 	},
 	Context: func(opts map[string]any) *types.ContextSection {
+		release := "The default PHP version of the Ondřej PPA"
+		if version := types.StringOpt(opts, "version", phpDefaultVersion); version != phpDefaultVersion {
+			release = "PHP " + version + " from the Ondřej PPA"
+		}
 		lines := []string{
-			"The default PHP version of the Ondřej PPA, with the `xml`, `zip`, `curl`, `mbstring`,",
+			release + ", with the `xml`, `zip`, `curl`, `mbstring`,",
 			"`gd`, `mysql` and `sqlite3` extensions plus `php-fpm`.",
 		}
 		if types.BoolOpt(opts, "composer", true) {
@@ -51,20 +86,10 @@ RUN apt-get update && export DEBIAN_FRONTEND=noninteractive \
     && add-apt-repository -y ppa:ondrej/php \
     && apt-get update \
     && apt-get install -y --no-install-recommends \
-       php \
-       php-cli \
-       php-common \
-       php-fpm \
-       php-xml \
-       php-zip \
-       php-curl \
-       php-mbstring \
-       php-gd \
-       php-mysql \
-       php-sqlite3 \
+%s \
     && usermod -aG www-data devuser && usermod -aG devuser www-data \
     && %s%s`,
-			aptCleanup(), composerBlock,
+			phpPackages(types.StringOpt(opts, "version", phpDefaultVersion)), aptCleanup(), composerBlock,
 		)
 	},
 }

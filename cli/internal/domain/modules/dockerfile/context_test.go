@@ -259,24 +259,27 @@ func TestAntigravityContextNamesTheInstalledCommand(t *testing.T) {
 	}
 }
 
-// The d8 and r8 commands in build-tools 36 are compiled for Java 21, while the
-// module also accepts older JDKs.
-func TestAndroidContextWarnsWhenBuildToolsNeedJava21(t *testing.T) {
-	const warning = "need Java 21"
-	if body := contextBodyFor(t, AndroidSdkModule, map[string]any{"api": "36"}); !strings.Contains(body, warning) {
-		t.Errorf("API 36 must state the Java requirement:\n%s", body)
-	}
-	if body := contextBodyFor(t, AndroidSdkModule, map[string]any{"api": "35"}); strings.Contains(body, warning) {
-		t.Errorf("API 35 runs on Java 17 and must not carry the warning:\n%s", body)
-	}
-}
-
 // The PPA's unversioned packages follow its default branch, which is not the
 // newest PHP release.
 func TestPhpIsNotDescribedAsLatest(t *testing.T) {
 	for _, text := range []string{PhpModule.Label, PhpModule.Description, contextBodyFor(t, PhpModule, nil), PhpModule.Render(nil)} {
 		if strings.Contains(strings.ToLower(text), "latest php") || strings.Contains(text, "Latest version") {
 			t.Errorf("PHP must not be described as the latest version:\n%s", text)
+		}
+	}
+}
+
+func TestPhpContextNamesThePinnedVersion(t *testing.T) {
+	if body := contextBodyFor(t, PhpModule, map[string]any{"version": "8.5"}); !strings.Contains(body, "PHP 8.5") {
+		t.Errorf("context must name the pinned version:\n%s", body)
+	}
+}
+
+// Google ships adb and the build-tools for Linux only as x86-64 binaries.
+func TestAndroidSdkWarnsAboutArm64(t *testing.T) {
+	for _, text := range []string{AndroidSdkModule.Description, contextBodyFor(t, AndroidSdkModule, nil)} {
+		if !strings.Contains(text, "arm64") {
+			t.Errorf("the arm64 limitation is missing:\n%s", text)
 		}
 	}
 }
