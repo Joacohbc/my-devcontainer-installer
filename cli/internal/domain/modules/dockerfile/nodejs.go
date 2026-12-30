@@ -23,6 +23,12 @@ const NodeCurrentLink = ".node-current"
 // same shell that just installed and selected the version.
 const linkNodeCurrent = `ln -sfn "$(dirname "$(command -v node)")" "$HOME/` + NodeCurrentLink + `"`
 
+// nodeRuntimeLibraries installs what the official Node.js binaries link against
+// and Ubuntu's base image lacks: libatomic, needed since Node.js 26.
+func nodeRuntimeLibraries() string {
+	return "apt-get update && apt-get install -y --no-install-recommends libatomic1 && " + aptCleanup()
+}
+
 var NodejsModule = &ModuleSpec{
 	ID:          types.ModuleNodejs,
 	Label:       "Node.js (fnm or nvm, for devuser)",
@@ -123,11 +129,12 @@ func renderNvm(version string) string {
 	return fmt.Sprintf(`##
 ## NVM + NODE (devuser)
 ##
-RUN NVM_VERSION=$(curl -s https://api.github.com/repos/nvm-sh/nvm/releases/latest | jq -r .tag_name) && \
+RUN %s && \
+    NVM_VERSION=$(curl -s https://api.github.com/repos/nvm-sh/nvm/releases/latest | jq -r .tag_name) && \
     su - devuser -c "curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/${NVM_VERSION}/install.sh | bash" && \
-    su - devuser -c 'export NVM_DIR="$HOME/.nvm" && . "$NVM_DIR/nvm.sh" && %s && %s'
+    su - devuser -c 'export NVM_DIR="$HOME/.nvm" && . "$NVM_DIR/nvm.sh" && %s && node --version && %s'
 %s
-`, installNode, linkNodeCurrent, emitShellInit(".nodejs_init.sh", initLines))
+`, nodeRuntimeLibraries(), installNode, linkNodeCurrent, emitShellInit(".nodejs_init.sh", initLines))
 }
 
 func renderFnm(version string) string {
@@ -147,8 +154,9 @@ func renderFnm(version string) string {
 	return fmt.Sprintf(`##
 ## FNM + NODE (devuser)
 ##
-RUN su - devuser -c 'curl -fsSL https://fnm.vercel.app/install | bash -s -- --install-dir "$HOME/.fnm" --skip-shell' && \
-    su - devuser -c 'export PATH="$HOME/.fnm:$PATH" && eval "$(fnm env)" && %s && %s && %s'
+RUN %s && \
+    su - devuser -c 'curl -fsSL https://fnm.vercel.app/install | bash -s -- --install-dir "$HOME/.fnm" --skip-shell' && \
+    su - devuser -c 'export PATH="$HOME/.fnm:$PATH" && eval "$(fnm env)" && %s && %s && node --version && %s'
 %s
-`, installNode, useLine, linkNodeCurrent, emitShellInit(".nodejs_init.sh", initLines))
+`, nodeRuntimeLibraries(), installNode, useLine, linkNodeCurrent, emitShellInit(".nodejs_init.sh", initLines))
 }

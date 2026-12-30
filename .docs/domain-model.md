@@ -147,17 +147,17 @@ Los módulos que solo instalan paquetes de Ubuntu (`c-cpp`, `ffmpeg`, `sqlite`, 
 |---|---|---|---|
 | `base` | Fija: `UbuntuLTS` | https://endoflife.date/ubuntu | Cambiarla actualiza también los paquetes de Ubuntu (Python, GCC, CMake) y exige que cada repositorio apt de terceros publique el nuevo nombre en clave. |
 | `base` (Zsh) | Flotante | https://github.com/ohmyzsh/ohmyzsh · https://github.com/romkatv/powerlevel10k · https://github.com/zsh-users | Se instala desde la rama principal, sin versión publicada. |
-| `nodejs` | Lista; fnm y nvm flotantes | https://endoflife.date/nodejs · https://github.com/Schniz/fnm/releases · https://github.com/nvm-sh/nvm/releases | La opción `lts` cambia sola de versión mayor: hay que comprobar los módulos que dependen de Node.js. |
+| `nodejs` | Lista; fnm y nvm flotantes | https://endoflife.date/nodejs · https://github.com/Schniz/fnm/releases · https://github.com/nvm-sh/nvm/releases | La opción `lts` cambia sola de versión mayor: hay que comprobar los módulos que dependen de Node.js y las librerías que enlaza (`libatomic1` desde la 26). |
 | `pnpm` | Flotante | https://github.com/pnpm/pnpm/releases | - |
 | `yarn` | Flotante | https://github.com/yarnpkg/berry/releases · https://github.com/nodejs/corepack/releases | Depende de Corepack, que Node.js dejó de incluir desde la versión 25. |
 | `bun` | Flotante | https://github.com/oven-sh/bun/releases | - |
 | `python` | La de Ubuntu; uv flotante | https://endoflife.date/python · https://github.com/astral-sh/uv/releases | - |
 | `go` | Flotante, con respaldo fijo: `DEFAULT_GO_VERSION` | https://endoflife.date/go · https://go.dev/doc/devel/release | El respaldo está en `golang_utils.sh`. |
 | `rust` | Flotante | https://github.com/rust-lang/rust/releases | - |
-| `php` | Flotante | https://endoflife.date/php · https://launchpad.net/~ondrej/+archive/ubuntu/php · https://github.com/composer/composer/releases | El paquete `php` instala la versión predeterminada del PPA, que puede ser anterior a la última de PHP. |
+| `php` | Lista; la opción predeterminada es flotante | https://endoflife.date/php · https://launchpad.net/~ondrej/+archive/ubuntu/php · https://github.com/composer/composer/releases | La opción `default` instala la versión predeterminada del PPA, que puede ser anterior a la última de PHP. |
 | `java-temurin` | Lista | https://endoflife.date/eclipse-temurin · https://adoptium.net/support/ | - |
 | `java-openjdk` | Lista | https://packages.ubuntu.com/search?keywords=openjdk | Solo sirven las versiones que publica la versión de Ubuntu de `base`. |
-| `android-sdk` | Fija: `androidCmdlineToolsBuild`; lista: nivel de API | https://developer.android.com/studio#command-line-tools-only · https://dl.google.com/android/repository/repository2-3.xml | Desde la API 37 el paquete lleva versión menor (`platforms;android-37.0`). Desde las build-tools 36, los comandos `d8` y `r8` necesitan Java 21. Desde cmdline-tools 23.0, `sdkmanager` es un script que llama a un binario solo para x86-64. En Linux, Google publica `adb` y las build-tools solo para x86-64. |
+| `android-sdk` | Fija: `androidCmdlineToolsBuild`; lista: nivel de API | https://developer.android.com/studio#command-line-tools-only · https://dl.google.com/android/repository/repository2-3.xml | Desde la API 37 el paquete lleva versión menor (`platforms;android-37.0`). No pasar de cmdline-tools 22.0 sin cambiar el módulo: desde la 23.0, `sdkmanager` llama a un binario solo para x86-64 y ya no ofrece `--licenses`. En Linux, Google publica `adb` y las build-tools solo para x86-64. |
 | `postgres-client` | Lista: `PostgresClientVersions` | https://endoflife.date/postgresql | Debe cubrir las versiones del servicio `postgres`; si falta una, `auto` instala el cliente de Ubuntu. |
 | `mongo-client` | Fija: serie del repositorio apt; mongosh flotante | https://github.com/mongodb-js/mongosh/releases · https://endoflife.date/mongodb | - |
 | `claude-code` | Flotante | https://github.com/anthropics/claude-code/releases | - |
@@ -186,7 +186,6 @@ Servicios complementarios definidos en `docker-compose.yml`:
 | `postgres` | `postgres:alpine` | `5432:5432` | Volumen de datos persistente `<workspace>-postgres-data`, montado en `/var/lib/postgresql/data` hasta la versión 17 y en `/var/lib/postgresql` desde la 18 (la imagen no arranca con la ruta anterior); variables `POSTGRES_USER` y `POSTGRES_PASSWORD`. |
 | `valkey` | `valkey/valkey:alpine` | `6379:6379` | Cache en memoria con persistencia en `<workspace>-valkey-data`. Reemplaza a Redis y usa su mismo protocolo. |
 | `mongo` | `mongo:latest` | `27017:27017` | Base de datos NoSQL con volumen persistente `<workspace>-mongo-data`. |
-| `dind_engine` | `docker:dind` | Interno | Motor de Docker secundario para escenarios avanzados de Docker-in-Docker sin exponer el socket del host. |
 
 ### Fuentes de los Servicios
 

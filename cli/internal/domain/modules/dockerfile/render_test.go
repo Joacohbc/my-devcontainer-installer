@@ -167,6 +167,22 @@ func containsPathEntry(env dockerfile.ContainerEnv, want dockerfile.PathEntry) b
 	return false
 }
 
+// Node.js 26 links against libatomic, which the base image does not carry. Without
+// it the image builds but every `node` call fails.
+func TestNodejsInstallsLibatomicBeforeNode(t *testing.T) {
+	for manager, install := range map[string]string{"fnm": "fnm install", "nvm": "nvm install"} {
+		out := dockerfile.NodejsModule.Render(map[string]any{"manager": manager})
+		libraryAt := strings.Index(out, "libatomic1")
+		installAt := strings.Index(out, install)
+		if libraryAt == -1 || libraryAt > installAt {
+			t.Errorf("%s: libatomic1 must be installed before Node.js:\n%s", manager, out)
+		}
+		if !strings.Contains(out, "node --version") {
+			t.Errorf("%s: the build must run node, so a missing library fails there:\n%s", manager, out)
+		}
+	}
+}
+
 func TestNodejsModuleRender(t *testing.T) {
 	cases := []struct {
 		name    string
@@ -800,14 +816,47 @@ func TestJavaModulesOfferCurrentLTS(t *testing.T) {
 	}
 }
 
+// androidPlatform names the platform package of an API level: Google adds a minor
+// version from API 37 on.
+func androidPlatform(api string) string {
+	if api == "37" {
+		return "37.0"
+	}
+	return api
+}
+
+func TestPhpVersionPinsEveryPackage(t *testing.T) {
+	versions := choiceValues(t, dockerfile.PhpModule, "version")
+	if !slices.Contains(versions, "8.6") {
+		t.Errorf("php versions = %v, want 8.6 among them", versions)
+	}
+	for _, version := range versions {
+		out := dockerfile.PhpModule.Render(map[string]any{"version": version})
+		if version == "default" {
+			if out != dockerfile.PhpModule.Render(nil) || !strings.Contains(out, "       php-cli \\\n") {
+				t.Errorf("default must install the unversioned packages:\n%s", out)
+			}
+			continue
+		}
+		for _, want := range []string{"php" + version + " ", "php" + version + "-cli ", "php" + version + "-sqlite3 "} {
+			if !strings.Contains(out, "       "+want) {
+				t.Errorf("version %s must install %q:\n%s", version, want, out)
+			}
+		}
+		if strings.Contains(out, " php-") {
+			t.Errorf("version %s must not mix in unversioned packages:\n%s", version, out)
+		}
+	}
+}
+
 func TestAndroidSdkRendersEveryAPILevel(t *testing.T) {
 	levels := choiceValues(t, dockerfile.AndroidSdkModule, "api")
-	if !slices.Contains(levels, "36") {
-		t.Errorf("API 36 must be selectable, got %v", levels)
+	if !slices.Contains(levels, "36") || !slices.Contains(levels, "37") {
+		t.Errorf("API 36 and 37 must be selectable, got %v", levels)
 	}
 	for _, api := range levels {
 		out := dockerfile.AndroidSdkModule.Render(map[string]any{"api": api})
-		for _, want := range []string{`"platforms;android-` + api + `"`, `"build-tools;` + api + `.0.0"`} {
+		for _, want := range []string{`"platforms;android-` + androidPlatform(api) + `"`, `"build-tools;` + api + `.0.0"`} {
 			if !strings.Contains(out, want) {
 				t.Errorf("api %s: expected %s:\n%s", api, want, out)
 			}
