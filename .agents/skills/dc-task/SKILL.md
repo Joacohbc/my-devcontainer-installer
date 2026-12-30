@@ -1,12 +1,12 @@
 ---
 name: dc-task
-description: Work a task end to end in four phases - plan (read-only context, SPEC, tests first, contracts, Dn decisions), approve (create branch, implement plan, green tests via test-runner), review (isolated SPEC-driven code-reviewer + domain subagents, fix blockers/majors, re-verify), and finish (doc-editor, systemic retrospective, atomic commits and PR). Also judge (independent verdict on a SPEC or branch), improve (analyze a SPEC, branch, or existing area against .docs/ with one subagent per aspect and propose improvements), and iterate (run the full cycle unattended with maximum testing and open the PR).
-argument-hint: "plan|approve|review|finish|judge|improve|iterate [task description] [iterate: max rounds]"
+description: Work a task end to end in five phases - plan (read-only context, SPEC, tests first, contracts, Dn decisions), approve (create branch, implement plan, green tests via test-runner), review (isolated SPEC-driven code-reviewer + domain subagents, fix blockers/majors, re-verify), finish (doc-editor, changelog, systemic retrospective, atomic commits and PR), and publish (merge the PR once CI is green, check what main deploys, and hand over to dc-release). Also judge (independent verdict on a SPEC or branch), improve (analyze a SPEC, branch, or existing area against .docs/ with one subagent per aspect and propose improvements), and iterate (run the full cycle unattended with maximum testing and open the PR).
+argument-hint: "plan|approve|review|finish|publish|judge|improve|iterate [task description] [iterate: max rounds]"
 ---
 
 # Task workflow
 
-Run the phase named in `$ARGUMENTS` (`plan`, `approve`, `review`, `finish`, `judge`, `improve`, or `iterate`). Never skip a phase silently. Only run `iterate` when the user asks for it by name.
+Run the phase named in `$ARGUMENTS` (`plan`, `approve`, `review`, `finish`, `publish`, `judge`, `improve`, or `iterate`). Never skip a phase silently. Only run `iterate` when the user asks for it by name.
 
 ## plan (read-only — no branch, no code edits)
 1. **Clarify goal and scope** directly with the user (ad-hoc work tracking mode).
@@ -35,11 +35,19 @@ Run the phase named in `$ARGUMENTS` (`plan`, `approve`, `review`, `finish`, `jud
 3. **Re-verify**: Re-run `test-runner` (and the flagging domain subagent if needed) so the branch stays green.
 
 ## finish (docs + retrospective + commit & PR)
-1. **Docs & Cleanup**: Run `doc-editor` to update affected `.docs/*.md` files, `.docs/context.md`, regenerate `.docs/cli-reference.md` if commands/flags changed (`UPDATE_CLI_REF=1 go test ./internal/cli/commands -run TestCLIReference_UpToDate`), and record new `Dn` entries in `.docs/architecture.md`. Add user-facing changes to `CHANGELOG.md` under `[Unreleased]` (D42). Remove any ephemeral `.docs/wayfinder/<slug>.md` file if one was created.
+1. **Docs & Cleanup**: Run `doc-editor` to update affected `.docs/*.md` files, `.docs/context.md`, regenerate `.docs/cli-reference.md` if commands/flags changed (`UPDATE_CLI_REF=1 go test ./internal/cli/commands -run TestCLIReference_UpToDate`), and record new `Dn` entries in `.docs/architecture.md`. Add user-facing changes to `CHANGELOG.md` under `[Unreleased]` (D42), following the `changelog` section of `dc-release`. Remove any ephemeral `.docs/wayfinder/<slug>.md` file if one was created.
 2. **Retrospective**:
    - Classify any mistake, user correction, or misleading doc as **one-off** (do nothing) or **systemic** (likely to happen again to another agent).
    - For systemic items only, propose the smallest effective fix in this order: 1) clarify the misleading sentence in the existing `.docs/` file; 2) add a mechanical test/architecture rule; 3) add one line in the `.docs/` file that owns the topic. A new `AGENTS.md` rule is the last resort.
 3. **Commit & PR**: Create atomic Conventional Commits in English explaining the *why*, present the summary (`Summary`, `Tests`, `Review`, `Docs`, `Retrospective`), and ask before pushing or opening a PR.
+
+## publish (merge + deployment)
+Starts with the PR open. It needs the user's approval to merge; a release needs a separate one.
+1. **Wait for CI** (`gh pr checks <n> --watch`). Every check must pass, macOS included. Fix the failures the branch caused. If a job was never acquired by a runner, it did not test anything: rerun it with `gh run rerun <id> --failed`.
+2. **Check the changelog**: a change that affects users has its entry under `[Unreleased]` in the PR.
+3. **Merge** the exact commit that was checked: `gh pr merge <n> --merge --match-head-commit <sha>`.
+4. **Check what `main` deploys**: a change under `cli/` or `images/` rebuilds and publishes the images (`docker-image.yml`). Follow that run to the end. If the change affects generated images, pull a published variant that includes it and run the changed tool.
+5. **Release**: the merge does not publish binaries, so users do not have the change in their CLI yet. Tell the user what is pending under `[Unreleased]` and propose `/dc-release prepare`. Do not start it on your own.
 
 ## judge (independent verdict — read-only)
 `review` looks for defects; `judge` decides whether the work does what was asked. Launch `task-judge` in an isolated context with the SPEC, `AGENTS.md`, the governing `.docs/`, and, for a branch, the diff (built as in `review`). Never pass the conversation or your own opinion of the work.
@@ -77,7 +85,7 @@ Report the verdict (`PASS` or `FAIL`) with its table unchanged. Do not fix anyth
    - *Changes to a `Dn` decision or a documented rule*: need the user's explicit agreement, and the document changes together with the code.
 
 ## iterate (full cycle, unattended)
-Runs `plan → approve → review → publish` without pauses after one confirmation at the start. Nobody corrects the course along the way, so its planning and review are **stricter** than in the manual phases. Confirming the contract authorizes the branch, the commits, the push, and the PR for this task. It never authorizes a merge, a release, or a destructive operation.
+Runs `plan → approve → review → finish` without pauses after one confirmation at the start. Nobody corrects the course along the way, so its planning and review are **stricter** than in the manual phases. Confirming the contract authorizes the branch, the commits, the push, and the PR for this task. It never authorizes a merge, a release, or a destructive operation.
 
 ### 1. Strict plan
 Run `plan`, and also:
@@ -127,10 +135,10 @@ Each round, in this order:
 A round is **clean** when it has no confirmed `blocker`, `major`, or `minor`, the judge returns `PASS`, and the full gate is green. In the manual phases a `minor` can wait; here it is fixed or listed in the PR with the reason, and only then stops counting.
 - **Not clean**: fix the cause, add a test that would have caught it, run the full gate, and start the next round. The clean streak returns to 0.
 - **First clean round**: run the analysis of `improve` once. Apply only the proposals that fit the SPEC, have a documented basis, and cost little (`S`); list the rest in the PR. If anything changed, the streak returns to 0.
-- **Streak reached**: publish. Any later change to the code needs another clean round.
+- **Streak reached**: go to step 5. Any later change to the code needs another clean round.
 
-### 5. Publish
-Run `finish` without its confirmation questions: docs, commits, push, and PR. Include the objectives with their evidence, the round log, the decisions made without the user, and what was left out. Then watch CI (`gh pr checks --watch`) and fix the failures this branch caused; each fix uses a round from the limit. `docker-image.yml` runs only on `main`, so say in the PR when a change can only be proven there. Leave the merge to the user.
+### 5. Finish
+Run `finish` without its confirmation questions: docs, commits, push, and PR. Include the objectives with their evidence, the round log, the decisions made without the user, and what was left out. Then watch CI (`gh pr checks --watch`) and fix the failures this branch caused; each fix uses a round from the limit. `docker-image.yml` runs only on `main`, so say in the PR when a change can only be proven there. Leave the merge to the user (`/dc-task publish`).
 
 ### Limits and stops
 **Never obtain a clean round by** weakening, skipping, or deleting a test, adding an exception to an invariant test, downgrading the severity of a finding, or editing the contract.

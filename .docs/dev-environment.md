@@ -32,7 +32,7 @@ Si Go no está instalado en el anfitrión, estos comandos se ejecutan dentro del
 - **Trabajos**: Ejecuta de forma estricta `gofmt`, `go vet`, `go build` y `go test`. Cualquier fallo en una de las cuatro etapas bloquea la integración.
 
 ### 2. `docker-image.yml`
-- **Disparador**: Cambios en definiciones de módulos Dockerfile o imágenes base.
+- **Disparador**: Cada `push` a `main` que afecte a `cli/**`, `images/**` o al propio workflow, y una ejecución programada semanal. Las imágenes se publican sin esperar a una release de la CLI.
 - **Estructura en Cascada**:
   1. `build-utils`: Publica la imagen utilitaria ligera (`images/utils/Dockerfile`: Node.js, Git y utilidades de shell) para tareas auxiliares de la CLI.
   2. `build-base-cache`: Genera la imagen del perfil `base` (capas comunes + GitHub CLI) y la publica como `devcontainer-base:latest`, con caché de capas en el registro (`devcontainer-cache:base`, `mode=max`).
@@ -48,7 +48,8 @@ Si Go no está instalado en el anfitrión, estos comandos se ejecutan dentro del
 ### 4. `cli-release.yml`
 - **Disparador**: Evento de publicación de una Release en GitHub (`release: published`).
 - **Propósito**: Valida `CHANGELOG.md`, ejecuta `goreleaser release` para compilar los binarios de producción, calcula los hashes SHA-256 y los adjunta a la versión publicada junto con `CHANGELOG.md`.
-- **Antes de publicar**: fusionar en `main` el cambio que renombra `[Unreleased]` a `[X.Y.Z] - AAAA-MM-DD` y comprobarlo desde `cli/` con `go run ./cmd/devcontainer-cli system upgrade changelog --file ../CHANGELOG.md --release vX.Y.Z`. El tag debe tener la forma `vX.Y.Z` e incluir ese commit: si falta la sección, el workflow falla y la release queda publicada sin binarios.
+- **Contrato del tag**: debe tener la forma `vX.Y.Z` e incluir el commit que cambia `[Unreleased]` por `[X.Y.Z] - AAAA-MM-DD` en `CHANGELOG.md`. Si falta la sección, el workflow falla y la release queda publicada sin binarios.
+- **Procedimiento**: lo define la skill `dc-release`: cómo completar el changelog, elegir la versión, publicarla, comprobarla y qué hacer si el workflow falla.
 
 ---
 
