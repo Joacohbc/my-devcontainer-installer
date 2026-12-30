@@ -83,7 +83,7 @@ When operating on devcontainer workspaces, agents must strictly use the provided
 | Skill | Use when |
 |---|---|
 | `dc-load-context` | Reading the exact `.docs/` sections, glossary terms, and action skills governing a change before touching code |
-| `dc-task` | Executing a task end-to-end (`plan \| approve \| review \| finish`) with SPEC, isolated review, and systemic retrospective; `judge`, `improve`, and unattended `iterate` |
+| `dc-task` | Executing a task end-to-end (`plan \| approve \| review \| finish \| publish`) with SPEC, isolated review, systemic retrospective, and merge; `judge`, `improve`, and unattended `iterate` |
 | `dc-fix` | Applying a small, localized surgical fix with minimal blast radius and automatic escalation guardrail |
 | `dc-explain` | Producing a read-only high-level explanation with 1–2 syntax-safe Mermaid diagrams |
 | `dc-validate-idea` | Critically auditing a raw product or technical idea against `.docs/` before writing code |
@@ -92,6 +92,7 @@ When operating on devcontainer workspaces, agents must strictly use the provided
 | `dc-best-practices` | Enforcing Go 1.26 / Cobra / GoReleaser standards and executing scoped dependency updates |
 | `dc-research` | Answering a question about the stack from its official documentation, at the versions the project uses |
 | `dc-dev-ops-verify` | Running local Go toolchain verification (`gofmt`, `go vet`, `go build`, `go test`, `goreleaser check`) |
+| `dc-release` | Filling in `CHANGELOG.md` and publishing a version (`changelog \| prepare \| publish \| verify`) |
 | `dc-add-dockerfile-module` | Adding or updating a Dockerfile module in `internal/domain/modules/dockerfile/` |
 | `dc-add-compose-service` | Adding or updating a companion Compose service in `internal/domain/modules/compose/` |
 | `dc-add-cli-command` | Adding or modifying Cobra commands and subcommands in `internal/cli/commands/` |
@@ -113,7 +114,8 @@ When operating on devcontainer workspaces, agents must strictly use the provided
 
 ## Workflow
 
-- Standard task: `/dc-task plan` → `/dc-task approve` → `/dc-task review` → `/dc-task finish`
+- Standard task: `/dc-task plan` → `/dc-task approve` → `/dc-task review` → `/dc-task finish` → `/dc-task publish`
+- Release a version: `/dc-release prepare` → `/dc-release publish`
 - Unattended, up to an open PR: `/dc-task iterate` (or `/dc-big-plan iterate` for several PRs)
 - Verdict on a SPEC or branch: `/dc-task judge`
 - Improvements by aspect against `.docs/`: `/dc-task improve`

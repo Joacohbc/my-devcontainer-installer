@@ -30,7 +30,7 @@ Goal: before writing code, know the domain rules, architectural contracts, and `
 | SSH lifecycle, port forwarding, and networking (`internal/service/{ssh,portforward}.go`, `NETWORKING.md`) | `.docs/architecture.md` §3–§4 (D13, D28, D29, D38), `.docs/post-install.md`, `.docs/tailscale.md`, `.docs/cloudflare-tunnel.md`, `NETWORKING.md` |
 | Per-module shared volumes (`internal/service/sharedvolume.go`, `internal/infra/assets/shared-volumes.sh`) | `.docs/architecture.md` §3 (D32) |
 | Docker runner, exec, and subprocesses (`internal/infra/docker/`) | `.docs/architecture.md` §1–§2 (CaptureFunc), `.docs/testing.md` §2 |
-| Build, release, version injection, Go dependencies, and upgrade (`cli/go.mod`, `.goreleaser.yaml`, `commands/system_upgrade.go`, `internal/service/upgrade.go`) | `.docs/dev-environment.md` §2–§3; skills `dc-best-practices`, `dc-research` |
+| Build, release, version injection, Go dependencies, and upgrade (`cli/go.mod`, `.goreleaser.yaml`, `CHANGELOG.md`, `commands/system_upgrade*.go`, `internal/service/{upgrade,changelog}.go`) | `.docs/dev-environment.md` §2–§3, `.docs/architecture.md` §4 (D42); skills `dc-release`, `dc-best-practices`, `dc-research` |
 | User workflows, practical cases, and handbooks (`README.md`, `MANUAL.md`, `UTILITIES.md`, `commands/`) | `MANUAL.md`, `UTILITIES.md`, `.docs/product.md` |
 | Verification and test patterns (`*_test.go`, `helpers_test.go`) | `.docs/testing.md` §1–§3; skill `dc-dev-ops-verify` |
 
