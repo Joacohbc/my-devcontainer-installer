@@ -77,7 +77,7 @@ Si el binario se compila localmente sin inyección, el valor por defecto de `ver
 - Descarga el binario correspondiente al triplete de la máquina actual y su hash `.sha256`.
 - Valida la integridad mediante comparación en tiempo constante (`subtle.ConstantTimeCompare`).
 - Reemplaza el binario en ejecución mediante una operación atómica de renombramiento en el sistema de archivos y actualiza el caché local de versiones.
-- `devcontainer-cli system upgrade changelog` descarga el `CHANGELOG.md` adjunto a la versión, lo valida y muestra los cambios desde la versión instalada, sin instalar nada.
+- `devcontainer-cli system upgrade changelog` descarga el `CHANGELOG.md` adjunto a la versión, lo valida y muestra los cambios desde la versión instalada, sin instalar nada. Si ya está instalada la última versión, indica cómo leer sus cambios con `--release`.
 - **Validación automática al arrancar (`PersistentPreRunE`)**: en compilaciones versionadas (`version != "dev"`), la CLI consulta y almacena en caché de 24 h (`~/.config/devcontainer-cli/update-check.json`, tiempo máximo HTTP 1 500 ms y backoff de 1 h si no hay red) tanto el último tag estable como el SHA-256 remoto de `skills/devcontainer-cli/SKILL.md`. Si el binario o alguna copia instalada del skill del anfitrión están desactualizados, emite una advertencia en `stderr` sin afectar salidas `--json`. Se omite en `completion`, `help`, `system upgrade` o definiendo `DEVCONTAINER_CLI_NO_UPDATE_CHECK=1`. `devcontainer-cli system upgrade --check` fuerza la verificación de ambos al momento.
 
 ---

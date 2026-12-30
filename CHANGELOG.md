@@ -11,6 +11,11 @@ release, rename that section to `[X.Y.Z] - YYYY-MM-DD` and open a new, empty
 
 ## [Unreleased]
 
+### Changed
+
+- `system upgrade changelog` says how to read the changes of the installed version
+  when it is already the latest.
+
 ## [2.0.0] - 2026-12-30
 
 ### Breaking
