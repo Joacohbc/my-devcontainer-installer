@@ -104,8 +104,8 @@ Only after the release PR is merged and `CLI Tests` is green on that commit.
    git show "$SHA:CHANGELOG.md" > /tmp/CHANGELOG-vX.Y.Z.md
    (cd cli && go run ./cmd/devcontainer-cli system upgrade changelog \
      --file /tmp/CHANGELOG-vX.Y.Z.md --release vX.Y.Z)
-   # Notes: the section without its heading
-   awk '/^## /{on=index($0,"## [X.Y.Z]")==1; next} on' /tmp/CHANGELOG-vX.Y.Z.md > /tmp/notes-vX.Y.Z.md
+   # Notes: the section without its heading. Escape the dots: 2\.0\.0
+   awk '/^## \[X\.Y\.Z\]/{on=1; next} /^## /{on=0} on' /tmp/CHANGELOG-vX.Y.Z.md > /tmp/notes-vX.Y.Z.md
    git log --oneline "$SHA" -1; git ls-remote --tags origin vX.Y.Z   # the tag must not exist
    ```
 
