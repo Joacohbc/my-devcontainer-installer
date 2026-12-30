@@ -18,6 +18,9 @@ It reads the CHANGELOG.md attached to the release and fails if the file is
 missing, malformed, or has no section for that release. Releases up to 1.27.0
 have no changelog. Breaking changes are pointed out at the end.
 
+When the installed version is already the latest, use --release to read its
+changes.
+
 With --file it checks a local changelog instead, without network access; the
 release workflow uses it to reject a release that its changelog does not cover.
 
@@ -57,9 +60,15 @@ func runUpgradeChangelog(cmd *cobra.Command, _ []string) error {
 	if err != nil {
 		return err
 	}
+	printChangelog(result, version, file)
+	return nil
+}
+
+func printChangelog(result service.ChangelogResult, installed, file string) {
 	if result.UpToDate {
-		console.Success("Already up to date (%s).", version)
-		return nil
+		console.Success("Already up to date (%s).", installed)
+		console.Info("See its changes : devcontainer-cli system upgrade changelog --release v%s", strings.TrimPrefix(installed, "v"))
+		return
 	}
 
 	var breaking []string
@@ -75,5 +84,4 @@ func runUpgradeChangelog(cmd *cobra.Command, _ []string) error {
 	if file != "" {
 		console.Success("%s is valid.", file)
 	}
-	return nil
 }
