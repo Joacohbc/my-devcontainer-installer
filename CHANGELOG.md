@@ -11,6 +11,8 @@ release, rename that section to `[X.Y.Z] - YYYY-MM-DD` and open a new, empty
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-30
+
 ### Breaking
 
 - Redis support was removed; Valkey replaces it. The `redis` service is now
@@ -40,6 +42,8 @@ release, rename that section to `[X.Y.Z] - YYYY-MM-DD` and open a new, empty
 
 ### Changed
 
+- `system upgrade` rejects arguments, so a mistyped subcommand no longer installs
+  an upgrade.
 - The `go` module falls back to Go 1.27.5 when it cannot detect the latest
   version. Go 1.25.0, the previous fallback, is no longer supported.
 - Version labels are accurate again: Node.js 24 is in maintenance, PostgreSQL 18
